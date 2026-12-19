@@ -582,5 +582,16 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     const web = JSON.parse(/const WEB_FILES = (\{[^}]+\})/.exec(page)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"'));
     for (const f of Object.values(web)) assert(FILES[f], 'the hourly job writes ' + f);
     assert(!/['"]\/sounds\//.test(page), 'sound paths are relative, so they work in a sub-folder on the website'); }
+  // price panel (pc-ui.js): a different item never keeps the last item's panel, and a slow answer for an old item is dropped
+  { let answer; const el = { innerHTML: '', querySelector: () => el.innerHTML.includes('pc-val') ? { classList: { add() {}, remove() {} } } : null };
+    const ctx = { document: { querySelector: () => ({ content: 't' }), head: { insertAdjacentHTML() {} } }, localStorage: { getItem: () => null, setItem() {} },
+      fetch: () => new Promise(r => { answer = r; }), window: {} };
+    require('vm').runInNewContext(fs.readFileSync('pc-ui.js', 'utf8'), ctx);
+    const PC = ctx.window.PC || ctx.PC, fail = msg => answer({ ok: false, json: async () => ({ error: msg }) });
+    el.innerHTML = '<div class="pc-val">item A</div>'; el._pcItem = 'A';
+    const b = PC.check(el, { text: 'B' }); assert(!el.innerHTML.includes('item A'), 'a new item clears the last one at once');
+    const slowB = answer; const c = PC.check(el, { text: 'C' }); slowB({ ok: false, json: async () => ({ error: 'old B error' }) }); await b;
+    assert(!el.innerHTML.includes('old B error'), "an old item's late answer is dropped");
+    fail('busy'); await c; assert(el.innerHTML.includes('busy') && !el.innerHTML.includes('item A'), 'a refused search shows why, not the last item'); }
   console.log(`all checks passed (${db.all.length} items, ${C.generate(fresh, db).split('\n\n').length - 1} blocks)`);
 })().catch(e => { console.error(e); process.exit(1); });

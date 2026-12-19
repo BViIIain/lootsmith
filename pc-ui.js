@@ -179,11 +179,15 @@
 
   async function check(el, body, opts = {}) {
     if (!TOKEN) { el.innerHTML = '<p class="pc-msg">Price checks need Lootsmith running. Start it with Launch.bat.</p>'; return; }
-    const old = el.querySelector('.pc-val');
+    // Only a new search of the item already shown keeps its panel; a different item never shows the last one's result.
+    const key = body.text || body.name + '|' + body.type, seq = el._pcSeq = (el._pcSeq || 0) + 1;
+    const old = el._pcItem === key && el.querySelector('.pc-val');
+    el._pcItem = key;
     if (old) { old.classList.add('dim'); } else el.innerHTML = `<div class="pc"><p class="pc-msg">Asking the trade site…</p></div>`;
     body = { status: pref('status') || undefined, listed: pref('listed') || undefined, ...body };
-    try { draw(el, await post(body), body, opts); }
+    try { const r = await post(body); if (seq === el._pcSeq) draw(el, r, body, opts); }
     catch (e) {
+      if (seq !== el._pcSeq) return; // a newer check has taken over the panel
       // a panel is already showing: keep it (and your choices), put the error in its note
       const note = old && el.querySelector('[data-dirty]');
       if (note) { old.classList.remove('dim'); note.textContent = e.message; note.hidden = false; }
