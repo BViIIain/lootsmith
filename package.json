@@ -1,0 +1,85 @@
+{
+  "name": "lootsmith",
+  "version": "1.9.59",
+  "private": true,
+  "description": "Path of Exile 2 loot filter maker, market and price-check overlay",
+  "main": "app.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test.js",
+    "sim": "node tools/sim/check.js",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Lootsmith",
+  "license": "UNLICENSED",
+  "build": {
+    "appId": "app.lootsmith.desktop",
+    "productName": "Lootsmith",
+    "copyright": "Lootsmith. Not affiliated with Grinding Gear Games.",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "app.js",
+      "preload.js",
+      "server.js",
+      "pricecheck.js",
+      "journal.js",
+      "game-sounds.js",
+      "sounds/*.mp3",
+      "exchange.js",
+      "update-prices.js",
+      "core.js",
+      "data.js",
+      "anoints.js",
+      "anoint-data.js",
+      "essences.js",
+      "essence-data.js",
+      "index.html",
+      "overlay.html",
+      "afk.html",
+      "tips.js",
+      "pc-ui.js",
+      "help.js",
+      "help/*.jpg",
+      "build/icon.svg",
+      "build/icon.ico",
+      "package.json",
+      "THIRD-PARTY-NOTICES.txt"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Lootsmith-Setup-${version}.exe",
+      "shortcutName": "Lootsmith",
+      "uninstallDisplayName": "Lootsmith",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "npmRebuild": false,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "BViIIain",
+        "repo": "lootsmith-releases",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

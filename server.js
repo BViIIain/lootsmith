@@ -1,0 +1,371 @@
+// Lootsmith local app server (127.0.0.1 only). Serves the app, refreshes live data hourly, reads the game log
+// for your level and zone, and saves the filter straight into Documents\My Games\Path of Exile 2.
+// Started by Launch.bat: inside the Lootsmith desktop app (app.js), or on its own with the app in a browser window,
+// in which case it stops by itself a minute after that window closes.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { exec } = require('child_process');
+const { refresh, readOld, dataFile, readHistory, leagueList, INFO_FILE, infoStale, ANOINTS_FILE, ESSENCES_FILE } = require('./update-prices.js');
+const pc = require('./pricecheck.js');
+const exchange = require('./exchange.js');
+const { createJournal } = require('./journal.js');
+const { gameSounds } = require('./game-sounds.js');
+
+const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
+const TOKEN = crypto.randomBytes(16).toString('hex');
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/icon.svg': 'build/icon.svg' };
+const REFRESH_MS = 15 * 60 * 1000; // market refresh; unchanged data costs almost nothing (see update-prices.js)
+const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
+
+// ---------- settings (display size, price check key, league), saved on this PC ----------
+const SETTINGS_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'settings.json');
+// Your loot filter choices (tiers, looks, presets), kept on disk: the window's own storage is written lazily and was
+// lost when the app was closed hard (an update, a crash). Updates never touch this folder.
+const PROFILE_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'profile.json');
+const readProfile = () => { try { return fs.readFileSync(PROFILE_FILE, 'utf8'); } catch { return 'null'; } };
+// Everything else the windows remember (price alerts, waystone avoid list, price unit, price check choices...), for
+// the same reason. Each page restores it before its own scripts run, and sends every change back.
+const PREFS_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'prefs.json');
+const readPrefs = () => { try { const p = JSON.parse(fs.readFileSync(PREFS_FILE, 'utf8')); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; } catch { return {}; } };
+const PREFS_SCRIPT = prefs => `<script>(() => { const P = ${JSON.stringify(prefs).replace(/</g, '\\u003c')}, ls = localStorage, set = Storage.prototype.setItem, del = Storage.prototype.removeItem;
+  for (const k in P) if (typeof P[k] === 'string') set.call(ls, k, P[k]);
+  const mine = k => /^lootsmith\\./.test(k) && !/^lootsmith\\.v\\d$/.test(k); // the filter profile has its own file
+  let t; const send = () => { clearTimeout(t); t = 0; const o = {}; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (mine(k)) o[k] = ls.getItem(k); }
+    fetch('/api/prefs', { method: 'POST', keepalive: true, headers: { 'x-lootsmith-token': document.querySelector('meta[name=lootsmith-token]').content, 'content-type': 'application/json' }, body: JSON.stringify(o) }).catch(() => {}); };
+  const later = k => { if (mine(String(k))) { clearTimeout(t); t = setTimeout(send, 300); } };
+  Storage.prototype.setItem = function (k, v) { set.call(this, k, v); if (this === ls) later(k); };
+  Storage.prototype.removeItem = function (k) { del.call(this, k); if (this === ls) later(k); };
+  addEventListener('pagehide', () => { if (t) send(); });
+  if (!Object.keys(P).length) t = setTimeout(send, 2000); // first start with this version: copy what this window already remembers
+})();</script>`;
+const DEFAULT_SETTINGS = { zoom: 1, league: null, afkScreen: true, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
+const HOTKEY_KEYS = /^([A-Z0-9]|F([1-9]|1[0-2]))$/;
+let settings = (() => { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { return { ...DEFAULT_SETTINGS }; } })();
+const settingsListeners = [];
+// Keys that would clash with copying, pasting or normal typing aren't allowed as the price check key.
+function checkHotkey(h) {
+  if (!h || !HOTKEY_KEYS.test(h.key)) throw new Error('Pick a letter, number or F1–F12 key.');
+  const k = { key: h.key, ctrl: !!h.ctrl, alt: !!h.alt, shift: !!h.shift };
+  if (!/^F/.test(k.key) && !k.ctrl && !k.alt) throw new Error('Add Ctrl or Alt, so the key doesn\'t fire while you type in chat.');
+  if (k.ctrl && !k.alt && ['C', 'V', 'X', 'A', 'Z'].includes(k.key)) throw new Error('Ctrl+' + k.key + ' is needed for copying and pasting. Pick another key.');
+  return k;
+}
+function setSettings(patch) {
+  const next = { ...settings };
+  if (patch.zoom !== undefined) { const z = Number(patch.zoom); if (!(z >= 0.6 && z <= 2.5)) throw new Error('bad size'); next.zoom = Math.round(z * 100) / 100; }
+  if (patch.hotkey !== undefined) next.hotkey = patch.hotkey === null ? DEFAULT_SETTINGS.hotkey : checkHotkey(patch.hotkey);
+  if (patch.afkScreen !== undefined) next.afkScreen = !!patch.afkScreen;
+  if (patch.league !== undefined) { if (patch.league !== null && (typeof patch.league !== 'string' || patch.league.length > 80)) throw new Error('bad league'); next.league = patch.league || null; }
+  const leagueChanged = next.league !== settings.league;
+  settings = next;
+  exchange.writeSafe(SETTINGS_FILE, JSON.stringify(settings));
+  settingsListeners.forEach(f => f(settings));
+  if (leagueChanged) refreshData(true); // fetch the chosen league's data now
+  return settings;
+}
+
+// ---------- live data ----------
+// When the game last patched on this PC: Steam and the standalone client update these files before you can play.
+function gameTime() {
+  const f = logFile || logCandidates().find(x => fs.existsSync(x)); if (!f) return 0;
+  const dir = path.dirname(path.dirname(f)); let t = 0;
+  for (const n of [path.join('Bundles2', '_.index.bin'), 'PathOfExile.exe', 'PathOfExile_x64.exe', 'PathOfExileSteam.exe', 'PathOfExile_x64Steam.exe']) try { t = Math.max(t, fs.statSync(path.join(dir, n)).mtimeMs); } catch {}
+  return t;
+}
+let refreshing = null, again = false;
+// force: run again after any refresh already in progress (e.g. the league just changed)
+function refreshData(force) {
+  if (refreshing) { if (force) again = true; return waitAtMost(refreshing); }
+  // "Refreshing" lasts until the download really ends (every request in it has its own timeout), so a slow one is
+  // never started again next to itself. Only whoever waits on it (the Refresh button) gives up after 3 minutes.
+  refreshing = refresh(settings.league || undefined, m => log(m.trim()), gameTime()).catch(e => log('Update failed:', e.message))
+    .finally(() => { refreshing = null; if (again) { again = false; refreshData(); } });
+  return waitAtMost(refreshing);
+}
+const waitAtMost = p => Promise.race([p, new Promise(ok => setTimeout(ok, 180000).unref())]);
+const dataAge = () => { const d = readOld(); return d && d.updated ? Date.now() - new Date(d.updated) : Infinity; };
+
+// ---------- game log ----------
+// Where Windows says the game and Steam are installed (any drive): the game's entry in the installed-programs list
+// (Steam and the standalone client both add one) and Steam's own folder. Asked once per run.
+let installed = null;
+function installedPaths() {
+  if (installed) return installed;
+  const { execFileSync } = require('child_process');
+  const reg = args => { try { return execFileSync('reg', ['query', ...args], { encoding: 'utf8', windowsHide: true, timeout: 5000 }); } catch { return ''; } };
+  const value = (out, name) => (out.match(new RegExp('^\\s+' + name + '\\s+REG_\\w+\\s+(.+)$', 'm')) || [])[1]?.trim();
+  const games = [];
+  for (const root of ['HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'])
+    for (const key of reg([root, '/s', '/f', 'Path of Exile 2', '/d', '/e']).split(/\r?\n/).filter(l => l.startsWith('HKEY_'))) {
+      const dir = value(reg([key, '/v', 'InstallLocation']), 'InstallLocation'); if (dir) games.push(dir);
+    }
+  return (installed = { games, steam: value(reg(['HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath']), 'SteamPath') });
+}
+function logCandidates() {
+  const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', pf = process.env.ProgramFiles || 'C:\\Program Files';
+  const where = installedPaths(), steam = where.steam ? path.normalize(where.steam) : path.join(pf86, 'Steam');
+  const libs = [steam, path.join(pf86, 'Steam')];
+  try { // other Steam libraries
+    const vdf = fs.readFileSync(path.join(steam, 'steamapps', 'libraryfolders.vdf'), 'utf8');
+    for (const m of vdf.matchAll(/"path"\s+"([^"]+)"/g)) libs.push(m[1].replace(/\\\\/g, '\\'));
+  } catch {}
+  return [...where.games.map(d => path.join(d, 'logs', 'Client.txt')), ...libs.map(l => path.join(l, 'steamapps', 'common', 'Path of Exile 2', 'logs', 'Client.txt')),
+    path.join(pf86, 'Grinding Gear Games', 'Path of Exile 2', 'logs', 'Client.txt'), path.join(pf, 'Grinding Gear Games', 'Path of Exile 2', 'logs', 'Client.txt')];
+}
+let logFile, player = null;
+function readPlayer() {
+  logFile = logFile && fs.existsSync(logFile) ? logFile : logCandidates().find(f => fs.existsSync(f));
+  if (!logFile) return (player = null);
+  try {
+    const size = fs.statSync(logFile).size, len = Math.min(size, 3 * 1024 * 1024), fd = fs.openSync(logFile, 'r');
+    const b = Buffer.alloc(len); fs.readSync(fd, b, 0, len, size - len); fs.closeSync(fd);
+    const lines = b.toString('utf8').split(/\r?\n/);
+    let lvl = null, area = null;
+    for (let i = lines.length - 1; i >= 0 && (!lvl || !area); i--) {
+      const l = lines[i];
+      // e.g. "[INFO Client 29736] : Exile_Name (Warrior) is now level 29"
+      const m1 = !lvl && l.match(/\] : (.+?) \((.+?)\) is now level (\d+)/);
+      if (m1) lvl = { name: m1[1], cls: m1[2], level: +m1[3] };
+      // e.g. 'Generating level 28 area "G2_8" with seed 3801279260' (towns and hideouts don't count)
+      const m2 = !area && l.match(/Generating level (\d+) area "([^"]+)"/);
+      if (m2 && !/town|hideout/i.test(m2[2])) area = { areaLevel: +m2[1], areaId: m2[2], at: l.slice(0, 19) };
+    }
+    return (player = { ...(lvl || {}), ...(area || {}) });
+  } catch (e) { log('Log read failed:', e.message); return player; }
+}
+
+// ---------- character summary (whole game log, then only the new lines) ----------
+let journal = null, jFile = null, jOffset = 0, jBusy = null;
+function updateJournal() {
+  if (jBusy) return jBusy;
+  jBusy = (async () => {
+    const f = logFile && fs.existsSync(logFile) ? logFile : logCandidates().find(x => fs.existsSync(x));
+    if (!f) return null;
+    const size = fs.statSync(f).size;
+    if (!journal || f !== jFile || size < jOffset) { journal = createJournal(); jFile = f; jOffset = 0; } // first read, or the log was cleared
+    if (size > jOffset) {
+      await new Promise((ok, no) => fs.createReadStream(f, { start: jOffset, end: size - 1, encoding: 'utf8', highWaterMark: 1 << 20 }).on('data', c => journal.feed(c)).on('end', ok).on('error', no));
+      jOffset = size;
+    }
+    return journal;
+  })().finally(() => { jBusy = null; });
+  return jBusy;
+}
+
+// ---------- saving ----------
+function poeDir() {
+  if (process.env.LOOTSMITH_DIR) return process.env.LOOTSMITH_DIR; // for testing
+  const home = os.homedir(), docs = [path.join(home, 'Documents'), path.join(home, 'OneDrive', 'Documents'), ...fs.readdirSync(home).filter(d => /^OneDrive/.test(d)).map(d => path.join(home, d, 'Documents'))];
+  const found = docs.map(d => path.join(d, 'My Games', 'Path of Exile 2')).find(d => fs.existsSync(d));
+  if (found) return found;
+  const d = docs.find(x => fs.existsSync(x));
+  if (!d) throw new Error('Documents folder not found');
+  const p = path.join(d, 'My Games', 'Path of Exile 2'); fs.mkdirSync(p, { recursive: true }); return p;
+}
+// Sounds you upload: kept with your other Lootsmith data, so updates never remove them.
+const MY_SOUNDS = path.join(process.env.LOOTSMITH_DATA || __dirname, 'my-sounds');
+const MY_MAX = 5 * 1024 * 1024;
+// What the bytes really are: Path of Exile 2 plays MP3 and WAV, so anything else is refused.
+function soundKind(b) {
+  if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WAVE') return 'wav';
+  if (b.length > 3 && (b.toString('latin1', 0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0))) return 'mp3';
+  return null;
+}
+function addSound(name, b) {
+  const kind = soundKind(b);
+  if (!kind) throw new Error('That isn’t an MP3 or WAV file. Path of Exile 2 only plays those two.');
+  if (b.length > MY_MAX) throw new Error('That file is over 5 MB. Use a short sound.');
+  const slug = String(name || '').replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'sound';
+  fs.mkdirSync(MY_SOUNDS, { recursive: true });
+  for (const k of ['mp3', 'wav']) try { fs.unlinkSync(path.join(MY_SOUNDS, `my_${slug}.${k}`)); } catch {} // same name again replaces it
+  const file = `my_${slug}.${kind}`; fs.writeFileSync(path.join(MY_SOUNDS, file), b);
+  return { file };
+}
+const mySounds = () => { try { return fs.readdirSync(MY_SOUNDS).filter(f => /^my_[a-z0-9_]{1,40}\.(mp3|wav)$/.test(f)).sort(); } catch { return []; } };
+const SAFE_NAME = /^[\w\- .'()]{1,80}\.filter$/i; // a plain file name, only loot filters
+function save(files) {
+  if (!Array.isArray(files) || !files.length || files.length > 40) throw new Error('bad file list');
+  const dir = poeDir(), written = [];
+  for (const f of files) {
+    const name = String(f.name || '');
+    if (!SAFE_NAME.test(name) || name.includes('..') || path.basename(name) !== name) throw new Error('bad file name: ' + name);
+    if (typeof f.text !== 'string') throw new Error('bad file: ' + name);
+    fs.writeFileSync(path.join(dir, name), f.text, 'utf8'); written.push(name);
+    // Lootsmith's sounds and yours go next to the filter, where the game looks for them (read and written, not
+    // copied: the app's files sit inside its archive). One that's already there and the same is left alone.
+    for (const m of f.text.matchAll(/^\s*CustomAlertSound(?:Optional)? "lootsmith_((my_)?[a-z0-9_]+\.(?:mp3|wav))"/gm)) {
+      const out = 'lootsmith_' + m[1], src = m[2] ? path.join(MY_SOUNDS, m[1]) : path.join(__dirname, 'sounds', out), dst = path.join(dir, out);
+      if (!fs.existsSync(src) || written.includes(out)) continue;
+      const b = fs.readFileSync(src);
+      if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(b)) fs.writeFileSync(dst, b);
+      written.push(out);
+    }
+  }
+  log('Saved', written.join(', '), 'to', dir);
+  return { dir, written };
+}
+
+// ---------- price check (official trade API, see pricecheck.js) ----------
+const str = (v, max) => typeof v === 'string' && v.length <= max ? v : undefined;
+// Price check log (shared with the desktop app's key-press log): what was priced and how it went.
+function pcLog(msg) {
+  try { const f = path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'pricecheck.log'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.appendFileSync(f, new Date().toLocaleTimeString() + ' ' + msg + '\n'); } catch {}
+}
+// Items traded on the in-game Currency Exchange (currency, omens, runes, essences...) aren't listed as items on
+// the trade site, so they get their exchange price instead, with the value of the whole stack.
+function marketPrice(item, d) {
+  if (['Rare', 'Magic', 'Unique'].includes(item.rarity)) return null;
+  // Uncut gems and some currency (Thaumaturgic Flux) have a price per level: "Name (Level 19)"
+  const lvl = (/^Uncut /.test(item.base) && item.gemLevel) || item.level, all = (d.categories || []).flatMap(c => c.items).filter(i => i.ex != null);
+  const want = lvl ? `${item.base.replace(/ \(Level \d+\)$/, '')} (Level ${lvl})` : item.name || item.base;
+  const it = all.find(i => i.name === want) || all.find(i => i.name === (item.name || item.base));
+  if (!it) return null;
+  const stack = item.stack > 1 ? item.stack : 1;
+  return { league: d.league, market: true, stack, total: 0, listings: [], estimate: { low: it.ex, typical: it.ex, count: 0 }, stackValue: stack > 1 ? it.ex * stack : null,
+    url: `https://www.pathofexile.com/trade2/exchange/poe2/${encodeURIComponent(d.league)}`, item };
+}
+// { "3": 54 } -> only small line numbers with finite values (they come from the page)
+const numbers = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^\d{1,2}$/.test(k) && Number.isFinite(v)).slice(0, 40));
+async function priceCheck(b) {
+  const d = readOld() || {}, opts = { league: d.league, rates: d.rates || {}, sameBase: !!b.sameBase,
+    picked: Array.isArray(b.picked) ? b.picked.filter(Number.isInteger).slice(0, 40) : undefined, broad: !!b.broad,
+    mins: numbers(b.mins), maxes: numbers(b.maxes), trade: { status: str(b.status, 20) || undefined, listed: str(b.listed, 20) || undefined } };
+  if (str(b.name, 100) && str(b.type, 100)) return pc.check({ ...opts, item: { cls: '', rarity: 'Unique', name: b.name, base: b.type, mods: [] } });
+  if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
+  let name = '';
+  try {
+    const item = pc.parseItem(b.text); name = item.name || item.base;
+    const r = marketPrice(item, d) || await pc.check({ ...opts, item });
+    // The item's picture: its unique art, else its base type's (both from the game files via the RePoE export).
+    const uq = item.rarity === 'Unique' && (d.uniqueList || []).find(u => u.name === item.name);
+    const art = uq && uq.art || (d.art || {})[item.base];
+    if (art) r.icon = 'https://repoe-fork.github.io/poe2/' + art;
+    pcLog(`priced ${name}: ${r.market ? 'exchange price' : r.total + ' listed'}${r.estimate ? ', about ' + r.estimate.typical + ' ex' : ', no matches'}`);
+    return r;
+  } catch (e) { pcLog(`pricing ${name || 'item'} failed: ${e.message}`); throw e; }
+}
+async function uniques() {
+  const items = await pc.tradeData('items');
+  return items.flatMap(g => g.entries.filter(e => e.flags && e.flags.unique).map(e => ({ name: e.name, type: e.type, group: g.label })));
+}
+
+// Leagues to choose from: those with market data, the current challenge league first.
+async function leagues() { try { return await leagueList(); } catch { return []; } }
+
+// Exchange rates + icons for the currencies prices can be shown in.
+function currencies(d) {
+  const items = (d.categories || []).flatMap(c => c.items);
+  return Object.fromEntries(['exalted', 'divine', 'chaos', 'annul'].filter(id => d.rates && d.rates[id]).map(id => [id, { ex: d.rates[id], icon: (items.find(i => i.id === id) || {}).icon }]));
+}
+
+// ---------- http ----------
+let lastSeen = 0;
+function send(res, code, body, type = 'application/json') { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); }
+function readBody(req, max = 40 * 1024 * 1024, raw = false) {
+  return new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', c => { n += c.length; if (n > max) { no(new Error('too large')); req.destroy(); } else parts.push(c); }); req.on('end', () => { const b = Buffer.concat(parts); ok(raw ? b : b.toString('utf8')); }); req.on('error', no); });
+}
+const server = http.createServer(async (req, res) => {
+  try {
+    if (req.headers.host !== `${HOST}:${PORT}` && req.headers.host !== `localhost:${PORT}`) return send(res, 403, { error: 'bad host' }); // blocks DNS rebinding
+    const url = new URL(req.url, APP_URL);
+    if (STATIC[url.pathname]) {
+      // anoint recipes and essences: the copy fetched from poe2db when there is one, else the one shipped with the app
+      const fetched = { 'anoints.js': ANOINTS_FILE, 'essences.js': ESSENCES_FILE }[STATIC[url.pathname]];
+      let body = fs.readFileSync(STATIC[url.pathname] === 'data.js' ? dataFile() : fetched && fs.existsSync(fetched) ? fetched : path.join(__dirname, STATIC[url.pathname]));
+      if (STATIC[url.pathname].endsWith('.html')) body = body.toString('utf8').replace('<!--TOKEN-->', `<meta name="lootsmith-token" content="${TOKEN}">` +
+        PREFS_SCRIPT(readPrefs()) + (STATIC[url.pathname] === 'index.html' ? `<script>window.SAVED_PROFILE = ${readProfile().replace(/</g, '\\u003c')};</script>` : ''));
+      return send(res, 200, body, url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.svg') ? 'image/svg+xml' : url.pathname.endsWith('.jpg') ? 'image/jpeg' : 'text/html; charset=utf-8');
+    }
+    const snd = url.pathname.match(/^\/sounds\/(lootsmith_[a-z_]+\.mp3)$/);
+    if (snd) { const f = path.join(__dirname, 'sounds', snd[1]); return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), 'audio/mpeg') : send(res, 404, { error: 'not found' }); }
+    const mine = url.pathname.match(/^\/sounds\/lootsmith_(my_[a-z0-9_]{1,40}\.(mp3|wav))$/);
+    if (mine) { const f = path.join(MY_SOUNDS, mine[1]); return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), mine[2] === 'wav' ? 'audio/wav' : 'audio/mpeg') : send(res, 404, { error: 'not found' }); }
+    if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not found' });
+    if (req.headers['x-lootsmith-token'] !== TOKEN) return send(res, 403, { error: 'bad token' }); // other websites can't read the token
+    lastSeen = Date.now();
+    if (url.pathname === '/api/status' && req.method === 'GET') { const d = readOld() || {}; return send(res, 200, { updated: d.updated || null, divine: d.divine || null, currencies: currencies(d), refreshing: !!refreshing, player: readPlayer(), logFound: !!logFile }); }
+    if (url.pathname === '/api/gamesound' && req.method === 'GET') {
+      const id = Number(url.searchParams.get('id'));
+      if (!Number.isInteger(id) || id < 1 || id > 16) return send(res, 400, { error: 'bad sound' });
+      const lf = logFile && fs.existsSync(logFile) ? logFile : logCandidates().find(f => fs.existsSync(f));
+      const dir = await gameSounds(lf && path.dirname(path.dirname(lf)), path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache'));
+      return send(res, 200, fs.readFileSync(path.join(dir, `AlertSound_${String(id).padStart(2, '0')}.wav`)), 'audio/wav');
+    }
+    if (url.pathname === '/api/sounds' && req.method === 'GET') return send(res, 200, { files: mySounds() });
+    if (url.pathname === '/api/sounds' && req.method === 'POST') return send(res, 200, addSound(url.searchParams.get('name'), await readBody(req, MY_MAX + 1, true)));
+    if (url.pathname === '/api/data' && req.method === 'GET') return send(res, 200, readOld() || {});
+    if (url.pathname === '/api/refresh' && req.method === 'POST') { await refreshData(); return send(res, 200, { updated: (readOld() || {}).updated }); }
+    if (url.pathname === '/api/price' && req.method === 'POST') return send(res, 200, await priceCheck(JSON.parse(await readBody(req, 200000))));
+    if (url.pathname === '/api/journal' && req.method === 'GET') { const j = await updateJournal(); return send(res, 200, j ? j.summary(str(url.searchParams.get('char'), 64), Date.now() / 1000) : { none: true }); }
+    if (url.pathname === '/api/profile' && req.method === 'POST') {
+      const p = JSON.parse(await readBody(req, 5 * 1024 * 1024));
+      if (!p || typeof p !== 'object' || Array.isArray(p)) return send(res, 400, { error: 'not a profile' });
+      exchange.writeSafe(PROFILE_FILE, JSON.stringify(p)); return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/prefs' && req.method === 'POST') {
+      const p = JSON.parse(await readBody(req, 1024 * 1024));
+      if (!p || typeof p !== 'object' || Array.isArray(p) || Object.entries(p).some(([k, v]) => !/^lootsmith\./.test(k) || typeof v !== 'string')) return send(res, 400, { error: 'bad prefs' });
+      exchange.writeSafe(PREFS_FILE, JSON.stringify(p)); return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/settings' && req.method === 'GET') return send(res, 200, settings);
+    if (url.pathname === '/api/settings' && req.method === 'POST') return send(res, 200, setSettings(JSON.parse(await readBody(req, 10000))));
+    if (url.pathname === '/api/pclog' && req.method === 'GET') { let t = ''; try { t = fs.readFileSync(path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'pricecheck.log'), 'utf8'); } catch {} return send(res, 200, { lines: t.trim().split('\n').filter(Boolean).slice(-6) }); }
+    if (url.pathname === '/api/leagues' && req.method === 'GET') return send(res, 200, await leagues());
+    if (url.pathname === '/api/history' && req.method === 'GET') return send(res, 200, { ...readHistory(), ...exchange.history() }); // GGG's own history wins
+    if (url.pathname === '/api/iteminfo' && req.method === 'GET') { let t = '{}'; try { t = fs.readFileSync(INFO_FILE, 'utf8'); } catch {} return send(res, 200, t, 'application/json; charset=utf-8'); }
+    if (url.pathname === '/api/uniques' && req.method === 'GET') return send(res, 200, await uniques());
+    if (url.pathname === '/api/quit' && req.method === 'POST' && !embedded) { log('The Lootsmith desktop app took over; stopping.'); send(res, 200, { ok: true }); return setTimeout(() => process.exit(0), 100); }
+    if (url.pathname === '/api/save' && req.method === 'POST') return send(res, 200, save(JSON.parse(await readBody(req)).files));
+    send(res, 404, { error: 'not found' });
+  } catch (e) { send(res, 400, { error: e.message }); }
+});
+
+let embedded = false;
+const openApp = () => embedded || exec(`start "" msedge --app=${APP_URL} || start "" ${APP_URL}`);
+server.on('error', () => {}); // start() handles listen errors
+// The running server's key, in the Windows temp folder: lets the desktop app ask a leftover browser-mode server to stop.
+// Only programs that can read your files can use it; websites can't.
+const KEY_FILE = path.join(os.tmpdir(), 'lootsmith-server-key.json'); // shared by the browser and desktop versions
+const listen = () => new Promise((ok, no) => {
+  const fail = e => { server.off('listening', done); no(e); };
+  const done = () => { server.off('error', fail); ok(); };
+  server.once('error', fail); server.once('listening', done); server.listen(PORT, HOST);
+});
+async function askOldServerToStop() {
+  let key; try { key = JSON.parse(fs.readFileSync(KEY_FILE, 'utf8')); } catch { return false; }
+  try { await fetch(APP_URL + 'api/quit', { method: 'POST', headers: { 'x-lootsmith-token': key.token }, signal: AbortSignal.timeout(3000) }); } catch {}
+  return true;
+}
+// embedded: run inside the desktop app, which owns the window and the lifetime.
+async function start({ embedded: inApp = false } = {}) {
+  embedded = inApp;
+  try { await listen(); }
+  catch (e) {
+    if (e.code !== 'EADDRINUSE' || !embedded || !(await askOldServerToStop())) throw e;
+    log('Took over from a Lootsmith server that was already running.');
+    for (let i = 0; ; i++) { // the old one needs a moment to let go of the port
+      await new Promise(r => setTimeout(r, 300));
+      try { await listen(); break; } catch (e2) { if (e2.code !== 'EADDRINUSE' || i >= 15) throw e2; }
+    }
+  }
+  try { fs.mkdirSync(path.dirname(KEY_FILE), { recursive: true }); fs.writeFileSync(KEY_FILE, JSON.stringify({ pid: process.pid, token: TOKEN })); } catch {}
+  log('Lootsmith running at', APP_URL, embedded ? '' : '(this window closes itself after you close the app)');
+  // stale, saved for another league, or item details from an older version (e.g. just updated): refresh now
+  // data from before the item-list check (artMod) may name items a patch removed: refresh straight away
+  if (dataAge() > REFRESH_MS || gameTime() > Date.now() - dataAge() || (settings.league && (readOld() || {}).league !== settings.league) || infoStale() || !(readOld() || {}).artMod) refreshData();
+  // a game patch refreshes straight away, so the filter drops renamed items before you load into the game
+  let patchSeen = gameTime(); const patched = () => { const t = gameTime(); if (t > patchSeen) { patchSeen = t; log('Path of Exile 2 was updated: checking item names.'); return true; } return false; };
+  setInterval(() => { if (patched()) refreshData(true); else if (dataAge() > REFRESH_MS) refreshData(); }, 60 * 1000);
+  if (!embedded) setInterval(() => { if (lastSeen && Date.now() - lastSeen > 90 * 1000) { log('App closed; stopping.'); process.exit(0); } }, 15 * 1000);
+  if (!embedded && !process.argv.includes('--no-open')) openApp();
+}
+// When you went AFK (seconds), or null: read from the game log, for the AFK screen.
+const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
+module.exports = { server, save, addSound, afkSince, marketPrice, start, APP_URL, settings: () => settings, onSettings: f => settingsListeners.push(f) };
+if (require.main === module) start().catch(e => {
+  if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
+  else { log('Could not start:', e.message); process.exit(1); }
+});

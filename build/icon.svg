@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Lootsmith mark: an ember-lit gem in a tarnished gold setting, on carved stone. Original artwork. -->
+  <defs>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2620"/><stop offset="1" stop-color="#140f0c"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3dda6"/><stop offset=".45" stop-color="#c39a58"/><stop offset="1" stop-color="#6e5029"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#ff8a3d" stop-opacity=".55"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gemL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb366"/><stop offset="1" stop-color="#b8361a"/></linearGradient>
+    <linearGradient id="gemR" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2602c"/><stop offset="1" stop-color="#6d1a0c"/></linearGradient>
+    <clipPath id="inner"><path d="M46 22h164l24 24v164l-24 24H46l-24-24V46z"/></clipPath>
+  </defs>
+  <path d="M40 8h176l32 32v176l-32 32H40L8 216V40z" fill="url(#stone)" stroke="#6b5538" stroke-width="6"/>
+  <path d="M46 22h164l24 24v164l-24 24H46l-24-24V46z" fill="none" stroke="#3a2f24" stroke-width="3"/>
+  <rect width="256" height="256" fill="url(#glow)" clip-path="url(#inner)"/>
+  <!-- setting -->
+  <path d="M128 30 226 128 128 226 30 128z" fill="#1a1310" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M128 58 198 128 128 198 58 128z" fill="none" stroke="#5b4a35" stroke-width="3"/>
+  <!-- faceted ember gem -->
+  <path d="M128 72 184 128 128 184z" fill="url(#gemR)"/>
+  <path d="M128 72 72 128 128 184z" fill="url(#gemL)"/>
+  <path d="M128 72 152 128 128 184 104 128z" fill="#ff9a4a" opacity=".55"/>
+  <path d="M128 72 104 128H152z" fill="#ffd9a0" opacity=".55"/>
+  <path d="M128 72 184 128 128 184 72 128z" fill="none" stroke="#2a120a" stroke-width="3" stroke-linejoin="round"/>
+  <!-- sparks -->
+  <circle cx="196" cy="56" r="5" fill="#ffb366"/><circle cx="214" cy="84" r="3" fill="#ff8a3d"/><circle cx="62" cy="200" r="3.5" fill="#ff8a3d"/>
+</svg>

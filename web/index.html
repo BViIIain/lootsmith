@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lootsmith: free loot filter, price check and market for Path of Exile 2</title>
+<meta name="description" content="A free loot filter for Path of Exile 2, ranked by live market prices. Build it in your browser, or get the Windows app for one-key price checks and a filter that keeps itself up to date.">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+  :root { --gold:#e9c27a; --ink:#f1e6cf; --dim:#b9ab93; --bg:#0d0907; --panel:#17100b; --line:#3a2a1a; --display:"Alegreya SC", Georgia, serif; --text:"Alegreya Sans", "Segoe UI", sans-serif; }
+  * { box-sizing:border-box; }
+  html { background:var(--bg); color:var(--ink); font:18px/1.55 var(--text); }
+  body { margin:0; background:radial-gradient(ellipse 90% 50% at 50% 0%, #3a2412 0%, transparent 70%) no-repeat; }
+  a { color:var(--gold); }
+  a:focus-visible, button:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+  header.top { display:flex; align-items:center; gap:12px; padding:20px 0; }
+  header.top b { font:700 26px var(--display); color:var(--gold); letter-spacing:.5px; }
+  header.top nav { margin-left:auto; display:flex; gap:22px; font-size:16px; }
+  header.top nav a { color:var(--dim); text-decoration:none; } header.top nav a:hover { color:var(--ink); }
+  .hero { display:grid; grid-template-columns:1fr 1.15fr; gap:48px; align-items:center; padding:40px 0 64px; }
+  h1 { font:700 clamp(40px, 5.4vw, 64px)/1.02 var(--display); margin:0 0 18px; color:var(--ink); }
+  .lede { font-size:21px; color:var(--dim); margin:0 0 28px; max-width:30em; }
+  .ctas { display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
+  .btn { display:inline-flex; align-items:center; gap:10px; padding:14px 24px; border-radius:8px; font:700 18px var(--text); text-decoration:none; border:2px solid var(--gold); }
+  .btn.main { background:var(--gold); color:#1d140c; } .btn.main:hover { background:#f4d496; }
+  .btn.alt { color:var(--gold); } .btn.alt:hover { background:#e9c27a1a; }
+  .small { font-size:15px; color:var(--dim); margin-top:14px; }
+  .video { position:relative; aspect-ratio:16/9; border-radius:10px; overflow:hidden; border:1px solid var(--line); box-shadow:0 20px 60px #000a; background:#000; }
+  .video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  section { padding:56px 0; border-top:1px solid var(--line); }
+  h2 { font:700 36px/1.1 var(--display); margin:0 0 10px; color:var(--gold); }
+  .sub { color:var(--dim); margin:0 0 36px; max-width:40em; }
+  .feature { display:grid; grid-template-columns:1fr 1.3fr; gap:44px; align-items:center; margin-bottom:56px; }
+  .feature:nth-of-type(even) { grid-template-columns:1.3fr 1fr; } .feature:nth-of-type(even) .pic { order:-1; }
+  .feature h3 { font:700 28px var(--display); margin:0 0 10px; }
+  .feature p { margin:0 0 10px; color:var(--dim); } .feature p b { color:var(--ink); font-weight:500; }
+  .pic img { width:100%; display:block; border-radius:8px; border:1px solid var(--line); }
+  .also { display:grid; grid-template-columns:repeat(3, 1fr); gap:28px; }
+  .also h3 { font:700 21px var(--display); margin:0 0 6px; } .also p { margin:0; color:var(--dim); font-size:17px; }
+  table { width:100%; border-collapse:collapse; font-size:17px; }
+  th, td { text-align:left; padding:12px 14px; border-bottom:1px solid var(--line); }
+  th { font:700 17px var(--display); color:var(--gold); } td:not(:first-child), th:not(:first-child) { text-align:center; width:22%; }
+  .y { color:#8fd18a; font-weight:700; } .n { color:#7d7266; }
+  .steps { counter-reset:s; list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(3, 1fr); gap:28px; }
+  .steps li { counter-increment:s; } .steps li::before { content:counter(s); display:block; font:700 30px var(--display); color:var(--gold); }
+  footer { padding:36px 0 50px; color:var(--dim); font-size:15px; border-top:1px solid var(--line); }
+  @media (max-width:820px) {
+    .hero, .feature, .feature:nth-of-type(even) { grid-template-columns:1fr; gap:24px; } .feature:nth-of-type(even) .pic { order:0; }
+    .also, .steps { grid-template-columns:1fr; } header.top nav { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><img src="icon.svg" width="40" height="40" alt=""><b>Lootsmith</b>
+    <nav><a href="#features">Features</a><a href="#browser-or-app">Browser or app</a><a href="#download">Download</a></nav></header>
+
+  <div class="hero">
+    <div>
+      <h1>The loot filter that keeps up with the market</h1>
+      <p class="lede">Lootsmith ranks every Path of Exile 2 drop by what it's worth right now, so the loot that matters stands out and the junk stays quiet. Free, and no account needed.</p>
+      <div class="ctas"><a class="btn main" href="#download">Download for Windows</a><a class="btn alt" href="app/">Build a filter in your browser</a></div>
+      <p class="small">The browser version builds and downloads your filter. The app adds one-key price checks and keeps your filter updated by itself.</p>
+    </div>
+    <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/eKt7_LeauGA?rel=0" title="Lootsmith in two minutes" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+  </div>
+</div>
+
+<section id="features"><div class="wrap">
+  <h2>What it does</h2>
+  <p class="sub">Three big jobs, done in one place: the filter, the price check and the market.</p>
+
+  <div class="feature">
+    <div><h3>A loot filter ranked by live prices</h3>
+      <p>Every item gets a tier from today's market price. <b>Drag anything between tiers</b>, pin the bases you're hunting, and pick your own colours, light beams and sounds.</p>
+      <p><b>Auto strictness</b> tightens the filter as you go from the campaign into maps. When a patch renames an item, the filter fixes itself.</p></div>
+    <div class="pic"><img src="shot-filter.jpg" alt="The Lootsmith filter board, with items sorted into tiers and an in-game preview of how drops look" loading="lazy"></div>
+  </div>
+
+  <div class="feature">
+    <div><h3>Price check in one key</h3>
+      <p>Hover an item in game and press <b>Ctrl+D</b>. A panel opens beside the game with a price estimate, how many are listed, and every modifier with its tier.</p>
+      <p>Windows app only, because a website can't see your game.</p></div>
+    <div class="pic"><img src="shot-price.jpg" alt="The Lootsmith price check panel open beside the Path of Exile 2 inventory, listing an item's stats and modifier tiers" loading="lazy"></div>
+  </div>
+
+  <div class="feature">
+    <div><h3>The market at a glance</h3>
+      <p>Live prices for currency, uniques, runes, omens and more, with <b>seven-day trends</b>. In the app, set an alert and get a Windows notification when a price crosses your mark.</p></div>
+    <div class="pic"><img src="shot-market.jpg" alt="The Lootsmith market tab: a price list with seven-day trend lines" loading="lazy"></div>
+  </div>
+
+  <div class="also">
+    <div><h3>Guides</h3><p>White bases worth an Orb of Chance, every anoint recipe with today's cost, a socket finder, budget uniques and a crafting sheet.</p></div>
+    <div><h3>Item cards</h3><p>Hover any item for its full card. Press Shift to keep it open and read what each keyword means.</p></div>
+    <div><h3>Your character</h3><p>Play time, deaths, maps per hour and where your time went. Read from the game's log by the app.</p></div>
+  </div>
+</div></section>
+
+<section id="browser-or-app"><div class="wrap">
+  <h2>Browser or app?</h2>
+  <p class="sub">Try it here first. Get the app when you want it to work alongside the game.</p>
+  <table>
+    <thead><tr><th scope="col">Feature</th><th scope="col">In your browser</th><th scope="col">Windows app</th></tr></thead>
+    <tbody>
+      <tr><td>Build and style your loot filter</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+      <tr><td>Market prices, trends, guides, item cards</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+      <tr><td>Getting the filter into the game</td><td>Download, then move it</td><td>Saved for you</td></tr>
+      <tr><td>Filter keeps itself updated with prices</td><td class="n">No</td><td class="y">Yes</td></tr>
+      <tr><td>Ctrl+D price check in game</td><td class="n">No</td><td class="y">Yes</td></tr>
+      <tr><td>Price alerts</td><td class="n">No</td><td class="y">Yes</td></tr>
+      <tr><td>Follows your class and zone, character page</td><td class="n">No</td><td class="y">Yes</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section id="download"><div class="wrap">
+  <h2>Get Lootsmith for Windows</h2>
+  <p class="sub">Free. No account. It never touches the game's memory, and it updates itself.</p>
+  <p><a class="btn main" href="https://github.com/BViIIain/lootsmith-releases/releases/latest">Download the latest version</a></p>
+  <ol class="steps">
+    <li><b>Download</b><br>Pick <b>Lootsmith-Setup</b> (the .exe file) from the release page.</li>
+    <li><b>Run it</b><br>Windows may say it protected your PC, because the app is new. Click <b>More info</b>, then <b>Run anyway</b>.</li>
+    <li><b>Play</b><br>Press Save to Path of Exile 2 in the app, then choose the filter in the game's options.</li>
+  </ol>
+</div></section>
+
+<footer><div class="wrap">
+  Lootsmith is a free fan project. It isn't affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.
+  <br><a href="https://github.com/BViIIain/lootsmith-releases">Lootsmith on GitHub</a>
+</div></footer>
+</body>
+</html>

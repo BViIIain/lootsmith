@@ -1,0 +1,352 @@
+// Lootsmith desktop app (Electron). Runs the local server, shows the main window, and adds the in-game
+// price-check overlay: hover an item in Path of Exile 2 and press Ctrl+D.
+// How the overlay works (same approach as Exiled Exchange 2):
+//  1. A keyboard hook (uiohook-napi) sees Ctrl+D. It only acts while the Path of Exile 2 window is in front.
+//  2. It presses Ctrl+C for you; PoE2 copies the hovered item's text to the clipboard.
+//  3. Your previous clipboard is put back, and the overlay asks the official trade site for prices.
+const { app, BrowserWindow, clipboard, screen, shell, ipcMain, dialog, Tray, Menu, globalShortcut } = require('electron');
+const { spawn } = require('child_process');
+const path = require('path');
+
+if (process.env.LOOTSMITH_TEST_PROFILE) app.setPath('userData', process.env.LOOTSMITH_TEST_PROFILE); // developer tests only: a separate copy
+if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+app.setAppUserModelId('app.lootsmith.desktop'); // Windows: own taskbar icon and grouping
+
+let server, main, overlay, afkWin, hook, fg, tray, quitting = false, toldAboutTray = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const POE_TITLE = 'Path of Exile'; // the game window's title starts with this
+// Only these sites open in your browser from the app; everything else is blocked.
+const SAFE_LINK = /^https:\/\/((www\.pathofexile\.com|www\.poe2wiki\.net|poe2db\.tw)\/|ko-fi\.com\/bvillain$|github\.com\/BViIIain\/lootsmith-releases\/issues\/new\?)/; // + Ko-fi and the feedback forms
+
+function guard(win) {
+  win.webContents.setWindowOpenHandler(({ url }) => { if (SAFE_LINK.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(server.APP_URL)) { e.preventDefault(); if (SAFE_LINK.test(url)) shell.openExternal(url); } });
+}
+
+// ---------- which window is in front (a small PowerShell helper kept running) ----------
+// Each question carries a number and the answer echoes it, so a late answer can never be mistaken for another.
+function startFg() {
+  const ps = `Add-Type @"
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class Fg { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n); }
+"@
+while ($null -ne ($l = [Console]::In.ReadLine())) { $sb = New-Object System.Text.StringBuilder 256; [void][Fg]::GetWindowText([Fg]::GetForegroundWindow(), $sb, 256); [Console]::Out.WriteLine($l + [char]9 + $sb.ToString()); [Console]::Out.Flush() }`;
+  const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true });
+  const waiting = new Map(); let buf = '', n = 0;
+  p.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1); const tab = line.indexOf('\t'); const w = waiting.get(line.slice(0, tab)); if (w) { waiting.delete(line.slice(0, tab)); w(line.slice(tab + 1)); } } });
+  p.on('exit', () => { fg = null; for (const w of waiting.values()) w(null); waiting.clear(); });
+  return {
+    title: () => new Promise(r => { const id = String(++n); waiting.set(id, r); p.stdin.write(id + '\n'); setTimeout(() => { if (waiting.delete(id)) r(null); }, 1000); }),
+    kill: () => p.kill(),
+  };
+}
+
+// A short log of recent price checks (cache/pricecheck.log), to see where one stopped if it ever does.
+const LOG_FILE = () => path.join(process.env.LOOTSMITH_DATA || app.getPath('userData'), 'cache', 'pricecheck.log');
+function plog(msg) {
+  try {
+    const f = LOG_FILE(), line = new Date().toLocaleTimeString() + ' ' + msg + '\n';
+    let old = ''; try { old = require('fs').readFileSync(f, 'utf8').split('\n').slice(-200).join('\n'); } catch {}
+    require('fs').mkdirSync(path.dirname(f), { recursive: true }); require('fs').writeFileSync(f, old + line);
+  } catch {}
+}
+
+// ---------- price check hotkey ----------
+// Exactly like Exiled Exchange 2: the price check key is registered only while Path of Exile 2 is the window in front
+// (so it goes to Lootsmith, not the game, and works nowhere else). On a press, every key of the shortcut is released,
+// then Ctrl+C is pressed so the game copies the hovered item, and the clipboard is polled for the item text.
+// One addition: Windows sometimes stops delivering a registered key after the first use. The keyboard hook sees every
+// press anyway, so if the shortcut is pressed in game and the registered key doesn't arrive, Lootsmith registers it
+// again and runs the check itself.
+let busy = false, gameInFront = false, registered = null, watchTimer = null, lastFire = 0, lastHookPress = 0;
+const accelerator = h => [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join('+');
+const keyName = () => accelerator(server.settings().hotkey); // the price check key as you set it, e.g. "Alt+1"
+function register(want) {
+  if (registered) globalShortcut.unregister(registered);
+  registered = null;
+  if (!want) return;
+  try { if (globalShortcut.register(want, onShortcut)) registered = want; else plog('could not register ' + want + ' (another program uses it?)'); }
+  catch (e) { plog('register failed: ' + e.message); }
+}
+function syncHotkey() {
+  const want = gameInFront ? accelerator(server.settings().hotkey) : null;
+  if (want !== registered || (want && !globalShortcut.isRegistered(want))) register(want);
+}
+async function watchGame() { // checks twice a second which window is in front
+  if (!fg) return;
+  const t = await fg.title();
+  // The price panel counts as "in the game" too, so you can check the next item without clicking back first.
+  const panelUp = overlay && !overlay.isDestroyed() && overlay.isVisible();
+  if (t != null) { const now = t.startsWith(POE_TITLE) || (panelUp && t.startsWith('Lootsmith')); if (now !== gameInFront) { gameInFront = now; plog(now ? 'game in front: price check key active' : 'game not in front'); } }
+  syncHotkey();
+  if (panelUp) keepOnTop();
+  checkAfk();
+}
+
+// ---------- AFK screen ----------
+// When the game log says you went AFK (the game does this after a while without input, or with /afk), a panel with
+// your session so far and a tip appears over the game. Moving the mouse, clicking or pressing a key hides it, and it
+// stays hidden until you next go AFK. Settings can turn it off.
+let afkPolled = 0, afkShownFor = null, afkMouse = null;
+const afkUp = () => afkWin && !afkWin.isDestroyed() && afkWin.isVisible();
+const hideAfk = () => { if (afkUp()) afkWin.hide(); afkMouse = null; };
+async function checkAfk() {
+  if (afkUp() && !gameInFront) return hideAfk(); // you switched to another program
+  if (afkUp()) { afkWin.setAlwaysOnTop(true, 'screen-saver'); afkWin.moveTop(); }
+  if (Date.now() - afkPolled < 5000) return; // the log is read every 5 seconds
+  afkPolled = Date.now();
+  const since = server.settings().afkScreen ? await server.afkSince().catch(() => null) : null;
+  if (!since) { afkShownFor = null; return hideAfk(); }
+  if (since === afkShownFor || !gameInFront || !afkWin) return; // already shown (or closed) for this AFK spell
+  afkShownFor = since;
+  const pt = screen.getCursorScreenPoint(), area = screen.getDisplayNearestPoint(pt).workArea, z = server.settings().zoom || 1;
+  const w = Math.min(Math.round(780 * z), area.width - 40), h = Math.min(Math.round(600 * z), area.height - 40);
+  afkWin.setBounds({ x: area.x + Math.round((area.width - w) / 2), y: area.y + Math.round((area.height - h) / 2), width: w, height: h });
+  await afkWin.webContents.executeJavaScript('window.lsAfk()').catch(() => {});
+  afkMouse = screen.getCursorScreenPoint();
+  afkWin.showInactive(); afkWin.setAlwaysOnTop(true, 'screen-saver'); afkWin.moveTop();
+  plog('AFK screen shown');
+}
+// The game is "always on top" too, and whichever was activated last wins. The panel never takes focus, so it is put
+// back on top (without focus) while it is open; otherwise it falls behind the game when you click elsewhere and back.
+function keepOnTop() { overlay.setAlwaysOnTop(true, 'screen-saver'); overlay.moveTop(); }
+function onShortcut() { lastFire = Date.now(); priceCheck('key pressed'); }
+// Backup path through the keyboard hook (see above).
+function onHookKey(e) {
+  const hk = server.settings().hotkey;
+  if (!gameInFront || e.keycode !== hookKeys[hk.key] || !!e.ctrlKey !== hk.ctrl || !!e.altKey !== hk.alt || !!e.shiftKey !== hk.shift) return;
+  const at = Date.now(), repeat = at - lastHookPress < 600; // holding the key repeats it: one press only
+  lastHookPress = at;
+  if (repeat) return;
+  setTimeout(() => {
+    if (lastFire >= at - 50) return; // the registered key arrived: nothing to do
+    plog('registered key did not arrive: registering it again');
+    register(accelerator(hk));
+    priceCheck('key pressed (keyboard hook)');
+  }, 120);
+}
+// Text on the clipboard, or '' (works whether clipboard.readText answers directly or with a promise).
+const readClip = async () => { const t = await clipboard.readText(); return typeof t === 'string' ? t : ''; };
+const isItem = t => /^\uFEFF?\s*(Item Class|Rarity): /.test(t); // a stray BOM or blank line first is fine
+async function priceCheck(how) {
+  if (busy) return; busy = true;
+  const release = setTimeout(() => { busy = false; }, 3000); // never stay stuck if something hangs
+  const hk = server.settings().hotkey;
+  plog(how + ': ' + accelerator(hk));
+  try {
+    // EE2: release every key of the shortcut (last first), then press the copy keys and let go 10 ms later (the game
+    // was dropping instant releases). Ctrl+Alt+C is the game's advanced copy: it adds each modifier's prefix/suffix
+    // tier and roll range, which the panel shows.
+    for (const k of [hk.key, hk.shift && 'Shift', hk.alt && 'Alt', hk.ctrl && 'Ctrl'].filter(Boolean)) hook.keyToggle(hookKeys[k], 'up');
+    let before = await readClip();
+    if (isItem(before)) { before = ''; clipboard.writeText(''); } // an old item on the clipboard must not be mistaken for this one
+    const copy = async alt => {
+      hook.keyToggle(hookKeys.Ctrl, 'down'); if (alt) hook.keyToggle(hookKeys.Alt, 'down');
+      hook.keyTap(hookKeys.C);
+      setTimeout(() => { if (alt) hook.keyToggle(hookKeys.Alt, 'up'); hook.keyToggle(hookKeys.Ctrl, 'up'); }, 10);
+      let t = '';
+      for (let waited = 0; waited < 500 && !isItem(t); waited += 48) { await sleep(48); t = await readClip(); } // EE2: every 48 ms for 0.5 s
+      return t;
+    };
+    // Some items (currency was one) gave nothing back to the advanced copy: then a plain Ctrl+C is tried.
+    let text = await copy(true), plain = false;
+    if (!isItem(text)) { await sleep(60); text = await copy(false); plain = true; }
+    if (before) clipboard.writeText(before); // give your clipboard back
+    if (!isItem(text)) {
+      // only the label of an unexpected first line is logged, never other clipboard text
+      const label = (text.match(/^\s*([A-Za-z' ]{2,30}):/) || [])[1];
+      plog(!text ? 'nothing was copied (no item under the mouse?)' : text === before ? 'the game copied nothing (tried Ctrl+Alt+C, then Ctrl+C): is the mouse over the item?' : 'copied text was not an item' + (label ? ` (it starts with "${label}:")` : ''));
+      return;
+    }
+    text = text.replace(/^\uFEFF?\s*/, '');
+    plog('item copied' + (plain ? ' with plain Ctrl+C' : '') + ': ' + (text.split(/\r?\n/)[2] || '').trim());
+    showOverlay(text);
+  } catch (e) { plog('price check failed: ' + e.message); }
+  finally { clearTimeout(release); busy = false; }
+}
+
+function showOverlay(text) {
+  const pt = screen.getCursorScreenPoint(), area = screen.getDisplayNearestPoint(pt).workArea;
+  const z = server.settings().zoom || 1, w = Math.round(460 * z), h = overlay.isVisible() ? overlay.getBounds().height : Math.min(Math.round(340 * z), area.height - 40); // grows to fit (overlay:size)
+  // Open on the side away from the item, like EE2, so the item tooltip stays visible.
+  const x = pt.x - area.x > area.width / 2 ? area.x + 24 : area.x + area.width - w - 24;
+  overlay.setBounds({ x, y: area.y + Math.round((area.height - h) / 2), width: w, height: h });
+  overlay.webContents.executeJavaScript(`window.lsCheck(${JSON.stringify(text)})`).catch(() => {});
+  overlay.showInactive(); // the game keeps the keyboard
+  keepOnTop();
+}
+const hideOverlay = () => { if (!overlay || !overlay.isVisible()) return; overlay.hide(); if (typing) { typing = false; overlay.setFocusable(false); } };
+// Typing a number into the panel: only then may it take the keyboard, and it gives it back to the game (the window
+// under it) as soon as the box is left. A panel that kept focus stopped the price check key working (see focusable).
+let typing = false;
+ipcMain.handle('overlay:typing', (e, on) => {
+  if (!overlay || overlay.isDestroyed() || e.sender !== overlay.webContents || !overlay.isVisible() || !!on === typing) return;
+  typing = !!on;
+  if (typing) { overlay.setFocusable(true); overlay.focus(); }
+  else { overlay.blur(); overlay.setFocusable(false); keepOnTop(); }
+});
+
+let hookKeys;
+function startHook() {
+  try {
+    const { uIOhook, UiohookKey } = require('uiohook-napi');
+    hook = uIOhook; hookKeys = UiohookKey;
+    // any input means you're back: the AFK screen goes
+    uIOhook.on('mousemove', () => { if (!afkMouse) return; const p = screen.getCursorScreenPoint(); if (Math.abs(p.x - afkMouse.x) + Math.abs(p.y - afkMouse.y) > 30) hideAfk(); });
+    uIOhook.on('keydown', () => hideAfk()); uIOhook.on('mousedown', () => hideAfk()); uIOhook.on('wheel', () => hideAfk());
+    uIOhook.on('keydown', e => { if (e.keycode === UiohookKey.Escape) { if (!typing) hideOverlay(); } else onHookKey(e); }); // Esc in a box only cancels the edit
+    uIOhook.on('mousedown', e => { // clicking back into the game closes the overlay; clicks on other screens don't
+      if (!overlay || !overlay.isVisible()) return;
+      const b = overlay.getBounds(), p = screen.screenToDipPoint({ x: e.x, y: e.y });
+      if (screen.getDisplayNearestPoint(p).id !== screen.getDisplayMatching(b).id) return;
+      if (p.x < b.x || p.x > b.x + b.width || p.y < b.y || p.y > b.y + b.height) hideOverlay();
+    });
+    uIOhook.start();
+    return true;
+  } catch (e) { console.log('Keyboard hook unavailable:', e.message); return false; }
+}
+
+// ---------- windows ----------
+function createWindows() {
+  const icon = path.join(__dirname, 'build', 'icon.ico');
+  const pre = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false };
+  main = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#141110', title: 'Lootsmith', autoHideMenuBar: true, show: false, icon, webPreferences: pre });
+  guard(main);
+  main.once('ready-to-show', () => main.show());
+  // Closing the window keeps Lootsmith running in the tray, so price checks still work in game.
+  main.on('close', e => {
+    if (quitting) return;
+    e.preventDefault(); main.hide();
+    if (!toldAboutTray && tray) { toldAboutTray = true; tray.displayBalloon({ iconType: 'info', title: 'Lootsmith is still running', content: `${keyName()} price checks keep working in game. Right-click the Lootsmith icon here to quit.` }); }
+  });
+  tray = new Tray(icon);
+  const tip = () => tray.setToolTip(`Lootsmith: hover an item in game and press ${keyName()}`);
+  tip(); server.onSettings(tip);
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Lootsmith', click: showMain }, { type: 'separator' }, { label: 'Quit Lootsmith', click: () => { quitting = true; app.quit(); } }]));
+  tray.on('click', showMain);
+  main.loadURL(server.APP_URL);
+
+  // focusable: false — clicking the panel must never take the keyboard from the game. Otherwise the hidden panel kept
+  // focus after Esc, the game stopped getting keys, and the price check key stopped working.
+  overlay = new BrowserWindow({ width: 440, height: 700, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false,
+    show: false, fullscreenable: false, backgroundColor: '#00000000', webPreferences: pre });
+  guard(overlay);
+  overlay.loadURL(server.APP_URL + 'overlay.html');
+  afkWin = new BrowserWindow({ width: 780, height: 600, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false,
+    show: false, fullscreenable: false, backgroundColor: '#00000000', webPreferences: pre });
+  guard(afkWin); afkWin.setIgnoreMouseEvents(true); // it only shows things: clicks go through to the game
+  afkWin.loadURL(server.APP_URL + 'afk.html');
+  afkWin.webContents.on('did-finish-load', () => afkWin.webContents.setZoomFactor(server.settings().zoom || 1));
+  const applyZoom = () => { const z = server.settings().zoom || 1; for (const w of [main, overlay, afkWin]) if (w && !w.isDestroyed()) w.webContents.setZoomFactor(z); };
+  main.webContents.on('did-finish-load', applyZoom); overlay.webContents.on('did-finish-load', applyZoom);
+  server.onSettings(applyZoom);
+}
+
+ipcMain.on('overlay:hide', hideOverlay);
+// The panel reports how tall its contents are (CSS pixels); the window fits them, centred, never taller than the screen.
+ipcMain.on('overlay:size', (e, cssHeight) => {
+  if (!overlay || overlay.isDestroyed() || !Number.isFinite(cssHeight)) return;
+  const b = overlay.getBounds(), area = screen.getDisplayMatching(b).workArea, z = server.settings().zoom || 1;
+  const h = Math.max(200, Math.min(Math.round(cssHeight * z), area.height - 40));
+  if (Math.abs(h - b.height) > 2) overlay.setBounds({ ...b, y: area.y + Math.round((area.height - h) / 2), height: h });
+});
+// "Copy whisper" in the price panel: only a trade whisper ("@Name Hi, I would like to buy…") can be put on the clipboard.
+ipcMain.on('copy', (e, text) => { if (typeof text === 'string' && /^@\S+ Hi, I would like to buy /.test(text)) clipboard.writeText(text); });
+ipcMain.on('open', (e, url) => { if (typeof url === 'string' && SAFE_LINK.test(url)) shell.openExternal(url); });
+
+// ---------- updates ----------
+// The installed app checks the public releases page (package.json build.publish) at start and every 4 hours. A new
+// version downloads in the background, then you're asked "Restart now / Later" (Later installs it when Lootsmith
+// closes). The question never pops up while you're in the game: it waits until you've left it.
+let updater = null, updateState = { status: 'idle' };
+// Every change is sent to the main window: the light under Settings, and the "Updating…" screen at start.
+function setUpdate(s) { updateState = s; if (main && !main.isDestroyed()) main.webContents.send('update:changed', { ...s, current: app.getVersion() }); }
+function startUpdates() {
+  if (!app.isPackaged) return; // a development copy doesn't update itself
+  updater = require('electron-updater').autoUpdater;
+  updater.autoDownload = true; updater.autoInstallOnAppQuit = true;
+  updater.on('checking-for-update', () => { if (updateState.status !== 'ready' && !updateState.startup) setUpdate({ status: 'checking' }); });
+  // The check when Lootsmith starts installs any update straight away (it restarts by itself, in a few seconds), so
+  // everyone plays on the current version. Updates found later, mid-session, still ask first.
+  let atStart = true;
+  updater.on('update-available', info => setUpdate({ status: 'downloading', percent: 0, version: info.version, startup: atStart }));
+  updater.on('update-not-available', () => { setUpdate({ status: 'current' }); atStart = false; });
+  updater.on('download-progress', p => setUpdate({ ...updateState, status: 'downloading', percent: Math.round(p.percent) }));
+  updater.on('error', e => { atStart = false; if (updateState.status !== 'ready') setUpdate({ status: 'error', message: String(e && e.message || e).split('\n')[0].slice(0, 160) }); });
+  updater.on('update-downloaded', info => {
+    setUpdate({ status: 'ready', version: info.version, startup: atStart });
+    // At start: install straight away with the installer's own progress window showing (not silent), then reopen,
+    // so it doesn't look like Lootsmith crashed. A short pause first lets the "Installing…" screen be read.
+    if (atStart) { quitting = true; setTimeout(() => updater.quitAndInstall(false, true), 1500); } else askToRestart();
+  });
+  const check = () => updater.checkForUpdates().catch(() => {});
+  check(); setInterval(check, 4 * 3600 * 1000);
+}
+let asking = false;
+async function askToRestart() {
+  if (asking || updateState.status !== 'ready') return;
+  if (gameInFront) return setTimeout(askToRestart, 30 * 1000); // not mid-game
+  asking = true;
+  const { response } = await dialog.showMessageBox(main && main.isVisible() ? main : null, { type: 'info', title: 'Lootsmith update',
+    message: `Lootsmith ${updateState.version} is ready to install`, detail: 'Restart now to update, or choose Later and it installs the next time Lootsmith closes.',
+    buttons: ['Restart now', 'Later'], defaultId: 0, cancelId: 1 });
+  asking = false;
+  if (response === 0) installUpdate();
+}
+function installUpdate() { if (updater && updateState.status === 'ready') { quitting = true; updater.quitAndInstall(); } }
+ipcMain.handle('update:check', async () => {
+  if (!updater) return { status: 'dev', current: app.getVersion() };
+  if (!['ready', 'downloading', 'checking'].includes(updateState.status)) await updater.checkForUpdates().catch(() => {});
+  return { ...updateState, current: app.getVersion() };
+});
+ipcMain.handle('update:state', () => ({ ...updateState, current: app.getVersion() }));
+ipcMain.on('update:install', installUpdate);
+
+function showMain() { if (!main) return; if (main.isMinimized()) main.restore(); main.show(); main.focus(); }
+app.on('second-instance', showMain);
+app.on('before-quit', () => { quitting = true; });
+app.whenReady().then(async () => {
+  try {
+    process.env.LOOTSMITH_DATA = process.env.LOOTSMITH_DATA || app.getPath('userData'); // prices and caches stay with each user
+    server = require('./server.js');
+    await server.start({ embedded: true });
+  } catch (e) {
+    dialog.showErrorBox('Lootsmith', e.code === 'EADDRINUSE'
+      ? 'Another program is using port 47777, which Lootsmith needs. Restart your PC, or close that program, then start Lootsmith again.'
+      : 'Lootsmith could not start: ' + e.message);
+    return app.quit();
+  }
+  createWindows();
+  startUpdates();
+  if (startHook()) { fg = startFg(); watchTimer = setInterval(watchGame, 500); server.onSettings(() => syncHotkey()); }
+  if (process.env.LOOTSMITH_SELFTEST) selfTest(); // shortcut: developer check only, see test notes in README
+});
+app.on('will-quit', () => { globalShortcut.unregisterAll(); try { hook && hook.stop(); } catch {} fg && fg.kill(); });
+
+// Opens the overlay with a sample item and saves a picture of it, to check the overlay without the game.
+async function selfTest() {
+  if (!process.env.LOOTSMITH_TEST_PROFILE) { console.log('Self-test needs LOOTSMITH_TEST_PROFILE (it changes settings).'); return app.quit(); }
+  const fs = require('fs');
+  await sleep(2500);
+  showOverlay(fs.readFileSync(process.env.LOOTSMITH_SELFTEST, 'utf8'));
+  await sleep(7000);
+  fs.writeFileSync(process.env.LOOTSMITH_SELFTEST + '.txt', await overlay.webContents.executeJavaScript('document.body.innerText'));
+  const shot = async (w, f) => { try { const img = await Promise.race([w.webContents.capturePage(), sleep(3000).then(() => null)]); if (img) fs.writeFileSync(f, img.toPNG()); } catch {} }; // pictures are optional
+  await shot(overlay, process.env.LOOTSMITH_SELFTEST + '.png');
+  // the listings view too (Search pressed, page scrolled down)
+  await overlay.webContents.executeJavaScript("document.querySelector('[data-go]')?.click(); setTimeout(() => { const o = document.getElementById('out'); o.scrollTop = o.scrollHeight; }, 300)").catch(() => {});
+  await sleep(1500); await shot(overlay, process.env.LOOTSMITH_SELFTEST + '-list.png');
+  // custom price check key: switch to Ctrl+T and check which key presses count (no real keys are pressed)
+  await main.webContents.executeJavaScript("fetch('/api/settings', { method: 'POST', headers: { 'x-lootsmith-token': document.querySelector('meta[name=lootsmith-token]').content, 'content-type': 'application/json' }, body: JSON.stringify({ hotkey: { key: 'T', ctrl: true }, zoom: 1.5 }) }).then(r => r.json())");
+  await sleep(300);
+  // the key is taken only while the game is in front (no real keys are pressed here)
+  clearInterval(watchTimer); // keep the real game watcher out of this check
+  gameInFront = true; syncHotkey(); const inGame = registered + ' registered=' + globalShortcut.isRegistered('Ctrl+T');
+  gameInFront = false; syncHotkey(); const outside = 'registered=' + globalShortcut.isRegistered('Ctrl+T');
+  const z = main.webContents.getZoomFactor();
+  fs.appendFileSync(process.env.LOOTSMITH_SELFTEST + '.txt', `\nHOTKEY: game in front: ${inGame} | game not in front: ${outside} | zoom=${z}\n`);
+  main.close(); await sleep(800); // closing should only hide the window
+  fs.appendFileSync(process.env.LOOTSMITH_SELFTEST + '.txt', `\nTRAY: window kept=${!main.isDestroyed()} visible=${main.isVisible()} tray=${!!tray}\n`);
+  app.quit();
+}

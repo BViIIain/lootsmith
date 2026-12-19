@@ -1,0 +1,35 @@
+# Builds the website with fresh prices every 2 hours (tools/build-web.js runs the app's own server to fetch them).
+# Publishing: once the SITE_DEPLOY_KEY secret exists, the built site is pushed to the public website repo.
+name: Website
+on:
+  schedule: [{ cron: '17 */2 * * *' }]
+  workflow_dispatch:
+concurrency: { group: website, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+      SITE_REPO: ${{ vars.SITE_REPO }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Test
+        run: node test.js
+      - name: Build the site with fresh data
+        run: node tools/build-web.js
+      - name: Keep the built site
+        uses: actions/upload-artifact@v4
+        with: { name: web-dist, path: web-dist, retention-days: 2, include-hidden-files: true }
+      - name: Publish to the website repo
+        if: ${{ env.SITE_DEPLOY_KEY != '' }}
+        run: |
+          mkdir -p ~/.ssh && echo "$SITE_DEPLOY_KEY" > ~/.ssh/site && chmod 600 ~/.ssh/site
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/site -o StrictHostKeyChecking=accept-new"
+          git clone --depth 1 "git@github.com:$SITE_REPO.git" site
+          rsync -a --delete --exclude .git web-dist/ site/
+          cd site && git add -A
+          git -c user.name="Lootsmith website" -c user.email="actions@users.noreply.github.com" commit -q -m "Update prices" || exit 0
+          git push -q

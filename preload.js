@@ -1,0 +1,13 @@
+// The only things the Lootsmith pages may ask of the desktop app.
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('lootsmith', {
+  hideOverlay: () => ipcRenderer.send('overlay:hide'),
+  fitOverlay: height => ipcRenderer.send('overlay:size', Number(height)),
+  typing: on => ipcRenderer.invoke('overlay:typing', !!on),
+  open: url => ipcRenderer.send('open', String(url)),
+  checkUpdates: () => ipcRenderer.invoke('update:check'),
+  updateState: () => ipcRenderer.invoke('update:state'),
+  installUpdate: () => ipcRenderer.send('update:install'),
+  onUpdate: cb => ipcRenderer.on('update:changed', (e, s) => cb(s)),
+  copy: text => ipcRenderer.send('copy', String(text).slice(0, 500)),
+});

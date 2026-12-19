@@ -1,0 +1,179 @@
+// "How to use Lootsmith": a short illustrated guide, opened from Settings. Pictures are screenshots of the app
+// (help/*.jpg, retaken with tools/help-shots.js) with numbered markers, and a numbered list of notes beside or below.
+(() => {
+  // [x, y] of the spot in the picture (CSS pixels of the screenshot), the side the label sits on, the label
+  const FIGS = {
+    filter: { w: 1400, h: 640, notes: [
+      [214, 104, 'Your character and zone, read from the game. Auto follows them.'],
+      [108, 175, 'Strictness: how much gets hidden. Auto gets stricter from the campaign into maps.'],
+      [766, 176, 'How quickly Auto gets strict: Relaxed, Balanced or Tough.'],
+      [973, 118, 'Keep filter updated: saves by itself after every change and price update.'],
+      [1116, 119, 'More: download the filter, share it with a code, back up or restore your settings.'],
+      [1201, 119, 'Save to Path of Exile 2. Reload the filter in game after each save.'],
+      [251, 247, 'Style your loot: colours, sounds, beams and icons for each tier.'],
+      [14, 300, 'Lists of items. Pick one to see its items below the preview.'],
+      [422, 309, 'The zone the preview is for.'],
+      [287, 341, 'How drops will look in game. Crossed out means hidden at this strictness.'],
+      [1153, 618, 'Put this list’s items back in their recommended tiers.'],
+    ] },
+    looks: { w: 666, h: 348, notes: [
+      [203, 75, 'How a drop of this tier looks in game.'],
+      [95, 177, 'Text, background and border colours.'],
+      [95, 210, 'Text size.'],
+      [95, 246, 'Alert sound: one of the game’s, one of Lootsmith’s, your own, or none.'],
+      [501, 246, 'Play the sound at that volume.'],
+      [95, 286, 'A beam of light above the drop.'],
+      [95, 322, 'Its icon on the minimap.'],
+    ] },
+    market: { w: 1400, h: 560, notes: [
+      [100, 27, 'Show prices in exalted, divine, chaos or annulment orbs. Auto picks what reads best.'],
+      [1224, 27, 'Get the newest prices now. They also refresh every 15 minutes.'],
+      [12, 84, 'Find any item.'],
+      [12, 130, 'Lists of items, then uniques. “All uniques” checks live listings.'],
+      [813, 168, 'Price alert: click the bell to get a Windows notification when the price goes above or below your mark.'],
+      [939, 175, 'The price over the last week, and how much was traded.'],
+      [837, 467, 'A gold bell means an alert is set. Click it to change or remove the alert.'],
+    ] },
+    guides: { w: 1400, h: 800, notes: [
+      [22, 25, 'Pick a guide: Orb of Chance, Anoints, Socket finder, Budget uniques or Crafting.'],
+      [101, 110, 'Where to anoint and how, in three steps.'],
+      [101, 320, 'Every emotion and its price now. Click one to show only the recipes that use it.'],
+      [101, 449, 'Find a notable by its name or by what it does, like “cast speed”.'],
+      [533, 448, 'Sort by what the three emotions cost together, or A to Z.'],
+      [737, 448, 'Anoint only: passives that aren’t on the passive tree.'],
+      [228, 547, 'The notable. Click it to open its page on poe2db.'],
+      [435, 746, 'What its three emotions cost together right now.'],
+      [118, 686, 'Its three emotions, in the order you put them in.'],
+    ] },
+    pricecheck: { w: 470, h: 822, notes: [
+      [19, 154, 'What it’s worth: the typical price of items like it.'],
+      [172, 154, 'How sure that price is: how many listings, and how much they agree.'],
+      [283, 153, 'Show prices in exalted, divine or chaos orbs.'],
+      [27, 186, 'Listings from cheapest to dearest. The diamond marks the typical price.'],
+      [22, 228, 'To sell fast: a price just under the cheapest listings.'],
+      [240, 265, 'Compare with every body armour, or only this base.'],
+      [21, 297, 'Click a line to switch it on or off.'],
+      [180, 297, 'The lowest (and highest) value to search for. Click to type, or scroll.'],
+      [21, 357, 'Sockets: off at first. Switch it on to find items with at least as many sockets, or scroll its box to ask for more (1 → 2).'],
+      [352, 393, 'Close: rolls about as good as yours. Broad: anything with these lines.'],
+      [21, 425, 'E: a modifier. Σ: a total of several lines. P or S with a number: a prefix or suffix and its tier (1 is best).'],
+      [21, 520, 'Lines that hardly change the price are tucked away here.'],
+      [21, 585, 'Search again with your changes. Trade site opens the same search on the official site.'],
+      [21, 619, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
+      [21, 676, 'The cheapest listings. Whisper copies the trade message for in-person sellers.'],
+    ] },
+    waystone: { w: 470, h: 433, notes: [
+      [19, 154, 'Waystones are priced by tier.'],
+      [192, 227, 'Red: how many modifiers you avoid are on it. Green: none.'],
+      [420, 252, 'Its bonuses: more monsters, better items and more waystones.'],
+      [24, 278, 'Grey ⚠: click to be warned about this modifier on every waystone.'],
+      [24, 304, 'Red ⚠: a modifier you avoid. Click to stop the warning.'],
+      [42, 381, 'Bonus modifiers have no ⚠: they only make the map more rewarding.'],
+    ] },
+  };
+  const ALT = { filter: 'The Loot filter page', looks: 'A tier card on the Style your loot page', market: 'The Market page', guides: 'The Anoints guide on the Guides page', pricecheck: 'The price check panel, checking a rare body armour with two sockets', waystone: 'The price check panel, checking a Tier 15 waystone with two modifiers the player avoids' };
+  // a different colour for each number, so neighbouring markers are easy to tell apart
+  const INKS = ['#e25d5d', '#e0a13f', '#4db6a8', '#9d80e6', '#5aa2e6', '#d4699d', '#8fbf5a'];
+  // the picture with numbered markers on it (placed in % so they stay put at any size), and the notes in the same order
+  const fig = n => {
+    const d = FIGS[n], notes = d.notes.map(([x, y, t]) => ({ x, y, t })); // listed in reading order
+    const ink = i => `--ink:${INKS[i % INKS.length]}`;
+    return `<figure class="hfig${d.w > 900 ? ' wide' : ''}"><div class="himg"><img src="help/${n}.jpg" width="${d.w}" height="${d.h}" alt="${ALT[n]}">`
+      + notes.map((p, i) => `<b class="hpin" aria-hidden="true" style="left:${(p.x / d.w * 100).toFixed(2)}%;top:${(p.y / d.h * 100).toFixed(2)}%;${ink(i)}">${i + 1}</b>`).join('')
+      + `</div><ol class="hlist">${notes.map((p, i) => `<li><b class="hnum" style="${ink(i)}">${i + 1}</b><span>${p.t}</span></li>`).join('')}</ol></figure>`;
+  };
+  const SECTIONS = [
+    ['start', 'Getting started', `
+      <p>Lootsmith makes your loot filter, prices your items and keeps track of your play. The first time you open it, a short setup takes you through these three steps:</p>
+      <ol><li>On <b>Loot filter</b>, pick a strictness. <b>Auto</b> suits most players: it gets stricter as you go from the campaign into maps.</li>
+        <li>Press <b>Save to Path of Exile 2</b>.</li>
+        <li>In game, open <b>Options › Game › Item Filter</b> and pick <b>Lootsmith</b>.</li></ol>
+      <ul><li><b>Keep filter updated</b> re-saves the filter by itself whenever you change something or new prices come in.</li>
+        <li><b>Reload after every save.</b> The game keeps the old filter until you press reload next to it in <b>Options › Game › Item Filter</b>. A gold bar reminds you, because Lootsmith isn’t allowed to press keys in the game for you.</li></ul>`],
+    ['filter', 'Loot filter', `
+      <p>Every item sits in a <b>tier</b>, from Personal and Chase down to Low. The tier decides how the drop looks, and the strictness decides which tiers are hidden.</p>
+      ${fig('filter')}
+      <ul><li><b>Move an item</b>: drag it into another tier, or click it and pick one.</li>
+        <li><b>Personal</b> is your own tier: anything you put there always shows, at every strictness.</li>
+        <li><b>Hidden</b> never shows. Hold <b>Alt</b> in game to see hidden drops anyway.</li>
+        <li><b>Find any item</b> in the search box above the tiers, even ones not in a list, and drag it into a tier.</li>
+        <li><b>Game mode</b>: <b>Softcore</b> and <b>Hardcore</b> use that league’s prices. <b>Solo Self-Found</b> keeps crafting currency visible up to Very Strict and hides rare gear your build can’t use in maps.</li>
+        <li><b>Your gear</b> reads your class from the game log and picks your weapon and armour types. In the campaign they show bigger and other weapon types hide from Semi-Strict up. Press <b>Change…</b> to pick your own, or switch it off.</li></ul>`],
+    ['looks', 'Style your loot', `
+      <p>Step II sets how each tier looks and sounds. Start from a theme (Classic, Vivid or Subtle), then change anything you like. Your changes are saved as you go.</p>
+      ${fig('looks')}
+      <ul><li><b>Sounds</b>: the game’s 16 alert sounds play here exactly as in game (read from your Path of Exile 2 install), or pick one of Lootsmith’s own. Saving the filter puts Lootsmith’s sounds where the game finds them.</li>
+        <li><b>Your own sound</b>: pick <b>＋ Upload your own sound…</b> at the bottom of a sound list. It must be an <b>MP3 or WAV</b> file, the kinds Path of Exile 2 plays; short sounds (1 to 3 seconds) work best. Lootsmith keeps it, lists it under <b>Your sounds</b> for every tier, and puts it next to your filter when you save. Reload the filter in game to hear it.</li>
+        <li><b>Plain white, blue and yellow gear</b>, further down, keeps the game’s colours unless you change them.</li>
+        <li><b>Gear with sockets or quality</b>, at the bottom: for farming gear to salvage. Switch on <b>Socketed gear</b> (any weapon or armour with sockets) and <b>Quality gear</b> (weapons, armour, flasks and charms with at least the quality you choose). That gear then shows over everything except your Personal items, in every zone and at every strictness, in a look you set on the card below. A low minimum quality shows a lot of gear in maps.</li></ul>`],
+    ['market', 'Market', `
+      <p>Live prices for the current league, refreshed every 15 minutes.</p>
+      ${fig('market')}
+      <p>Click a row in <b>All uniques</b> to see its cheapest listings right now.</p>
+      <p><b>Price alerts</b> fire once when a market refresh finds the price past your mark, then again only after it has crossed back. They only work while Lootsmith is open.</p>`],
+    ['guides', 'Guides', `
+      <p>Guides for making money, crafting and building your character, priced with the market’s live prices.</p>
+      <ul><li><b>Orb of Chance</b>: every white base an Orb of Chance can turn into a unique, and what those uniques sell for. Click a base to add it to your loot filter, so white copies of it show when they drop.</li>
+        <li><b>Anoints</b>: every notable you can put on an amulet, with its three liquid emotions in order and what they cost.</li>
+        <li><b>Socket finder</b>: every rune, soul core and idol, with what it does in each kind of gear and its price. Search for an effect, like “fire resistance”, and pick Armour, Attack weapons or Caster weapons.</li>
+        <li><b>Budget uniques</b>: every priced unique by what it does. Search for an effect, set the most you want to pay and the level you can use it at, then press <b>Cheapest listings</b> to see who sells it.</li>
+        <li><b>Crafting</b>: what each crafting orb does with the omens that change it, and what every essence adds to each kind of gear.</li></ul>
+      <p><b>Keywords:</b> words the game explains, like <i>Ignite</i> or <i>Presence</i>, are underlined on item cards. Hover one on a guide card to read what it means.</p>
+      <p><b>Item cards:</b> hover a picture on the Loot filter, Market or Guides page to open its card. Press <b>Shift</b> to keep the card open, so you can move the mouse over it and hover its keywords. Close it with the <b>×</b> in its corner, or <b>Esc</b>.</p>
+      ${fig('guides')}
+      <p>To anoint, go to the <b>Withered Willow</b> on the Atlas (the Delirium hub) and use the <b>Decanter of Madness</b>. Put in your amulet and the three emotions in the order shown: another order gives a different notable.</p>`],
+    ['pricecheck', 'Price check', `
+      <p>In game, hover over any item and press your price check key (<b>Ctrl + D</b> unless you changed it in Settings). This panel opens over the game with the item’s price.</p>
+      ${fig('pricecheck')}
+      <ul><li>The first answer uses the lines that matter most. Switch lines on or off, change the numbers, then press <b>Search</b> again.</li>
+        <li>Currency, runes, essences and the like show their market price straight away, with their price over the last week.</li>
+        <li>Waystones get their own warnings: see <b>Waystones</b> below.</li>
+        <li>Press <b>Esc</b> or the ✕ to close it and carry on playing.</li></ul>`],
+    ['waystone', 'Waystones', `
+      <p>Some waystone modifiers make a map far harder for your build, like less maximum resistances or monsters firing extra projectiles. Price check a waystone before you run it and Lootsmith warns you about any modifier you’ve chosen to avoid.</p>
+      ${fig('waystone')}
+      <ul><li><b>Your own list</b>: everyone’s build is different, so you choose which modifiers to avoid. One click on ⚠ adds or removes a modifier, and Lootsmith remembers your list next time.</li>
+        <li><b>New players</b> start with five that hurt almost every build: less maximum resistances, less life and energy shield recovery, extra projectiles, Temporal Chains and elemental penetration.</li>
+        <li>The warning counts any roll of a modifier, so avoiding “Monsters fire 2 additional Projectiles” also warns about 3.</li></ul>`],
+    ['share', 'Sharing your filter', `
+      <p>Send your whole filter to a friend as one line of text: your strictness, tier moves and looks.</p>
+      <ol><li>Open <b>More…</b> (next to Save) and click <b>Copy a share code</b>. The code starts with <b>LS1:</b> and is usually short enough for a Discord message.</li>
+        <li>Your friend opens <b>More… › Load a share code…</b>, pastes it and clicks <b>Use this filter</b>.</li>
+        <li>They press <b>Save to Path of Exile 2</b> and reload the filter in game.</li></ol>
+      <p>Loading a code replaces their strictness, tiers and looks, so Lootsmith asks first; their filter name, characters and auto-save stay theirs. To keep their old setup, they can click <b>Back up my settings</b> first.</p>`],
+    ['character', 'Character', `
+      <p>Lootsmith reads the game’s own log on your PC (nothing is sent anywhere) to show, for each character:</p>
+      <ul><li>play time, sessions and where your time went,</li><li>campaign progress and time spent on each level,</li><li>maps run, deaths and the deadliest zones,</li><li>how long you’ve been AFK, in total and each session (it doesn’t count as play time).</li></ul>
+      <p><b>AFK screen</b>: when the game puts you AFK, Lootsmith shows your session so far over the game (play time, levels, maps, deaths, where your time went) with a Path of Exile 2 tip. Move the mouse or press any key and it goes. Switch it off in Settings.</p>
+      <p>Pick a character at the top of the page. If nothing shows, play for a moment with Lootsmith open.</p>`],
+    ['settings', 'Settings & updates', `
+      <p>Settings opens as a panel on the right. Click anywhere outside it, press Esc or click ✕ to close it.</p>
+      <ul><li><b>Display size</b>: make everything bigger or smaller.</li>
+        <li><b>Price check key</b>: the key that opens the price check in game.</li>
+        <li><b>A filter for each character</b>: each character keeps its own strictness, tier moves and Personal items, while the looks stay the same for all. Lootsmith notices from the game’s log when you log in to another character and switches by itself. A character it hasn’t seen yet starts from the last one’s settings. With <b>Keep filter updated</b> on it re-saves the filter too, so just press reload in game.</li>
+        <li><b>Personal tier name</b>: rename the P tier, e.g. “Build items”.</li>
+        <li><b>League</b>: which league’s prices to use. Left on the current league, it moves to each new league by itself.</li>
+        <li><b>Updates</b>: the light under Settings is green when you’re up to date. It turns red with <b>Update available</b> when there’s a new version, and once that has downloaded it says <b>Update now</b>: click it to install. Lootsmith closes and opens again by itself.</li></ul>`],
+  ];
+
+  function open() {
+    let dlg = document.getElementById('dlgHelp');
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.id = 'dlgHelp'; dlg.setAttribute('aria-labelledby', 'helpTitle');
+      dlg.innerHTML = `<div class="hhead"><h3 id="helpTitle">How to use Lootsmith</h3><button data-close aria-label="Close">✕</button></div>
+        <div class="hbody"><nav class="hnav">${SECTIONS.map(([id, t], i) => `<button data-sec="${id}"${i ? '' : ' aria-current="true"'}>${t}</button>`).join('')}</nav>
+        <div class="hmain">${SECTIONS.map(([id, t, html]) => `<section id="help-${id}"><h2>${t}</h2>${html}</section>`).join('')}</div></div>`;
+      document.body.append(dlg);
+      const main = dlg.querySelector('.hmain');
+      dlg.querySelector('[data-close]').onclick = () => dlg.close();
+      const mark = cur => dlg.querySelectorAll('[data-sec]').forEach(b => b.toggleAttribute('aria-current', b.dataset.sec === cur));
+      // the section at the top of the view is the current one; at the very bottom, the last (it's too short to reach the top)
+      let picked = 0; // after a click in the menu, keep that section marked while the page scrolls to it
+      dlg.querySelector('.hnav').onclick = e => { const b = e.target.closest('[data-sec]'); if (!b) return; picked = Date.now(); mark(b.dataset.sec); main.querySelector('#help-' + b.dataset.sec).scrollIntoView({ behavior: 'smooth' }); };
+      main.addEventListener('scroll', () => { if (Date.now() - picked < 1200) return; const secs = [...main.querySelectorAll('section')], top = main.getBoundingClientRect().top;
+        mark(main.scrollTop + main.clientHeight >= main.scrollHeight - 4 ? secs.at(-1).id.slice(5) : (secs.filter(x => x.getBoundingClientRect().top - top < 120).at(-1) || secs[0]).id.slice(5)); });
+    }
+    dlg.showModal();
+  }
+  window.LootsmithHelp = { open, FIGS };
+})();
