@@ -32,4 +32,4 @@ jobs:
           rsync -a --delete --exclude .git web-dist/ site/
           cd site && git add -A
           git -c user.name="Lootsmith website" -c user.email="actions@users.noreply.github.com" commit -q -m "Update prices" || exit 0
-          git push -q
+          git push -q origin HEAD:main
