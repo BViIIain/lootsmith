@@ -6,6 +6,16 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'web-dist'), APP 
 // The app page and what it loads. test.js checks every <script src> in index.html is here or made by web-data.js.
 const APP_FILES = ['core.js', 'pc-ui.js', 'help.js', 'help/filter.jpg', 'help/looks.jpg', 'help/market.jpg', 'help/guides.jpg', 'help/pricecheck.jpg', 'help/waystone.jpg'];
 
+const RELEASES = 'BViIIain/lootsmith-releases', EXE_MARK = `href="https://github.com/${RELEASES}/releases/latest" data-exe`;
+// The newest installer's direct link. Its name has the version in it, so it is looked up on every build (hourly).
+async function latestExe() {
+  const r = await fetch(`https://api.github.com/repos/${RELEASES}/releases/latest`, { headers: process.env.GITHUB_TOKEN ? { authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {} });
+  if (!r.ok) throw new Error('GitHub said ' + r.status);
+  const a = (await r.json()).assets.find(a => /^Lootsmith-Setup-[\d.]+\.exe$/.test(a.name));
+  if (!a) throw new Error('no installer in the latest release');
+  return a.browser_download_url;
+}
+
 function build() {
   fs.mkdirSync(APP, { recursive: true });
   const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -19,11 +29,15 @@ function build() {
   fs.copyFileSync(path.join(ROOT, 'build/icon.svg'), path.join(OUT, 'icon.svg'));
   fs.writeFileSync(path.join(OUT, '.nojekyll'), ''); // GitHub Pages: serve files as they are
 }
-module.exports = { APP_FILES };
+module.exports = { APP_FILES, EXE_MARK };
 if (require.main === module) {
   build(); console.log('built', OUT);
+  latestExe().then(url => {
+    const f = path.join(OUT, 'index.html'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split(EXE_MARK).join(`href="${url}"`)); console.log('download buttons ->', url);
+  }, e => console.log('download buttons keep the release page:', e.message)).then(() => {
   if (!process.argv.includes('--no-data')) {
     const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'web-data.js'), APP], { stdio: 'inherit' });
     if (r.status) process.exit(r.status);
   }
+  });
 }
