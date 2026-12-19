@@ -16,11 +16,13 @@ async function latestExe() {
   return a.browser_download_url;
 }
 
+const APP_OG = "<meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"Lootsmith\"><meta property=\"og:url\" content=\"https://lootsmith.app/app/\">\n<meta property=\"og:title\" content=\"Lootsmith: build a Path of Exile 2 loot filter in your browser\"><meta property=\"og:description\" content=\"Rank every drop by live market price, style how it looks and sounds, then download your filter. Free, no account.\">\n<meta property=\"og:image\" content=\"https://lootsmith.app/og.jpg\"><meta property=\"og:image:width\" content=\"1200\"><meta property=\"og:image:height\" content=\"630\"><meta property=\"og:image:alt\" content=\"Lootsmith: a loot filter that follows the market, in-game price check, live prices and character stats\">\n<meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"theme-color\" content=\"#c9a86a\">";
+
 function build() {
   fs.mkdirSync(APP, { recursive: true });
   const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   if (!page.includes('<!--TOKEN-->')) throw new Error('index.html lost its <!--TOKEN--> marker');
-  fs.writeFileSync(path.join(APP, 'index.html'), page.replace('<!--TOKEN-->', '<script>window.LOOTSMITH_WEB = 1;</script>'));
+  fs.writeFileSync(path.join(APP, 'index.html'), page.replace('<!--TOKEN-->', () => '<script>window.LOOTSMITH_WEB = 1;</script>' + APP_OG));
   for (const f of APP_FILES) { fs.mkdirSync(path.dirname(path.join(APP, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(APP, f)); }
   fs.copyFileSync(path.join(ROOT, 'build/icon.svg'), path.join(APP, 'icon.svg'));
   fs.mkdirSync(path.join(APP, 'sounds'), { recursive: true });
