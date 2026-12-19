@@ -337,6 +337,21 @@
   #updLight { display:flex; align-items:center; justify-content:center; gap:7px; padding:2px 8px; font-size:12px; line-height:1.3; white-space:nowrap;
     color:var(--ash); background:none; border:1px solid transparent; box-shadow:none; }
   html.web [data-desk] { display:none !important; }
+  /* website: a slim bar back to the homepage, "App" badges on what only the desktop app does, and the Character teaser */
+  .webbar { display:flex; align-items:center; gap:16px; padding:6px 22px; background:#09090b; border-bottom:1px solid var(--bronze-dim); font-size:14px; }
+  .webbar a { color:var(--gold); text-decoration:none; } .webbar a:hover { color:var(--gold-hi); }
+  .webbar span { color:var(--ash); margin-right:auto; }
+  .getapp { display:inline-block; padding:5px 16px; border:1px solid var(--gold-hi); color:#121216 !important; font-weight:700; background:linear-gradient(#e2c385, #a5824b); text-decoration:none; }
+  .getapp:hover { background:linear-gradient(#f0d59d, #b8925a); }
+  .appb, html.web [data-area=character]::before, html.web [data-uq]::after { content:'App'; display:inline-block; font:700 10px/1 var(--text); letter-spacing:.05em; padding:3px 6px; color:#121216; background:var(--gold); vertical-align:middle; margin-left:6px; }
+  html.web [data-area=character] { position:relative; opacity:.6; } html.web [data-area=character][aria-selected=true], html.web [data-area=character]:hover { opacity:1; }
+  html.web [data-area=character]::before { position:absolute; top:7px; right:8px; margin:0; }
+  .charapp { grid-column:1 / -1; width:100%; box-sizing:border-box; display:grid; grid-template-columns:minmax(280px, 1fr) 1.6fr; gap:36px; align-items:center; max-width:1300px; margin:30px auto; padding:0 24px; }
+  .charapp h2 { font:700 30px/1.1 var(--display); color:var(--gold-hi); margin:0 0 12px; }
+  .charapp p { margin:0 0 14px; } .charapp ul { margin:0 0 22px; padding-left:20px; color:var(--bone); } .charapp li { margin-bottom:6px; }
+  .charapp small { display:block; margin-top:10px; color:var(--ash); }
+  .charapp img { width:100%; border:1px solid var(--bronze); box-shadow:0 14px 40px #000a; }
+  @media (max-width:900px) { .charapp { grid-template-columns:1fr; } }
   #updLight:disabled { cursor:default; opacity:1; }
   #updLight i { flex:none; width:8px; height:8px; border-radius:50%; background:#6f6d75; }
   #updLight.ok i { background:#5fbf5a; box-shadow:0 0 6px #5fbf5aaa; }
@@ -835,7 +850,7 @@
 
 <section class="area" id="area-character" role="tabpanel" aria-label="Character">
 <div class="toolbar">
-  <label class="fname">Character<select id="charPick" aria-label="Character"></select></label>
+  <label class="fname" data-desk>Character<select id="charPick" aria-label="Character"></select></label>
 </div>
 <div class="charview" id="charView"><p class="hint">Reading your game log…</p></div>
 </section>
@@ -970,7 +985,8 @@ const TOKEN = document.querySelector('meta[name="lootsmith-token"]')?.content;
 const WEB = !TOKEN && !!window.LOOTSMITH_WEB;
 const WEB_FILES = { iteminfo: 'data/iteminfo.json', history: 'data/history.json', uniques: 'data/uniques.json' };
 const GET_APP = 'needs the desktop app. <a href="../#download">Get Lootsmith for Windows</a>, it\'s free.';
-if (WEB) document.documentElement.classList.add('web');
+if (WEB) { document.documentElement.classList.add('web');
+  addEventListener('DOMContentLoaded', () => document.body.insertAdjacentHTML('afterbegin', '<div class="webbar"><a href="../">← lootsmith.app</a><span>You\'re using the browser version. The app adds price checks and keeps your filter updated by itself.</span><a class="getapp" href="../#download">Download the app</a></div>')); }
 async function api(p, body) {
   if (WEB) { const f = !body && WEB_FILES[p]; if (!f) throw new Error('This needs the desktop app'); const r = await fetch(f); if (!r.ok) throw new Error(r.status); return r.json(); }
   const r = await fetch('/api/' + p, { method: body ? 'POST' : 'GET', headers: { 'x-lootsmith-token': TOKEN, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
@@ -1745,7 +1761,11 @@ async function renderCharacter() {
   clearTimeout(charTimer);
   if (!$('#area-character').classList.contains('on')) return;
   charTimer = setTimeout(renderCharacter, 15000); // follows your game while this tab is open
-  if (WEB) { $('#charView').innerHTML = '<p class="hint">Your character page reads your game log, so it ' + GET_APP + '</p>'; return; }
+  if (WEB) { $('#charView').innerHTML = `<div class="charapp"><div><h2>Your character, in numbers <span class="appb">App</span></h2>
+    <p>The desktop app reads the game's log while you play, and turns it into a page like this for every character.</p>
+    <ul><li>Play time, this session and in total, with AFK time taken out</li><li>Every death: where, when and at what level</li><li>Maps run, average map time and maps per hour</li><li>Where your time went: campaign, towns, hideout and endgame</li><li>Campaign progress and levels gained</li></ul>
+    <a class="getapp" href="../#download">Download Lootsmith for Windows</a><small>Free, with no account. Your log stays on your PC.</small></div>
+    <img src="../shot-character.jpg" alt="The Lootsmith character page: play time, deaths, maps per hour and where your time went"></div>`; return; }
   if (!TOKEN) { $('#charView').innerHTML = '<p class="hint">Start Lootsmith from its shortcut or Launch.bat to read your game log.</p>'; return; }
   let r; try { r = await api('journal' + (charName ? '?char=' + encodeURIComponent(charName) : '')); } catch (e) { $('#charView').innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
   if (r.none) { $('#charView').innerHTML = '<p class="hint">Lootsmith couldn’t find Path of Exile 2’s game log (the file logs\\Client.txt in the game’s folder). Start the game once with this PC’s Steam or standalone client, then come back here.</p>'; return; }
@@ -2053,6 +2073,7 @@ $('#refreshNow').onclick = async () => {
 function showSources() {
   const ago = db.updated ? Math.round((Date.now() - new Date(db.updated)) / 36e5) : null;
   $('#mLeague').textContent = (db.updated ? `${db.league} prices, updated ${ago < 1 ? 'just now' : ago < 48 ? ago + 'h ago' : Math.round(ago / 24) + ' days ago'}. 1 divine = ${Math.round(db.divine)} exalted. ` : 'No price data yet. ') + (WEB ? 'Prices update every hour.' : 'The market refreshes every 15 minutes.');
+  if (WEB) $('#mLeague').insertAdjacentHTML('beforeend', ' Price alerts and live trade listings are in the app <span class="appb">App</span>');
   $('#sources').innerHTML = `League: ${esc(db.league)}. ${TOKEN ? 'The market and item tiers refresh every 15 minutes while Lootsmith is open.' : WEB ? 'Prices and item tiers update every hour.' : ''}<br>Lootsmith isn't affiliated with or endorsed by Grinding Gear Games in any way.`;
 }
 $('#menu').onclick = () => { $('#output').value = Core.generate(profile, db); dlgMenu.showModal(); };
