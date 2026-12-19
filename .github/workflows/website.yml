@@ -1,8 +1,8 @@
-# Builds the website with fresh prices every 2 hours (tools/build-web.js runs the app's own server to fetch them).
+# Builds the website with fresh prices every hour (tools/build-web.js runs the app's own server to fetch them).
 # Publishing: once the SITE_DEPLOY_KEY secret exists, the built site is pushed to the public website repo.
 name: Website
 on:
-  schedule: [{ cron: '17 */2 * * *' }]
+  schedule: [{ cron: '17 * * * *' }]
   workflow_dispatch:
 concurrency: { group: website, cancel-in-progress: false }
 jobs:

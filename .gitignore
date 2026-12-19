@@ -4,3 +4,8 @@ cache/
 web-dist/
 tools/sim/ns/
 tools/sim/repoe/
+promo/
+Test sounds/
+*.md
+!tools/signing.md
+github-social-preview.png
