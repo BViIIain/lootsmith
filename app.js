@@ -12,7 +12,7 @@ if (process.env.LOOTSMITH_TEST_PROFILE) app.setPath('userData', process.env.LOOT
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 app.setAppUserModelId('app.lootsmith.desktop'); // Windows: own taskbar icon and grouping
 
-let server, main, overlay, afkWin, hook, fg, tray, quitting = false, toldAboutTray = false;
+let fgStarted = 0, server, main, overlay, afkWin, hook, fg, tray, quitting = false, toldAboutTray = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const POE_TITLE = 'Path of Exile'; // the game window's title starts with this
 // Only these sites open in your browser from the app; everything else is blocked.
@@ -35,11 +35,14 @@ while ($null -ne ($l = [Console]::In.ReadLine())) { $sb = New-Object System.Text
   const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true });
   const waiting = new Map(); let buf = '', n = 0;
   p.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1); const tab = line.indexOf('\t'); const w = waiting.get(line.slice(0, tab)); if (w) { waiting.delete(line.slice(0, tab)); w(line.slice(tab + 1)); } } });
-  p.on('exit', () => { fg = null; for (const w of waiting.values()) w(null); waiting.clear(); });
-  return {
-    title: () => new Promise(r => { const id = String(++n); waiting.set(id, r); p.stdin.write(id + '\n'); setTimeout(() => { if (waiting.delete(id)) r(null); }, 1000); }),
+  // the helper can die (Windows ends it, e.g. when the game closes): a write to it then fails, which must not crash the app
+  p.stdin.on('error', () => {});
+  p.on('exit', () => { if (fg === api) fg = null; for (const w of waiting.values()) w(null); waiting.clear(); });
+  const api = {
+    title: () => new Promise(r => { if (!p.stdin.writable) return r(null); const id = String(++n); waiting.set(id, r); p.stdin.write(id + '\n'); setTimeout(() => { if (waiting.delete(id)) r(null); }, 1000); }),
     kill: () => p.kill(),
   };
+  return api;
 }
 
 // A short log of recent price checks (cache/pricecheck.log), to see where one stopped if it ever does.
@@ -74,7 +77,7 @@ function syncHotkey() {
   if (want !== registered || (want && !globalShortcut.isRegistered(want))) register(want);
 }
 async function watchGame() { // checks twice a second which window is in front
-  if (!fg) return;
+  if (!fg) { if (!quitting && Date.now() - fgStarted > 5000) { fgStarted = Date.now(); fg = startFg(); } return; } // a dead helper is replaced
   const t = await fg.title();
   // The price panel counts as "in the game" too, so you can check the next item without clicking back first.
   const panelUp = overlay && !overlay.isDestroyed() && overlay.isVisible();
