@@ -84,6 +84,11 @@
     .pc-strip .mk { position:absolute; top:0; bottom:0; width:1.5px; margin-left:-.75px; background:var(--gold-hi); box-shadow:0 0 8px #e6c98d99; }
     .pc-strip .mk::before { content:''; position:absolute; top:-3px; left:-3px; width:6px; height:6px; transform:rotate(45deg); background:var(--gold-hi); }
     .pc-msg { color:var(--ash); font-size:13px; line-height:1.4; }
+    .pc-trials { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin:-2px 3px 0; font-size:11.5px; color:#a8987a; }
+    .pc-trials button { padding:1px 8px; border:1px solid #3a2e1c; border-radius:999px; background:#16120e; color:#d8d4dc; font:inherit; font-weight:500; cursor:pointer; }
+    .pc-trials button:hover { border-color:#c29a5599; color:#fff; }
+    .pc-trials button.on { border-color:#c8742e99; background:linear-gradient(90deg, #2e190c, #16120e); color:#f6ece0; }
+    .pc-trials button.pick { border-color:#e0b25a; box-shadow:0 0 0 1px #e0b25a55; color:#ffe9b8; }
     .pc-note { margin:0; padding:6px 10px; border-radius:8px; color:var(--bone); font-size:12px; background:#c9a86a14; border:1px solid #c9a86a33; }
     .pc-spark { width:100%; height:40px; display:block; margin-top:6px; }
 
@@ -200,6 +205,8 @@
     .pc-l .who i.online { background:#8fbf6a; } .pc-l .who i.afk { background:var(--gold); } .pc-l .who i.instant { background:#86a9cf; border-radius:2px; }
     .pc-l .end { display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--ash); white-space:nowrap; }
     .pc-l .end button { border-radius:6px; padding:1px 7px; font-size:11.5px; }
+    .pc-l .end .go { display:inline-flex; align-items:center; border:1px solid #e8985877; border-radius:6px; padding:1px 7px; background:linear-gradient(#74401c, #4a260e); color:#f8eee4; text-decoration:none; }
+    .pc-l .end .go svg { width:12px; height:12px; margin:0 4px -2px 0; color:#f0c878; }
     .pc-peek { display:none; position:absolute; z-index:5; left:6px; right:6px; bottom:calc(100% + 3px); padding:8px 11px; border-radius:9px; background:#0c0b0ef7; border:1px solid #4a3f2c; box-shadow:0 10px 30px #000c; pointer-events:none; }
     .pc-l:hover .pc-peek { display:block; }
     .pc-peek b { display:block; margin-bottom:3px; color:#ffff77; font:700 13px var(--display); }
@@ -273,6 +280,15 @@
     'players are periodically cursed with temporal chains', 'monster damage penetrates #% elemental resistances'];
   const avoided = () => { try { const a = JSON.parse(localStorage.getItem('lootsmith.avoid')); if (Array.isArray(a)) return new Set(a); } catch {} return new Set(AVOID_START); };
   const BONUS = /more (rarity|waystones|pack size|magic and rare)|increased (waystones|number of rare)|additional modifier|more chance of monster modifiers|more effectiveness/i;
+  // how many trials each area level gives (the trade site can't search by it, so we show it)
+  function trialBlock(it, lo, hi) { // lo-hi: the Area level line's current range, to outline the range picked
+    const g = it.trialGuide;
+    return `<div class="pc-trials" title="How many trials each area level gives. Click one to search that range. The trade site can't search by number of trials."><span>Trials by area level:</span>${g.map(([lv, n], k) => {
+      const top = g[k + 1]?.[0], on = it.areaLevel >= lv && (!top || it.areaLevel < top);
+      const pick = lo === lv && hi === (top ? top - 1 : 100);
+      return `<button class="${on ? 'on' : ''}${pick ? ' pick' : ''}" data-trial="${lv},${top ? top - 1 : 100}">${top ? (lv === 1 ? `below ${top}` : `${lv}–${top - 1}`) : (lv === 1 ? 'any level' : `${lv}+`)}: ${n} trial${n > 1 ? 's' : ''}</button>`;
+    }).join('')}</div>`;
+  }
   function wayBlock(it) {
     const tiled2 = k => it.mods.some(m => m.tile && m.short === k); // bonuses the search can use are lines of their own
     const av = avoided(), mods = it.mods.filter(m => m.type !== 'item' && !m.pseudo), bad = mods.filter(m => av.has(wayKey(m.text)));
@@ -291,7 +307,7 @@
     const est = r.estimate, REL = { high: 'High', medium: 'Medium', low: 'Low' };
     const way = !!it.area, rows = it.mods.map((m, i) => ({ m, i })), mainRows = rows.filter(x => x.m.type !== 'item' && !way), tileRows = rows.filter(x => x.m.tile), itemRows = rows.filter(x => x.m.type === 'item' && !x.m.tile);
     let status = body.status || 'available', listed = body.listed || '', sameBase = !!body.sameBase;
-    const levels = tileRows.filter(x => /^(type\.ilvl|req\.lvl|type\.quality|misc\.gem_level)$/.test(x.m.id)), stats = tileRows.filter(x => !levels.includes(x));
+    const levels = tileRows.filter(x => /^(type\.ilvl|req\.lvl|type\.quality|misc\.gem_level|misc\.area_level)$/.test(x.m.id)), stats = tileRows.filter(x => !levels.includes(x));
     const hiddenCount = mainRows.filter(x => x.m.hidden).length;
     const val = (o, i, d) => Number.isFinite(o[i]) ? o[i] : d;
     const nice = v => v == null ? '' : String(+(+v).toFixed(1));
@@ -312,11 +328,13 @@
       const cls = v == null || mine == null ? '' : v > mine * 1.05 ? ' up' : v < mine * 0.95 ? ' down' : '';
       return `<span class="st${cls}" title="${mk ? MK[mk] : 'Item level'}${l.stats?.req ? ', requires level ' + l.stats.req : ''}">${v == null ? '—' : esc(mk ? Math.round(v) : v)}<small>${mk ? MK[mk] : 'ilvl'}${l.stats?.req ? ' · lv ' + l.stats.req : ''}</small></span>`; };
     // one line per listing: equal prices can hide very different items (the DPS column shows the better buy)
+    const PURSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 2.2h5.6L9.4 4.6c2.9 1 4.6 3.7 4.6 6.3 0 2.5-2.4 3.4-6 3.4s-6-.9-6-3.4c0-2.6 1.7-5.3 4.6-6.3z" fill="currentColor"/><path d="M5.6 4.9h4.8" stroke="#2a1608" stroke-width="1.1" stroke-linecap="round"/></svg>';
     const listing = l => { const person = l.whisper ? l : null; return `<div class="pc-l">
         ${l.icon ? `<img class="ic" src="${esc(l.icon)}" alt="">` : '<span></span>'}
         <span class="pr">${own(l.amount, l.currency)}</span>${stat(l)}
-        <span class="who"><i class="${l.instant ? 'instant' : esc(l.online)}" title="${l.instant ? 'Instant buyout' : l.online === 'offline' ? 'In person, seller offline' : 'In person, seller online'}"></i>${l.instant ? 'Instant buyout' : esc(l.seller)}</span>
-        <span class="end">${l.indexed ? ago(l.indexed) : ''}${person ? `<button data-whisper="${esc(person.whisper)}" title="Copy the trade message for ${esc(person.seller)}">Whisper</button>` : ''}</span>
+        <span class="who"><i class="${l.instant ? 'instant' : esc(l.online)}" title="${l.instant ? 'Instant buyout' : l.online === 'offline' ? 'In person, seller offline' : 'In person, seller online'}"></i>${l.instant ? 'Instant' : esc(l.seller)}</span>
+        <span class="end">${l.indexed ? ago(l.indexed) : ''}${l.instant ? `<a class="go" href="${esc(r.url)}" data-ext title="Open this search on the trade site, where you can travel to the seller's hideout">${PURSE}Travel</a>`
+          : person ? `<button data-whisper="${esc(person.whisper)}" title="Copy the trade message for ${esc(person.seller)}">Whisper</button>` : ''}</span>
         ${l.mods?.length ? `<div class="pc-peek"><b>${esc(l.name)}</b>${l.mods.map(m => `<div>${esc(m)}</div>`).join('')}</div>` : ''}</div>`; };
     const tiled = id => tileRows.some(x => x.m.id === id);
     const facts = [it.name ? esc(it.base) : '', it.ilvl && !tiled('type.ilvl') && `ilvl <b>${it.ilvl}</b>`, it.req && !tiled('req.lvl') && `req <b>${it.req}</b>`, it.quality && !tiled('type.quality') && `q <b>${it.quality}%</b>`, it.stack > 1 && `stack <b>${it.stack}</b>`, it.corrupted && '<span class="bad">Corrupted</span>'].filter(Boolean);
@@ -341,11 +359,12 @@
       ${(tileRows.length || rareish) && !r.market ? `<div class="pc-sec"><span>Item</span>${rareish ? `<span class="pc-seg" title="Compare with every item of this kind, or only with this base type">
           <button data-base="0" class="${sameBase ? '' : 'on'}">All ${esc(it.cls)}</button><button data-base="1" class="${sameBase ? 'on' : ''}">${esc(it.base)} only</button></span>` : ''}</div>
         ${tileRows.length ? `<div class="pc-rows pc-base">${levels.length ? `<div class="pc-pair">${levels.map(row).join('')}</div>` : ''}${stats.length ? `<div class="pc-grid">${stats.map(row).join('')}</div>` : ''}</div>` : ''}` : ''}
-      ${mainRows.length && !r.market ? `
+      ${it.trialGuide ? (() => { const x = rows.find(x => x.m.id === 'misc.area_level'); return trialBlock(it, x && val(mins, x.i, x.m.min), x && val(maxes, x.i, x.m.max)); })() : ''}
+      ${mainRows.some(x => !x.m.hidden) && !r.market ? `
         <div class="pc-sec"><span>Modifiers</span><span class="seg pc-seg"><button data-mode="close" class="${broad ? '' : 'on'}" title="Rolls at least 90% as good as yours">Close</button><button data-mode="broad" class="${broad ? 'on' : ''}" title="Rolls at least 80% as good as yours, and one of your modifiers may be missing">Broad</button></span></div>
         <div class="pc-rows">${mainRows.map((x, k) => (k && (mainRows[k - 1].m.type === 'rune') !== (x.m.type === 'rune') ? '<i class="pc-split"></i>' : '') + row(x)).join('')}</div>
-        ${hiddenCount ? `<button class="pc-more" data-more>▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}</button>` : ''}
-        ${itemRows.length ? `<div class="pc-flags">${itemRows.map(row).join('')}</div>` : ''}` : ''}
+        ${hiddenCount ? `<button class="pc-more" data-more>▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}</button>` : ''}` : ''}
+      ${mainRows.length && itemRows.length && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}</div>` : ''}
       ${way && itemRows.length && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}</div>` : ''}
       <p class="pc-note" data-dirty ${dirty ? '' : 'hidden'}>Changed. Press Search for an updated price.</p>
       <div class="pc-act">${r.market ? '' : '<button class="pc-go" data-go>Search</button>'}
@@ -402,7 +421,7 @@
     }));
     seg('status', v => { status = v; }); seg('listed', v => { listed = v; });
     $('[data-go]')?.addEventListener('click', () => {
-      if (!dirty) { const t = $('[data-list]'); if (t) t.hidden = false; else check(el, body, { ...opts, showListings: true }); return; }
+      if (!dirty) { const t = el.querySelectorAll('[data-list]'); if (t.length) t.forEach(x => { x.hidden = false; }); else check(el, body, { ...opts, showListings: true }); return; }
       check(el, { ...body, picked: [...on], mins, maxes, broad, status, listed, sameBase }, { ...opts, showListings: true });
     });
     // marking a waystone modifier only redraws this block: no new search
@@ -412,6 +431,13 @@
       $('[data-way]').outerHTML = wayBlock(it); wireWay();
     }));
     wireWay();
+    // a trials range sets the Area level line to it, ready to search
+    el.querySelectorAll('[data-trial]').forEach(b => b.addEventListener('click', () => {
+      const i = it.mods.findIndex(m => m.id === 'misc.area_level'), rw = el.querySelector(`[data-i="${i}"]`); if (!rw) return;
+      const [lo, hi] = b.dataset.trial.split(',').map(Number); mins[i] = lo; maxes[i] = hi; turnOn(rw, i);
+      rw.querySelectorAll('[data-b]').forEach(bx => { bx.value = bx.dataset.b === 'min' ? lo : hi; bx.classList.add('set'); });
+      el.querySelectorAll('[data-trial]').forEach(x => x.classList.toggle('pick', x === b)); changed();
+    }));
     el.querySelectorAll('[data-whisper]').forEach(b => b.addEventListener('click', () => {
       const t = b.dataset.whisper; (window.lootsmith?.copy ? Promise.resolve(window.lootsmith.copy(t)) : navigator.clipboard.writeText(t)).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Whisper'; }, 1500); });
     }));

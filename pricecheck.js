@@ -142,6 +142,8 @@ function parseItem(text) {
     else if ((m = raw.match(/^Stack Size: ([\d,.]+)/))) item.stack = +m[1].replace(/[,.]/g, '');
     else if ((m = raw.match(/^Quality: \+?(\d+)%/))) item.quality = +m[1];
     else if ((m = raw.match(/^Waystone Tier: (\d+)/))) item.tier = +m[1];
+    else if ((m = raw.match(/^Area Level: (\d+)/)) && TRIALS[item.cls]) { item.areaLevel = +m[1]; item.trialGuide = TRIALS[item.cls]; }
+    else if ((m = raw.match(/^Number of Trials: (\d+)/))) item.trials = +m[1];
     // the item's own numbers, as the game shows them (quality and local modifiers included); "(augmented)" = raised by a modifier
     else if ((m = raw.match(/^(Armour|Evasion Rating|Energy Shield|Spirit|Block chance|Critical Hit Chance|Attacks per Second): ([\d.]+)/i))) {
       const k = { armour: 'ar', 'evasion rating': 'ev', 'energy shield': 'es', spirit: 'spirit', 'block chance': 'block', 'critical hit chance': 'crit', 'attacks per second': 'aps' }[m[1].toLowerCase()];
@@ -222,6 +224,9 @@ async function matchMods(item) {
 }
 // The item's own defence and damage numbers already include its local modifiers ("84% increased Armour", "Adds 10 to
 // 20 Physical Damage"), so the search uses those totals instead, like EE2. The local lines stay listed, unticked.
+// Number of Trials by area level: [lowest area level, trials] (Ultimatum checked against live trade listings, Dec 2026). The trade site can't search by it.
+const TRIALS = { 'Inscribed Ultimatum': [[1, 4], [60, 7], [75, 10]], 'Trial Coins': [[24, 1], [45, 2], [60, 3], [75, 4]] };
+
 function addProps(item) {
   // Corruption: on by default for rares, uniques and gems (a corrupted item can't be changed, so it's worth less).
   if (['Rare', 'Unique', 'Gem'].includes(item.rarity) && !item.unid)
@@ -243,7 +248,7 @@ function addProps(item) {
     item.mods.push({ text: `${short}: ${shown(val)}`, short, shown: shown(val), aug: aug(augBy), type: 'item', id: 'equipment.' + key, filter: ['equipment_filters', key],
       value: val, prop: true, tile: true, ...(unique || !(main || local.length) ? { optional: true } : {}) });
   }
-  if (item.ilvl && !unique) item.mods.push({ text: `Item level ${item.ilvl}`, short: 'Item level', shown: String(item.ilvl), type: 'item', id: 'type.ilvl', filter: ['type_filters', 'ilvl'], value: item.ilvl, exact: true, level: true, tile: true });
+  if (item.ilvl && !unique && !item.areaLevel) item.mods.push({ text: `Item level ${item.ilvl}`, short: 'Item level', shown: String(item.ilvl), type: 'item', id: 'type.ilvl', filter: ['type_filters', 'ilvl'], value: item.ilvl, exact: true, level: true, tile: true });
   // Required level: what you can wear, so it searches "at most" this level by default.
   if (item.req && item.rarity !== 'Gem') item.mods.push({ text: `Requires level ${item.req}`, short: 'Req. level', shown: String(item.req), type: 'item', id: 'req.lvl', filter: ['req_filters', 'lvl'], value: item.req, atMost: true, level: true, tile: true });
   // Sockets: off at first (an Artificer's Orb adds one cheaply); switch on and set the minimum, e.g. 1 -> 2
@@ -252,6 +257,8 @@ function addProps(item) {
   if (item.quality) { const on = item.rarity === 'Gem' || /Flasks|Charms/.test(item.cls);
     item.mods.push({ text: `Quality ${item.quality}%`, short: 'Quality', shown: item.quality + '%', type: 'item', id: 'type.quality', filter: ['type_filters', 'quality'], value: item.quality, exact: true, prop: true, tile: true, ...(on ? {} : { optional: true }) }); }
   // Gem level: exactly yours at first (a level 20 gem is not priced against level 21 corrupted ones); min and max can change.
+  // Trials: the area level sets the reward, so compare with nearby levels (5 either side) at first
+  if (item.areaLevel) item.mods.push({ text: `Area level ${item.areaLevel}`, short: 'Area level', shown: String(item.areaLevel), type: 'item', id: 'misc.area_level', filter: ['misc_filters', 'area_level'], value: item.areaLevel, span: 5, level: true, tile: true });
   if (item.rarity === 'Gem' && item.gemLevel && !/^Uncut /.test(item.base))
     item.mods.push({ text: `Gem level ${item.gemLevel}`, short: 'Gem level', shown: String(item.gemLevel), type: 'item', id: 'misc.gem_level', filter: ['misc_filters', 'gem_level'], value: item.gemLevel, exact: true, pin: true, level: true, tile: true });
   // Waystone bonuses the trade site can search: off at first (waystones sell by tier), at least yours when switched on.
@@ -322,8 +329,8 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
 }
 // The minimum searched for a line: yours if you set one, the exact value for counts (item level, empty slots),
 // otherwise rolls at least ~90% as good as yours (Close) or ~80% (Broad), like EE2's stat range.
-const minFor = (item, m, factor, mins = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(mins[i]) ? mins[i] : m.atMost ? null : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
-const maxFor = (item, m, maxes = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.atMost || m.pin ? m.value : null; };
+const minFor = (item, m, factor, mins = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(mins[i]) ? mins[i] : m.atMost ? null : m.span ? m.value - m.span : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
+const maxFor = (item, m, maxes = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.span ? m.value + m.span : m.atMost || m.pin ? m.value : null; };
 // Same idea as Exiled Exchange 2: search for rolls at least ~90% as good as yours.
 const rollMin = (v, f = 0.9) => v < 0 ? Math.round(v * (2 - f)) : v >= 10 ? Math.floor(v * f) : Math.round(v * f * 10) / 10;
 // What a search ticks by default (PoE Overlay II's model): every searchable modifier of the item's own, with

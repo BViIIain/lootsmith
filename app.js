@@ -317,6 +317,8 @@ app.whenReady().then(async () => {
       : 'Lootsmith could not start: ' + e.message);
     return app.quit();
   }
+  // test builds 1.9.77-1.9.79 kept a pathofexile.com sign-in here; that feature is gone, so forget it
+  try { require('fs').rmSync(path.join(app.getPath('userData'), 'Partitions', 'poe'), { recursive: true, force: true }); } catch {}
   createWindows();
   startUpdates();
   if (startHook()) { fg = startFg(); watchTimer = setInterval(watchGame, 500); server.onSettings(() => syncHotkey()); }

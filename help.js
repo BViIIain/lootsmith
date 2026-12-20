@@ -63,7 +63,7 @@
       [113, 680, 'Fractured: only on items with a locked modifier. On at first, so the item is compared with other fractured items.'],
       [21, 716, 'Search again with your changes. Trade site opens the same search on the official site.'],
       [21, 749, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
-      [21, 790, 'The cheapest listings. Whisper copies the trade message for in-person sellers.'],
+      [21, 790, 'The cheapest listings. Whisper copies the trade message for in-person sellers. Travel opens the search on the trade site, where you can travel to an instant seller’s hideout.'],
     ] },
     waystone: { w: 470, h: 399, notes: [
       [22, 146, 'Waystones are priced by tier.'],

@@ -350,6 +350,11 @@ assert.strictEqual(cq.filters.trade_filters.filters.price.option, 'exalted_divin
   assert(lv('req.lvl') && !lv('type.ilvl'), 'rare: required level ticked, item level not (it overpriced finished rares)');
   const withProps = it => (PCK._addProps(it), it), gq = PCK.buildQuery(withProps(PCK.parseItem('Item Class: Skill Gems\nRarity: Gem\nLightning Arrow\n--------\nLevel: 20\n--------\nCorrupted'))).query;
   assert.deepStrictEqual(gq.filters.misc_filters.filters.gem_level, { min: 20, max: 20 }, 'a gem is priced at its own level only');
+  for (const [cls, name, lvl] of [['Inscribed Ultimatum', 'Inscribed Ultimatum', 43], ['Trial Coins', 'Djinn Barya', 28]]) {
+    const t = PCK.parseItem(`Item Class: ${cls}\nRarity: Currency\n${name}\n--------\nArea Level: ${lvl}\nNumber of Trials: 1\n--------\nItem Level: ${lvl}\n--------\nTake this item to the trial.`); PCK._addProps(t);
+    assert.deepStrictEqual(PCK.buildQuery(t).query.filters.misc_filters?.filters.area_level, { min: lvl - 5, max: lvl + 5 }, cls + ': searched within 5 area levels of its own');
+    assert(t.trialGuide?.length && t.trials === 1 && !t.mods.some(m => m.id === 'type.ilvl'), cls + ': trials guide read, no item level line');
+  }
   // a fractured item (real advanced copy): the "Fractured Item" line is a flag, not a modifier, and the search asks for fractured items
   { const f = withProps(PCK.parseItem('Item Class: Two Hand Swords\nRarity: Rare\nVortex Scalpel\nArming Longsword\n--------\nRequires: Level 45, 156 (augmented) Str\n--------\nItem Level: 46\n--------\n{ Fractured Prefix Modifier "Reaver\'s" (Tier: 6) — Damage, Physical, Attack }\n28(25-34)% increased Physical Damage\n+64(47-72) to Accuracy Rating\n{ Suffix Modifier "of the Lion" (Tier: 5) — Attribute }\n+19(17-20) to Strength\n--------\nFractured Item'));
     assert.ok(f.fractured && !f.mods.some(m => m.text === 'Fractured Item'), 'Fractured Item is read as a flag');
