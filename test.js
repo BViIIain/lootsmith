@@ -536,6 +536,16 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     throw new Error('unexpected ' + u);
   };
   try {
+    // Swap modifiers: a listed trade stat replaces the line (no value, so no minimum); unknown ids are ignored
+    { const sw = { mods: [{ text: '+30% to Fire Resistance', type: 'explicit', id: 'x', value: 30 }, { text: '+5 to Strength', type: 'explicit', id: 'y', value: 5 }] };
+      const ids = (await PCK.statList('explicit')).map(e => e.id); assert(ids.length, 'explicit stat list loads');
+    const txt = async (...a) => (await PCK.statList(...a)).map(e => e.text);
+    assert((await txt('explicit', 'Sapphire Ring', 'P')).includes('# to maximum Life') && !(await txt('explicit', 'Sapphire Ring', 'P')).includes('#% to Cold Resistance'), 'ring prefixes: life, not cold resistance');
+    assert((await txt('explicit', 'Sapphire Ring', 'S')).includes('#% to Cold Resistance') && !(await txt('explicit', 'Sapphire Ring', 'S')).includes('# to maximum Life'), 'ring suffixes: cold resistance, not life');
+    assert((await txt('explicit', 'No Such Base', 'P')).length === ids.length, 'unknown base: the full list');
+      await PCK.swapMods(sw, { 0: ids[0], 1: 'explicit.stat_nope' });
+      assert(sw.mods[0].id === ids[0] && sw.mods[0].swapped && sw.mods[0].value == null && sw.mods[1].id === 'y', 'swap uses listed ids only');
+      assert(!('value' in (PCK.buildQuery(sw, [0]).query.stats[0].filters[0] || {})), 'swapped line searched without a minimum'); }
     const league = await PCK.leagueFor();
     const r = await PCK.check({ text: 'Item Class: Rings\nRarity: Rare\nTest Loop\nRuby Ring\n--------\nItem Level: 80\n--------\n+25 to maximum Life\n+30% to Cold Resistance\n+12 to Dexterity\n14% increased Rarity of Items found', league });
     assert.deepStrictEqual([searches, r.total, r.autoBroad], [2, 0, false], 'refused Broad search keeps the first answer');

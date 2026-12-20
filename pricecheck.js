@@ -386,9 +386,10 @@ async function search(league, query, rates) {
 
 // One search and one fetch per check, like EE2: with GGG's limits of a few searches a minute, loosening a search
 // automatically used them up and got us timed out. "Search again" with fewer ticks loosens it on request.
-async function check({ text, item, picked, sameBase, broad, mins = {}, maxes = {}, trade = {}, league: wanted, rates = {} }) {
+async function check({ text, item, picked, sameBase, broad, mins = {}, maxes = {}, trade = {}, league: wanted, rates = {}, swaps = {} }) {
   item = item || parseItem(text);
   await matchMods(item); await resolveBase(item);
+  await swapMods(item, swaps);
   const league = await leagueFor(wanted);
   const used = picked || autoPick(item), mode = b => [b ? 0.8 : 0.9, b && used.filter(i => OWN(item.mods[i])).length >= 3 ? 1 : 0];
   let value = await search(league, buildQuery(item, used, sameBase, ...mode(broad).slice(0, 1), mins, mode(broad)[1], maxes, trade), rates), autoBroad = false;
@@ -400,7 +401,7 @@ async function check({ text, item, picked, sameBase, broad, mins = {}, maxes = {
   const factor = mode(broad)[0];
   // For the panel: the minimum each line would search for, and which lines start folded away (no trade search, or
   // already counted in a total like "+55% total Elemental Resistance" or the item's armour).
-  for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins) : null; m.max = maxFor(item, m, maxes); m.hidden = !m.id || !!m.inPseudo || !!m.inProp; }
+  for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins) : null; m.max = maxFor(item, m, maxes); m.hidden = !m.id || !!m.inProp || (!!m.inPseudo && m.type !== 'implicit'); } // implicits stay visible (off unless picked) even when a total covers them
   return { ...value, item, picked: used, broad: !!broad, autoBroad };
 }
 // What a listed item has of the numbers the panel can compare: DPS and defences (the trade site adds them as
@@ -435,4 +436,28 @@ function estimate(listings, total = listings.length) {
   return { low: v[0], typical, high, count: v.length, reliability };
 }
 
-module.exports = { _addProps: addProps, modLine, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin };
+// Swap modifiers: the user replaced line i with another trade stat (picked from statList). Only ids the trade site lists are used.
+const swapGroup = m => ['implicit', 'rune', 'enchant'].includes(m.type) ? m.type : 'explicit';
+// base (+ slot P/S) narrows the list to what can roll on that base, from mod-pools.json (tools/build-mod-pools.js); unknown bases get the full list
+// shortcut: mod-pools.json is rebuilt by hand after a game patch; new modifiers are missing from the menu until then.
+let pools; const NONLOCAL = ['Ring', 'Amulet', 'Belt', 'Quiver', 'Jewel'];
+async function statList(group, base, slot) {
+  const all = ((await tradeData('stats')).find(g => g.id === group)?.entries || []).map(e => ({ id: e.id, text: e.text }));
+  try { pools = pools || require('./mod-pools.json'); } catch { pools = { bases: {} }; }
+  const b = base && pools.bases[base]; if (!b || !['explicit', 'implicit'].includes(group)) return all;
+  const [i, cls] = b, lines = group === 'implicit' ? pools.implicits[cls] || [] : slot === 'P' ? pools.pools[i].p : slot === 'S' ? pools.pools[i].s : [...pools.pools[i].p, ...pools.pools[i].s];
+  const key = t => norm(t.replace(/ \(Local\)$/, '')).toLowerCase(), want = new Set(lines.flatMap(l => [key(l), key(l.replace(/\breduced\b/, 'increased'))])); // the trade site lists "15% reduced X" as "#% increased X"
+  const hit = all.filter(e => want.has(key(e.text))), local = new Set(hit.filter(e => / \(Local\)$/.test(e.text)).map(e => key(e.text)));
+  // the same text as a local and a global stat: armour and weapons roll the local one, jewellery the global one
+  const seen = new Set(); // the trade site lists a few texts twice: show each once
+  return hit.filter(e => (/ \(Local\)$/.test(e.text) ? !NONLOCAL.includes(cls) : NONLOCAL.includes(cls) || !local.has(key(e.text))) && !seen.has(e.text) && seen.add(e.text));
+}
+async function swapMods(item, swaps) {
+  for (const [k, id] of Object.entries(swaps || {})) {
+    const m = item.mods[+k]; if (!m || m.type === 'item' || m.pseudo || m.prop) continue;
+    const e = (await statList(swapGroup(m))).find(e => e.id === id);
+    if (e) item.mods[+k] = { text: e.text, type: swapGroup(m), id: e.id, swapped: true };
+  }
+}
+
+module.exports = { statList, swapMods, _addProps: addProps, modLine, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin };

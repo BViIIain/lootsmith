@@ -239,7 +239,7 @@ const numbers = o => Object.fromEntries(Object.entries(o && typeof o === 'object
 async function priceCheck(b) {
   const d = readOld() || {}, opts = { league: d.league, rates: d.rates || {}, sameBase: !!b.sameBase,
     picked: Array.isArray(b.picked) ? b.picked.filter(Number.isInteger).slice(0, 40) : undefined, broad: !!b.broad,
-    mins: numbers(b.mins), maxes: numbers(b.maxes), trade: { status: str(b.status, 20) || undefined, listed: str(b.listed, 20) || undefined } };
+    mins: numbers(b.mins), maxes: numbers(b.maxes), swaps: Object.fromEntries(Object.entries(b.swaps && typeof b.swaps === 'object' ? b.swaps : {}).filter(([k, v]) => /^\d{1,2}$/.test(k) && str(v, 100)).slice(0, 20)), trade: { status: str(b.status, 20) || undefined, listed: str(b.listed, 20) || undefined } };
   if (str(b.name, 100) && str(b.type, 100)) return pc.check({ ...opts, item: { cls: '', rarity: 'Unique', name: b.name, base: b.type, mods: [] } });
   if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
   let name = '';
@@ -320,6 +320,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/settings' && req.method === 'GET') return send(res, 200, settings);
     if (url.pathname === '/api/settings' && req.method === 'POST') return send(res, 200, setSettings(JSON.parse(await readBody(req, 10000))));
+    if (url.pathname === '/api/stat-list' && req.method === 'GET') return send(res, 200, await pc.statList(['explicit', 'implicit', 'rune', 'enchant'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'explicit', str(url.searchParams.get('base'), 100), ['P', 'S'].includes(url.searchParams.get('slot')) ? url.searchParams.get('slot') : undefined));
     if (url.pathname === '/api/pclog' && req.method === 'GET') { let t = ''; try { t = fs.readFileSync(path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'pricecheck.log'), 'utf8'); } catch {} return send(res, 200, { lines: t.trim().split('\n').filter(Boolean).slice(-6) }); }
     if (url.pathname === '/api/leagues' && req.method === 'GET') return send(res, 200, await leagues());
     if (url.pathname === '/api/history' && req.method === 'GET') return send(res, 200, { ...readHistory(), ...exchange.history() }); // GGG's own history wins

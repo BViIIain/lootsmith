@@ -100,6 +100,12 @@
     .pc-sec .hint { font:400 11px var(--text); letter-spacing:0; color:#7d7366; }
     .pc-seg { display:inline-flex; padding:2px; border-radius:999px; background:#16120e; border:1px solid #3a2e1c; }
     .pc-seg button { border:0; border-radius:999px; padding:1px 9px; font:500 11.5px var(--text); color:#d8d4dc; background:none; cursor:pointer; }
+    .pc-pick { margin:2px 0 6px; border:1px solid #6a5232; border-radius:6px; background:#16120e; overflow:hidden; }
+    .pc-pick input { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid #3a2e1c; padding:5px 8px; background:#0e0b08; color:#f0e6d8; font:500 12px var(--text); outline:none; }
+    .pc-pick ul { list-style:none; margin:0; padding:0; max-height:180px; overflow-y:auto; }
+    .pc-pick li { padding:3px 8px; font:12px var(--text); color:#d8d4dc; cursor:pointer; } .pc-pick li:hover, .pc-pick li.back { color:#f0c878; } .pc-pick li:hover { background:#2a1f14; }
+    .pc-pick p { margin:0; padding:5px 8px; font:12px var(--text); color:#9a8f80; }
+    .pc-r.sw .tx { font-style:italic; }
     .pc-seg button.on { background:linear-gradient(#74401c, #4a260e); color:#f8eee4; box-shadow:inset 0 0 0 1px #e8985877; }
     .pc-rows { display:flex; flex-direction:column; border-radius:2px; overflow:hidden; border:1px solid #8a6a36;
       background:var(--br-tl) left 2px top 2px / 10px no-repeat, var(--br-tr) right 2px top 2px / 10px no-repeat, var(--br-bl) left 2px bottom 2px / 10px no-repeat, var(--br-br) right 2px bottom 2px / 10px no-repeat,
@@ -236,6 +242,7 @@
     // Only a new search of the item already shown keeps its panel; a different item never shows the last one's result.
     const key = body.text || body.name + '|' + body.type, seq = el._pcSeq = (el._pcSeq || 0) + 1;
     const old = el._pcItem === key && el.querySelector('.pc-val');
+    if (el._pcItem !== key) swapMode = false; // Swap starts off for every new item
     el._pcItem = key;
     if (old) { old.classList.add('dim'); } else el.innerHTML = `<div class="pc"><p class="pc-msg">Asking the trade site…</p></div>`;
     body = { status: pref('status') || undefined, listed: pref('listed') || undefined, ...body };
@@ -300,12 +307,15 @@
       ${mods.some(m => !BONUS.test(m.text)) ? '<div class="wn">Click ⚠ to mark a modifier you avoid. Lootsmith warns you whenever a waystone has one.</div>' : ''}
     </div>`;
   }
+  // runes, then implicits and enchants, then everything else, with a line between each group
+  const grp = x => x.m.type === 'rune' ? 0 : ['implicit', 'enchant'].includes(x.m.type) ? 1 : 2;
+  let swapMode = false; const statLists = {}; // Swap: click a modifier to replace it with another from the trade site's list
   function draw(el, r, body, opts) {
     const it = r.item, rareish = ['Rare', 'Magic'].includes(it.rarity) && it.cls && !it.area;
-    const on = new Set(body.picked || r.picked || []), mins = { ...(body.mins || {}) }, maxes = { ...(body.maxes || {}) };
+    const on = new Set(body.picked || r.picked || []), mins = { ...(body.mins || {}) }, maxes = { ...(body.maxes || {}) }, swaps = { ...(body.swaps || {}) };
     let broad = !!r.broad, showHidden = false, dirty = !!opts.dirty;
     const est = r.estimate, REL = { high: 'High', medium: 'Medium', low: 'Low' };
-    const way = !!it.area, rows = it.mods.map((m, i) => ({ m, i })), mainRows = rows.filter(x => x.m.type !== 'item' && !way), tileRows = rows.filter(x => x.m.tile), itemRows = rows.filter(x => x.m.type === 'item' && !x.m.tile);
+    const way = !!it.area, rows = it.mods.map((m, i) => ({ m, i })), mainRows = rows.filter(x => x.m.type !== 'item' && !way).sort((a, b) => grp(a) - grp(b)), tileRows = rows.filter(x => x.m.tile), itemRows = rows.filter(x => x.m.type === 'item' && !x.m.tile);
     let status = body.status || 'available', listed = body.listed || '', sameBase = !!body.sameBase;
     const levels = tileRows.filter(x => /^(type\.ilvl|req\.lvl|type\.quality|misc\.gem_level|misc\.area_level)$/.test(x.m.id)), stats = tileRows.filter(x => !levels.includes(x));
     const hiddenCount = mainRows.filter(x => x.m.hidden).length;
@@ -314,11 +324,11 @@
     const tag = m => m.affix ? `<span class="tg ${m.affix}${m.tier === 1 ? ' t1' : ''}" data-tip="${m.affix}|${m.affix === 'P' ? 'Prefix' : 'Suffix'} · Tier ${m.tier ?? '?'}|Tier 1 is the best">${m.affix}${m.tier ?? ''}</span>`
       : m.pseudo ? '<span class="tg x" data-tip="|Total|Several lines added together">Σ</span>' : `<span class="tg x" data-tip="|${esc((m.type || '')[0]?.toUpperCase() + (m.type || '').slice(1))} modifier">${esc((m.type || '?')[0].toUpperCase())}</span>`;
     // min and max boxes: scroll to change, right-click to reset (min) or clear (max)
-    const boxes = x => { const m = x.m; if (!m.id || (m.min == null && !m.atMost)) return '';
+    const boxes = x => { const m = x.m; if (!m.id || (m.min == null && !m.atMost && !m.swapped)) return '';
       const lo = val(mins, x.i, m.min), hi = val(maxes, x.i, m.max);
       const box = (b, v, set, tip) => `<input class="pc-bx${set ? ' set' : ''}" data-b="${b}" value="${v == null ? '' : nice(v)}" placeholder="${b}" inputmode="decimal" maxlength="8" spellcheck="false" title="${tip}">`;
       return `<span class="pc-rg">${box('min', lo, Number.isFinite(mins[x.i]), 'Minimum. Click to type, scroll to change, right-click to reset')}${m.exact && m.type === 'item' && !m.pin ? '' : box('max', hi, Number.isFinite(maxes[x.i]), 'Maximum. Click to type, scroll to change, right-click to clear')}</span>`; };
-    const row = x => { const m = x.m; return `<div class="pc-r${on.has(x.i) ? ' on' : ''}${m.affix ? ' af-' + m.affix : m.type === 'rune' ? ' af-R' : ''}${m.id ? '' : ' na'}${m.pseudo || m.prop ? ' total' : ''}" data-i="${x.i}"${m.id ? '' : ' title="The trade site has no search for this line"'}${m.hidden && !showHidden ? ' hidden' : ''}>
+    const row = x => { const m = x.m; return `<div class="pc-r${on.has(x.i) ? ' on' : ''}${m.affix ? ' af-' + m.affix : m.type === 'rune' ? ' af-R' : ''}${m.id ? '' : ' na'}${m.pseudo || m.prop ? ' total' : ''}${m.swapped ? ' sw' : ''}" data-i="${x.i}"${m.id ? '' : ' title="The trade site has no search for this line"'}${m.hidden && !showHidden ? ' hidden' : ''}>
         ${m.type === 'item' ? '' : tag(m)}<span class="tx">${m.short ? `${esc(m.short)}<b class="pv${m.aug ? ' aug' : ''}"${m.aug ? ' title="Raised by a modifier"' : ''}>${esc(m.shown)}</b>` : esc(m.text)}</span>${boxes(x)}
         ${m.roll != null ? `<span class="roll" title="Roll: ${Math.round(m.roll * 100)}% of its range"><b style="width:${Math.max(4, Math.round(m.roll * 100))}%"></b></span>` : ''}</div>`; };
     // each listing shows the number that matters for this kind of item: DPS, its main defence, else item level
@@ -361,8 +371,8 @@
         ${tileRows.length ? `<div class="pc-rows pc-base">${levels.length ? `<div class="pc-pair">${levels.map(row).join('')}</div>` : ''}${stats.length ? `<div class="pc-grid">${stats.map(row).join('')}</div>` : ''}</div>` : ''}` : ''}
       ${it.trialGuide ? (() => { const x = rows.find(x => x.m.id === 'misc.area_level'); return trialBlock(it, x && val(mins, x.i, x.m.min), x && val(maxes, x.i, x.m.max)); })() : ''}
       ${mainRows.some(x => !x.m.hidden) && !r.market ? `
-        <div class="pc-sec"><span>Modifiers</span><span class="seg pc-seg"><button data-mode="close" class="${broad ? '' : 'on'}" title="Rolls at least 90% as good as yours">Close</button><button data-mode="broad" class="${broad ? 'on' : ''}" title="Rolls at least 80% as good as yours, and one of your modifiers may be missing">Broad</button></span></div>
-        <div class="pc-rows">${mainRows.map((x, k) => (k && (mainRows[k - 1].m.type === 'rune') !== (x.m.type === 'rune') ? '<i class="pc-split"></i>' : '') + row(x)).join('')}</div>
+        <div class="pc-sec"><span>Modifiers</span><span class="pc-seg"><button data-swap class="${swapMode ? 'on' : ''}" title="When on, click a modifier to replace it with another one in the search">Swap</button></span><span class="seg pc-seg"><button data-mode="close" class="${broad ? '' : 'on'}" title="Rolls at least 90% as good as yours">Close</button><button data-mode="broad" class="${broad ? 'on' : ''}" title="Rolls at least 80% as good as yours, and one of your modifiers may be missing">Broad</button></span></div>
+        <div class="pc-rows">${mainRows.map((x, k) => (k && grp(mainRows[k - 1]) !== grp(x) ? '<i class="pc-split"></i>' : '') + row(x)).join('')}</div>
         ${hiddenCount ? `<button class="pc-more" data-more>▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}</button>` : ''}` : ''}
       ${mainRows.length && itemRows.length && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}</div>` : ''}
       ${way && itemRows.length && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}</div>` : ''}
@@ -378,8 +388,11 @@
     const changed = () => { dirty = true; $('[data-est]').classList.add('dim'); const n = $('[data-dirty]'); n.textContent = 'Changed. Press Search for an updated price.'; n.hidden = false; };
     const turnOn = (rw, i) => { if (!on.has(i)) { on.add(i); rw.classList.add('on'); } };
     el.querySelectorAll('[data-i]').forEach(rw => {
-      const i = +rw.dataset.i, m = it.mods[i]; if (!m.id) return;
-      rw.addEventListener('click', e => { if (e.target.closest('[data-b]')) return; on.has(i) ? on.delete(i) : on.add(i); rw.classList.toggle('on', on.has(i)); changed(); });
+      const i = +rw.dataset.i, m = it.mods[i];
+      const swappable = m.type !== 'item' && !m.pseudo && !m.prop;
+      if (swappable) rw.addEventListener('click', e => { if (swapMode && !e.target.closest('[data-b]')) { e.stopImmediatePropagation(); openPick(rw, i, m); } });
+      if (!m.id) return;
+      rw.addEventListener('click', e => { if (e.target.closest('[data-b]') || (swapMode && swappable)) return; on.has(i) ? on.delete(i) : on.add(i); rw.classList.toggle('on', on.has(i)); changed(); });
       rw.querySelectorAll('[data-b]').forEach(bx => {
         const isMin = bx.dataset.b === 'min', store = isMin ? mins : maxes;
         const show = () => { const v = val(store, i, isMin ? m.min : m.max); bx.value = v == null ? '' : nice(v); bx.classList.toggle('set', Number.isFinite(store[i])); };
@@ -411,6 +424,24 @@
         });
       });
     });
+    $('[data-swap]')?.addEventListener('click', e => { swapMode = !swapMode; e.target.classList.toggle('on', swapMode); el.querySelector('.pc-pick')?.remove(); });
+    // the picker: a search box over the trade site's list for this kind of line; picking one searches again with it
+    function openPick(rw, i, m) {
+      const open = el.querySelector('.pc-pick'); open?.remove(); if (open && open._i === i) return;
+      const group = ['implicit', 'rune', 'enchant'].includes(m.type) ? m.type : 'explicit';
+      const p = document.createElement('div'); p.className = 'pc-pick'; p._i = i;
+      p.innerHTML = '<input placeholder="Search ' + (group === 'explicit' && m.affix ? (m.affix === 'P' ? 'prefixes' : 'suffixes') + ' for ' + (it.base || 'this item') : group + ' modifiers') + '…" spellcheck="false" maxlength="60"><ul><p>Loading…</p></ul>';
+      rw.after(p); const q = p.querySelector('input'), ul = p.querySelector('ul'); q.focus();
+      const go = id => { if (id) swaps[i] = id; else delete swaps[i]; on.add(i); delete mins[i]; delete maxes[i];
+        check(el, { ...body, picked: [...on], mins, maxes, broad, status, listed, sameBase, swaps }, { ...opts }); };
+      const lk = [group, it.base || '', m.affix || ''].join('|'), list = statLists[lk] = statLists[lk] || fetch('/api/stat-list?' + new URLSearchParams({ group, base: it.base || '', slot: m.affix || '' }), { headers: { 'x-lootsmith-token': TOKEN } }).then(x => x.json()).catch(() => { delete statLists[lk]; return []; });
+      const show = async () => { const all = await list, w = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+        const hit = all.filter(e => w.every(x => e.text.toLowerCase().includes(x))).slice(0, 80);
+        ul.innerHTML = (swaps[i] ? '<li class="back" data-back>↶ Back to this item’s own line</li>' : '') + (hit.length ? hit.map(e => `<li data-id="${esc(e.id)}">${esc(e.text)}</li>`).join('') : '<p>No modifier matches.</p>'); };
+      q.addEventListener('input', show); q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); p.remove(); } });
+      ul.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; p.remove(); rw.querySelector('.tx').textContent = li.dataset.back ? m.text : li.textContent; go(li.dataset.back ? null : li.dataset.id); });
+      show();
+    }
     el.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { broad = b.dataset.mode === 'broad'; el.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); changed(); }));
     el.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => { setPriceIn(b.dataset.unit); draw(el, { ...r, broad }, { ...body, picked: [...on], mins, maxes, status, listed, sameBase }, { ...opts, showListings: !$('[data-list]')?.hidden, dirty }); }));
     $('[data-more]')?.addEventListener('click', e => { showHidden = !showHidden; el.querySelectorAll('.pc-r').forEach(rw => { if (it.mods[+rw.dataset.i]?.hidden) rw.hidden = !showHidden; }); e.target.textContent = showHidden ? '▴ Hide them again' : `▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}`; });
@@ -422,7 +453,7 @@
     seg('status', v => { status = v; }); seg('listed', v => { listed = v; });
     $('[data-go]')?.addEventListener('click', () => {
       if (!dirty) { const t = el.querySelectorAll('[data-list]'); if (t.length) t.forEach(x => { x.hidden = false; }); else check(el, body, { ...opts, showListings: true }); return; }
-      check(el, { ...body, picked: [...on], mins, maxes, broad, status, listed, sameBase }, { ...opts, showListings: true });
+      check(el, { ...body, picked: [...on], mins, maxes, broad, status, listed, sameBase, swaps }, { ...opts, showListings: true });
     });
     // marking a waystone modifier only redraws this block: no new search
     const wireWay = () => el.querySelectorAll('[data-avoid]').forEach(b => b.addEventListener('click', () => {

@@ -249,7 +249,9 @@ ipcMain.on('overlay:size', (e, cssHeight) => {
   if (!overlay || overlay.isDestroyed() || !Number.isFinite(cssHeight)) return;
   const b = overlay.getBounds(), area = screen.getDisplayMatching(b).workArea, z = server.settings().zoom || 1;
   const h = Math.max(200, Math.min(Math.round(cssHeight * z), area.height - 40));
-  if (Math.abs(h - b.height) > 2) overlay.setBounds({ ...b, y: area.y + Math.round((area.height - h) / 2), height: h });
+  // keep the top edge still (re-centring made the panel jump on every change); move up only to stay on screen
+  const y = Math.max(area.y + 20, Math.min(b.y, area.y + area.height - 20 - h));
+  if (Math.abs(h - b.height) > 2 || y !== b.y) overlay.setBounds({ ...b, y, height: h });
 });
 // "Copy whisper" in the price panel: only a trade whisper ("@Name Hi, I would like to buy…") can be put on the clipboard.
 ipcMain.on('copy', (e, text) => { if (typeof text === 'string' && /^@\S+ Hi, I would like to buy /.test(text)) clipboard.writeText(text); });
