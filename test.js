@@ -348,8 +348,20 @@ assert.strictEqual(cq.filters.trade_filters.filters.price.option, 'exalted_divin
   assert(w.mods[0].inProp && w.mods[1].inProp, 'local damage and crit lines folded into the numbers');
   const lv = id => PCK.autoPick(w).includes(w.mods.findIndex(m => m.id === id));
   assert(lv('req.lvl') && !lv('type.ilvl'), 'rare: required level ticked, item level not (it overpriced finished rares)');
-  const gq = PCK.buildQuery(PCK.parseItem('Item Class: Skill Gems\nRarity: Gem\nLightning Arrow\n--------\nLevel: 20\n--------\nCorrupted')).query;
+  const withProps = it => (PCK._addProps(it), it), gq = PCK.buildQuery(withProps(PCK.parseItem('Item Class: Skill Gems\nRarity: Gem\nLightning Arrow\n--------\nLevel: 20\n--------\nCorrupted'))).query;
   assert.deepStrictEqual(gq.filters.misc_filters.filters.gem_level, { min: 20, max: 20 }, 'a gem is priced at its own level only');
+  // a fractured item (real advanced copy): the "Fractured Item" line is a flag, not a modifier, and the search asks for fractured items
+  { const f = withProps(PCK.parseItem('Item Class: Two Hand Swords\nRarity: Rare\nVortex Scalpel\nArming Longsword\n--------\nRequires: Level 45, 156 (augmented) Str\n--------\nItem Level: 46\n--------\n{ Fractured Prefix Modifier "Reaver\'s" (Tier: 6) — Damage, Physical, Attack }\n28(25-34)% increased Physical Damage\n+64(47-72) to Accuracy Rating\n{ Suffix Modifier "of the Lion" (Tier: 5) — Attribute }\n+19(17-20) to Strength\n--------\nFractured Item'));
+    assert.ok(f.fractured && !f.mods.some(m => m.text === 'Fractured Item'), 'Fractured Item is read as a flag');
+    assert.deepStrictEqual(f.mods.filter(m => m.type === 'fractured').map(m => [m.affix, m.tier]), [['P', 6], ['P', 6]], 'both lines of the locked modifier are fractured prefix tier 6');
+    assert.strictEqual(PCK.buildQuery(f).query.filters.misc_filters.filters.fractured_item?.option, 'true', 'the search asks for fractured items'); }
+  { const g = withProps(PCK.parseItem('Item Class: Skill Gems\nRarity: Gem\nLightning Arrow\n--------\nLevel: 19\nQuality: +20%\n--------\nCorrupted')), at = id => g.mods.findIndex(m => m.id === id);
+    const q = PCK.buildQuery(g).query.filters;
+    assert.deepStrictEqual([q.type_filters.filters.quality, q.misc_filters.filters.gem_level], [{ min: 20 }, { min: 19, max: 19 }], 'gem: quality and its level searched');
+    const mins = { [at('misc.gem_level')]: 18 }, maxes = { [at('misc.gem_level')]: 20 };
+    assert.deepStrictEqual(PCK.buildQuery(g, [at('misc.gem_level')], false, 0.9, mins, 0, maxes).query.filters.misc_filters.filters.gem_level, { min: 18, max: 20 }, 'gem level can be changed');
+    const r = withProps(PCK.parseItem('Item Class: Rings\nRarity: Normal\nGold Ring\n--------\nQuality: +12%\n--------\nItem Level: 60'));
+    assert(r.mods.some(m => m.id === 'type.quality') && !PCK.buildQuery(r).query.filters.type_filters.filters.quality, 'gear: quality is a line, off at first'); }
   const req = w.mods.findIndex(m => m.id === 'req.lvl'), wq = PCK.buildQuery(w, [req], false, 0.9, {}, 0, {}, { status: 'securable', listed: '3days', bad: 1 }).query;
   assert.deepStrictEqual([wq.filters.req_filters.filters.lvl, wq.status.option, wq.filters.trade_filters.filters.indexed.option], [{ max: 10 }, 'securable', '3days'], 'required level at most; instant only; listed within 3 days');
   assert.strictEqual(PCK.buildQuery(w, [], false, 0.9, {}, 0, {}, { status: 'evil' }).query.status.option, 'available', 'unknown status ignored');
@@ -369,6 +381,9 @@ assert(PCK.waitTime({ until: 0, rules: [{ max: 5, per: 10, hits: Array(4).fill(n
   assert.deepStrictEqual([w.tier, w.area, w.mods.map(m => m.text)], [15, [['Monster Pack Size', '+24%'], ['Item Rarity', '+32%'], ['Waystone Drop Chance', '+60%']], ['Monsters deal 22% of Damage as Extra Cold', '-10% maximum Player Resistances', 'Monsters fire 2 additional Projectiles']], 'waystone: bonuses and modifiers');
   w.mods.forEach((m, i) => { m.id = 'explicit.way' + i; m.value = 1; }); PCK._addProps(w);
   assert(PCK.autoPick(w).every(i => w.mods[i].type === 'item'), 'waystone: searched by tier, not by its modifiers');
+  { const iir = w.mods.findIndex(m => m.id === 'map.map_iir');
+    assert(iir >= 0 && w.mods.some(m => m.id === 'map.map_packsize') && w.mods.some(m => m.id === 'map.map_bonus') && !PCK.autoPick(w).includes(iir), 'waystone bonuses are lines, off at first');
+    assert.deepStrictEqual(PCK.buildQuery(w, [iir]).query.filters.map_filters.filters.map_iir, { min: 32 }, 'waystone: at least its item rarity'); }
   assert(!PCK.parseItem('Item Class: Rings\nRarity: Rare\nA\nRuby Ring\n--------\nItem Level: 80\n--------\n+20 to maximum Life').area, 'only waystones get bonuses'); }
 { const e = PCK.estimate([1, 10, 11, 12, 13, 40].map(ex => ({ ex }))); assert.deepStrictEqual([e.low, e.typical, e.count], [10, 12, 5], 'lone bait listing ignored'); }
 { const e = PCK.estimate([[2, 'fixer'], [2, 'fixer'], [2, 'fixer'], [2, 'fixer'], [9, 'a'], [10, 'b'], [11, 'c']].map(([ex, seller]) => ({ ex, seller })));
@@ -488,6 +503,11 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
   assert.deepStrictEqual(addSound('church bell.mp3', mp3), { file: 'my_church_bell.mp3' }, 'same name again replaces it, kind from the bytes');
   assert.deepStrictEqual(save([{ name: 'Mine.filter', text: 'Show\n    CustomAlertSoundOptional "lootsmith_my_church_bell.mp3" 200\n    CustomAlertSoundOptional "lootsmith_my_gone.wav" 200' }]).written, ['Mine.filter', 'lootsmith_my_church_bell.mp3'], 'your sound copied, a missing one skipped');
   assert(fs.readFileSync(require('path').join(dir, 'lootsmith_my_church_bell.mp3')).equals(mp3), 'the bytes you uploaded');
+  { const { removeSound } = require('./server.js');
+    for (const bad of ['..\\x.mp3', 'my_../x.wav', 'Lootsmith.filter', 'my_x.exe', '']) assert.throws(() => removeSound(bad), /bad sound/, 'delete refused: ' + bad);
+    assert.deepStrictEqual(removeSound('my_church_bell.mp3').files, [], 'a deleted sound leaves your list');
+    assert(!fs.existsSync(require('path').join(dir, 'lootsmith_my_church_bell.mp3')), 'and its copy next to the filter');
+    assert(fs.existsSync(require('path').join(dir, 'Mine.filter')), 'the filter itself stays'); }
   fs.rmSync(require('path').join(process.env.LOOTSMITH_DATA, 'my-sounds'), { recursive: true });
   // Every Currency Exchange item in the price data prices from the text the game copies (Thaumaturgic Flux by level)
   const { marketPrice } = require('./server.js'), raw = (() => { const w = {}; new Function('window', fs.readFileSync('data.js', 'utf8'))(w); return w.LOOT_DB; })();
@@ -584,7 +604,7 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     assert(!/['"]\/sounds\//.test(page), 'sound paths are relative, so they work in a sub-folder on the website'); }
   // price panel (pc-ui.js): a different item never keeps the last item's panel, and a slow answer for an old item is dropped
   { let answer; const el = { innerHTML: '', querySelector: () => el.innerHTML.includes('pc-val') ? { classList: { add() {}, remove() {} } } : null };
-    const ctx = { document: { querySelector: () => ({ content: 't' }), head: { insertAdjacentHTML() {} } }, localStorage: { getItem: () => null, setItem() {} },
+    const ctx = { document: { querySelector: () => ({ content: 't' }), head: { insertAdjacentHTML() {} }, createElement: () => ({}), addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} },
       fetch: () => new Promise(r => { answer = r; }), window: {} };
     require('vm').runInNewContext(fs.readFileSync('pc-ui.js', 'utf8'), ctx);
     const PC = ctx.window.PC || ctx.PC, fail = msg => answer({ ok: false, json: async () => ({ error: msg }) });

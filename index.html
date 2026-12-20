@@ -276,6 +276,17 @@
   .rd { display:inline-block; width:7px; height:7px; margin-left:1px; transform:rotate(45deg); background:var(--rc); box-shadow:0 0 0 1px #000; }
   .Normal { --rc:#d8d8d8; } .Magic { --rc:#8f8fff; } .Rare { --rc:#ffff77; } .Unique { --rc:#e0823f; }
   .sndrules { padding-left:20px; line-height:1.5; } .sndrules li { margin:6px 0; }
+  .sndways { display:flex; gap:10px; flex-wrap:wrap; margin:4px 0 14px; }
+  .sndmine { list-style:none; padding:0; margin:6px 0 0; max-height:180px; overflow:auto; border:1px solid var(--line, #ffffff14); border-radius:8px; }
+  .sndmine li { display:flex; align-items:center; gap:8px; padding:5px 10px; } .sndmine li + li { border-top:1px solid #ffffff10; }
+  .sndmine li span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sndprivate { font-size:12.5px; color:#a99f8f; line-height:1.45; margin:12px 0 0; }
+  .recrow { display:flex; align-items:center; gap:14px; margin:10px 0 14px; }
+  #recGo { min-width:132px; font-weight:700; } #recGo.on { background:#7a2a22; border-color:#c4533f; color:#fff; }
+  .recmeter { flex:1; height:8px; border-radius:4px; background:#00000040; overflow:hidden; } .recmeter b { display:block; height:100%; width:0; background:#c9a86a; transition:width .06s linear; }
+  #recTime { font-variant-numeric:tabular-nums; color:#a99f8f; min-width:68px; text-align:right; }
+  #recName { background:#0a090c; color:inherit; border:1px solid #303034; border-radius:6px; padding:5px 8px; font:inherit; margin-left:6px; }
+  #dlgRec button:disabled { opacity:.4; cursor:default; }
   /* Style your loot: each section opens with its title on a gold rule ending in diamonds */
   .sect { margin:46px 0 18px; text-align:center; }
   .sect.first { margin-top:6px; }
@@ -943,15 +954,27 @@
   <p style="text-align:right;margin-bottom:0"><button onclick="dlgWatch.close()">Close</button></p>
 </dialog>
 <dialog id="dlgSound" aria-labelledby="sndTitle">
-  <h3 id="sndTitle" style="margin-top:0;color:var(--gold)">Upload your own sound</h3>
+  <h3 id="sndTitle" style="margin-top:0;color:var(--gold)">Your own sound</h3>
+  <div class="sndways"><button id="sndRec" class="primary">🎙 Record with your microphone</button><button id="sndPick">Choose a sound file…</button></div>
   <ul class="sndrules">
-    <li><b>MP3 or WAV files only.</b> Those are the sound files Path of Exile 2 can play. Other kinds (OGG, M4A, FLAC, video files) won't play in game, so Lootsmith turns them away.</li>
+    <li><b>Sound files must be MP3 or WAV</b> (recordings are saved as WAV for you). Those are the sound files Path of Exile 2 can play. Other kinds (OGG, M4A, FLAC, video files) won't play in game, so Lootsmith turns them away.</li>
     <li><b>Keep it short</b>, about 1 to 3 seconds: it plays every time an item of this tier drops. Up to 5 MB.</li>
     <li>Saving the filter puts your sound next to it in Documents › My Games › Path of Exile 2, where the game looks for it. Then reload the filter in game (Options › Game › Item Filter).</li>
     <li>Your sounds are kept by Lootsmith, so they stay through updates and you can use them on any tier. Uploading a file with the same name again replaces it.</li>
   </ul>
   <p class="hint" id="sndErr" role="alert" style="color:#ff8a70"></p>
-  <p><button id="sndPick">Choose a sound file…</button> <button onclick="dlgSound.close()">Cancel</button></p>
+  <div id="sndMineBox" hidden><b>Your sounds</b><ul class="sndmine" id="sndMine"></ul></div>
+  <p class="sndprivate">🔒 Your sounds and recordings stay on this PC. Lootsmith keeps them with your settings and copies them only into your Path of Exile 2 folder, where the game plays them. Nothing is uploaded or shared.</p>
+  <p style="text-align:right;margin-bottom:0"><button onclick="dlgSound.close()">Close</button></p>
+</dialog>
+<dialog id="dlgRec" aria-labelledby="recTitle">
+  <h3 id="recTitle" style="margin-top:0;color:var(--gold)">Record a sound</h3>
+  <p class="hint" style="margin:0">Press Record and make your sound. Recording stops by itself after 5 seconds, and silence at the start and end is trimmed.</p>
+  <div class="recrow"><button id="recGo">● Record</button><div class="recmeter" aria-hidden="true"><b id="recLevel"></b></div><span id="recTime">0.0 s</span></div>
+  <p><label>Name <input id="recName" maxlength="40" spellcheck="false" style="width:220px"></label></p>
+  <p class="hint" id="recErr" role="alert" style="color:#ff8a70"></p>
+  <p class="sndprivate">🔒 Your recording never leaves this PC. Nothing is uploaded or shared.</p>
+  <p style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:0"><button id="recPlay" disabled>▶ Play it back</button><button id="recUse" class="primary" disabled>Use this sound</button><span style="flex:1"></span><button id="recCancel">Cancel</button></p>
 </dialog>
 <input type="file" id="sndFile" accept=".mp3,.wav,audio/mpeg,audio/wav" class="sr">
 <input type="file" id="impFile" accept=".json" class="sr">
@@ -1324,7 +1347,7 @@ function cardHtml(t) {
       <span>Sound</span><div class="line"><select data-k="sound" aria-label="Sound">${opt('none', s.sound.type, mark('', 'No alert sound'))}
           <optgroup label="The game's alert sounds">${Array.from({ length: 16 }, (_, i) => opt('game' + (i + 1), sndValue(s.sound), mark('game' + (i + 1), 'Game sound ' + (i + 1)))).join('')}</optgroup>
           <optgroup label="Lootsmith sounds">${Core.CUSTOM_SOUNDS.map(([k, n]) => opt('custom:' + k, sndValue(s.sound), mark('custom:' + k, n))).join('')}</optgroup>
-          <optgroup label="Your sounds">${[...new Set([...mySounds, ...(s.sound.type === 'user' ? [s.sound.file] : [])])].map(f => opt('user:' + f, sndValue(s.sound), myName(f))).join('')}<option value="upload">＋ Upload your own sound…</option></optgroup></select>
+          <optgroup label="Your sounds">${[...new Set([...mySounds, ...(s.sound.type === 'user' ? [s.sound.file] : [])])].map(f => opt('user:' + f, sndValue(s.sound), myName(f))).join('')}<option value="upload">＋ Record or upload your own sound…</option></optgroup></select>
         ${s.sound.type !== 'none' ? `<input type="range" min="0" max="300" data-k="volume" value="${s.sound.volume}" aria-label="Volume"><button data-play>▶</button>` : ''}</div>
       <span>Light beam</span><div class="line"><select data-k="beam" aria-label="Beam colour">${opt('', s.beam?.color || '', 'None')}${Core.BEAM_COLORS.map(c => opt(c, s.beam?.color || '')).join('')}</select>
         ${s.beam ? `<label class="ck"><input type="checkbox" data-k="temp" ${s.beam.temp ? 'checked' : ''}> only as it drops</label>` : ''}</div>
@@ -1408,21 +1431,109 @@ const myName = f => f.replace(/^my_/, '').replace(/\.(mp3|wav)$/, '').replace(/_
 const loadMySounds = () => api('sounds').then(j => { mySounds = j.files; }).catch(() => {});
 loadMySounds().then(() => { if ($('#looks').classList.contains('on')) renderLooks(); });
 let soundTier;
-function openSoundUpload(t) { soundTier = t; $('#sndErr').textContent = ''; dlgSound.showModal(); }
+function openSoundUpload(t) { soundTier = t; $('#sndErr').textContent = ''; renderMySounds(); dlgSound.showModal(); }
 $('#sndPick').onclick = () => $('#sndFile').click();
+// Stores a sound (a file you chose or a recording) and makes it this tier's sound.
+async function storeSound(name, body) {
+  const r = await fetch('/api/sounds?name=' + encodeURIComponent(name), { method: 'POST', headers: { 'x-lootsmith-token': TOKEN, 'content-type': 'application/octet-stream' }, body });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+  await loadMySounds();
+  const s = profile.styles[soundTier]; Object.assign(s.sound, { type: 'user', file: j.file });
+  save(); dlgSound.close(); renderLooks(); playSound(s.sound);
+  toast(`“${myName(j.file)}” is now the ${Core.tierName(profile, soundTier)} sound. Save the filter, then reload it in game to hear it there.`, 7000);
+}
+const storeFailed = x => x.message === 'Failed to fetch' ? 'Lootsmith couldn’t store the sound. Try again.' : x.message;
 $('#sndFile').onchange = async e => {
   const f = e.target.files[0], err = $('#sndErr'); e.target.value = ''; if (!f) return;
   if (!/\.(mp3|wav)$/i.test(f.name)) { err.textContent = `“${f.name}” isn't an MP3 or WAV file, so it won't play in Path of Exile 2. Choose an MP3 or WAV file.`; return; }
   if (f.size > 5 * 1024 * 1024) { err.textContent = `“${f.name}” is over 5 MB. Choose a short sound.`; return; }
-  try {
-    const r = await fetch('/api/sounds?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'x-lootsmith-token': TOKEN, 'content-type': 'application/octet-stream' }, body: f });
-    const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
-    await loadMySounds();
-    const s = profile.styles[soundTier]; Object.assign(s.sound, { type: 'user', file: j.file });
-    save(); dlgSound.close(); renderLooks(); playSound(s.sound);
-    toast(`“${myName(j.file)}” is now the ${Core.tierName(profile, soundTier)} sound. Save the filter, then reload it in game to hear it there.`, 7000);
-  } catch (x) { err.textContent = x.message === 'Failed to fetch' ? 'Lootsmith couldn’t store the file. Try again.' : x.message; }
+  try { await storeSound(f.name, f); } catch (x) { err.textContent = storeFailed(x); }
 };
+// Your sounds, each with Play and Delete. A deleted sound leaves any tier that used it with no sound.
+function renderMySounds() {
+  $('#sndMineBox').hidden = !mySounds.length;
+  $('#sndMine').innerHTML = mySounds.map(f => `<li><span>${esc(myName(f))}</span><button data-myplay="${esc(f)}" aria-label="Play ${esc(myName(f))}">▶</button><button data-mydel="${esc(f)}">Delete</button></li>`).join('');
+}
+$('#sndMine').addEventListener('click', async e => {
+  const play = e.target.dataset.myplay, del = e.target.dataset.mydel;
+  if (play) return playSound({ type: 'user', file: play, volume: 300 });
+  if (!del) return;
+  const users = Object.keys(profile.styles).filter(t => profile.styles[t].sound?.type === 'user' && profile.styles[t].sound.file === del);
+  if (!confirm(`Delete “${myName(del)}”? This can't be undone.${users.length ? `\n\n${users.map(t => Core.tierName(profile, t)).join(', ')} will have no sound until you pick another.` : ''}`)) return;
+  try {
+    const r = await fetch('/api/sounds?file=' + encodeURIComponent(del), { method: 'DELETE', headers: { 'x-lootsmith-token': TOKEN } });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+    mySounds = j.files; users.forEach(t => { profile.styles[t].sound.type = 'none'; });
+    save(); renderMySounds(); renderLooks(); toast(`“${myName(del)}” deleted.`);
+  } catch (x) { $('#sndErr').textContent = storeFailed(x); }
+});
+
+// ---- recording your own sound (microphone -> WAV, which the game plays) ----
+const REC_MAX = 5000;
+let rec = null, recWav = null, recUrl = null, recPlayer = null;
+$('#sndRec').onclick = () => {
+  recWav = null; $('#recErr').textContent = ''; $('#recTime').textContent = '0.0 s'; $('#recLevel').style.width = '0';
+  $('#recPlay').disabled = $('#recUse').disabled = true; $('#recGo').textContent = '● Record';
+  let n = 1; while (mySounds.some(f => f.replace(/\.(mp3|wav)$/, '') === 'my_recording_' + n)) n++;
+  $('#recName').value = 'Recording ' + n;
+  dlgRec.showModal();
+};
+$('#recGo').onclick = () => rec ? rec.stop() : startRec();
+async function startRec() {
+  $('#recErr').textContent = ''; if (recPlayer) recPlayer.pause();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); }
+  catch (x) {
+    $('#recErr').textContent = x.name === 'NotFoundError' ? 'No microphone found. Plug one in and try again.'
+      : 'Lootsmith can’t use your microphone. In Windows, open Settings › Privacy & security › Microphone and switch on “Let desktop apps access your microphone”.';
+    return;
+  }
+  const chunks = [], mr = new MediaRecorder(stream), ctx = new AudioContext(), an = ctx.createAnalyser(), buf = new Uint8Array(an.fftSize), t0 = Date.now();
+  ctx.createMediaStreamSource(stream).connect(an);
+  let raf;
+  const tick = () => { an.getByteTimeDomainData(buf); let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+    $('#recLevel').style.width = Math.min(100, peak / 1.28 * 1.5) + '%'; $('#recTime').textContent = ((Date.now() - t0) / 1000).toFixed(1) + ' s'; raf = requestAnimationFrame(tick); };
+  const limit = setTimeout(() => mr.state === 'recording' && mr.stop(), REC_MAX);
+  mr.ondataavailable = e => chunks.push(e.data);
+  mr.cleanup = () => { clearTimeout(limit); cancelAnimationFrame(raf); stream.getTracks().forEach(t => t.stop()); };
+  mr.onstop = async () => {
+    mr.cleanup(); rec = null;
+    $('#recGo').textContent = '● Record again'; $('#recGo').classList.remove('on'); $('#recLevel').style.width = '0';
+    try {
+      const audio = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer()); ctx.close();
+      recWav = toWav(audio);
+      if (!recWav) { $('#recErr').textContent = 'Nothing was heard. Check your microphone and record again.'; return; }
+      if (recUrl) URL.revokeObjectURL(recUrl); recUrl = URL.createObjectURL(recWav);
+      $('#recPlay').disabled = $('#recUse').disabled = false; playRec();
+    } catch { $('#recErr').textContent = 'That recording couldn’t be read. Record again.'; }
+  };
+  rec = mr; mr.start(); tick();
+  $('#recGo').textContent = '■ Stop'; $('#recGo').classList.add('on'); $('#recPlay').disabled = $('#recUse').disabled = true;
+}
+// mono 16-bit WAV, with the silence before and after the sound trimmed off; null if it was all silence
+function toWav(audio) {
+  const n = audio.length, rate = audio.sampleRate, mono = new Float32Array(n);
+  for (let c = 0; c < audio.numberOfChannels; c++) audio.getChannelData(c).forEach((v, i) => { mono[i] += v / audio.numberOfChannels; });
+  let a = 0, b = n - 1; while (a < n && Math.abs(mono[a]) < 0.02) a++; while (b > a && Math.abs(mono[b]) < 0.02) b--;
+  if (a >= b) return null;
+  a = Math.max(0, a - Math.round(rate * 0.03)); b = Math.min(n - 1, b + Math.round(rate * 0.08));
+  const len = b - a + 1, out = new DataView(new ArrayBuffer(44 + len * 2)), str = (o, t) => [...t].forEach((ch, i) => out.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, 'RIFF'); out.setUint32(4, 36 + len * 2, true); str(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, len * 2, true);
+  for (let i = 0; i < len; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, mono[a + i])) * 0x7fff, true);
+  return new Blob([out], { type: 'audio/wav' });
+}
+const playRec = () => { if (!recUrl) return; if (recPlayer) recPlayer.pause(); recPlayer = new Audio(recUrl); recPlayer.play().catch(() => {}); };
+$('#recPlay').onclick = playRec;
+$('#recUse').onclick = async () => {
+  if (!recWav) return;
+  const name = $('#recName').value.trim() || 'Recording';
+  if (mySounds.includes('my_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) + '.wav') && !confirm(`You already have a sound called “${name}”. Replace it?`)) return;
+  try { await storeSound(name + '.wav', recWav); dlgRec.close(); } catch (x) { $('#recErr').textContent = storeFailed(x); }
+};
+const recCancel = () => { if (rec) { rec.onstop = null; rec.stop(); rec.cleanup(); rec = null; $('#recGo').classList.remove('on'); } if (recPlayer) recPlayer.pause(); };
+$('#recCancel').onclick = () => { recCancel(); dlgRec.close(); };
+dlgRec.addEventListener('close', recCancel);
 // The real sounds: the game's own come from your Path of Exile 2 install (read by the app, see game-sounds.js),
 // Lootsmith's ship with the app. Volume 300 (the most a filter allows) plays at full volume here.
 const sndUrls = {};

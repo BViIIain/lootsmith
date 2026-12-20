@@ -155,6 +155,7 @@ function parseItem(text) {
     else if ((m = raw.match(/^Level: (\d+)$/)) && item.rarity === 'Currency') item.level = item.level || +m[1]; // e.g. Thaumaturgic Flux, priced per level
     else if (waystone && (m = raw.match(/^([A-Z][A-Za-z ]+): ([+-]?\d+(?:\.\d+)?%?)/)) && !/^(Item Level|Quality|Requires|Level|Stack Size)$/.test(m[1])) item.area.push([m[1], m[2]]);
     else if (raw === 'Corrupted') item.corrupted = true;
+    else if (raw === 'Fractured Item') item.fractured = true;
     else if (raw === 'Unidentified') item.unid = true;
     else if ((m = raw.match(/^\{ (.+?) \}$/))) { // advanced copy (Ctrl+Alt+C): "{ Prefix Modifier "Hale" (Tier: 3) — Life }"
       const h = m[1].toLowerCase();
@@ -225,6 +226,8 @@ function addProps(item) {
   // Corruption: on by default for rares, uniques and gems (a corrupted item can't be changed, so it's worth less).
   if (['Rare', 'Unique', 'Gem'].includes(item.rarity) && !item.unid)
     item.mods.push({ text: item.corrupted ? 'Corrupted' : 'Not corrupted', type: 'item', id: 'misc.corrupted', filter: ['misc_filters', 'corrupted'], option: item.corrupted ? 'true' : 'false', prop: true, flag: true });
+  // Fractured (a locked modifier): on by default, so it is compared with other fractured items (crafting bases are priced apart).
+  if (item.fractured) item.mods.push({ text: 'Fractured', type: 'item', id: 'misc.fractured_item', filter: ['misc_filters', 'fractured_item'], option: 'true', prop: true, flag: true });
   // A unique looked up by name (Market) has no item text, so no stats of its own.
   const p = item.props || (item.props = { pdmg: 0, edmg: 0, cdmg: 0, aug: {} }), unique = item.rarity === 'Unique', aug = k => k.split(',').some(x => p.aug?.[x]);
   // On weapons the trade site lists some local lines without "(Local)": added damage and base crit ("+1.5% to Critical Hit Chance").
@@ -245,6 +248,15 @@ function addProps(item) {
   if (item.req && item.rarity !== 'Gem') item.mods.push({ text: `Requires level ${item.req}`, short: 'Req. level', shown: String(item.req), type: 'item', id: 'req.lvl', filter: ['req_filters', 'lvl'], value: item.req, atMost: true, level: true, tile: true });
   // Sockets: off at first (an Artificer's Orb adds one cheaply); switch on and set the minimum, e.g. 1 -> 2
   if (item.sockets) item.mods.push({ text: `Sockets: ${item.sockets}`, short: 'Sockets', shown: String(item.sockets), type: 'item', id: 'equipment.rune_sockets', filter: ['equipment_filters', 'rune_sockets'], value: item.sockets, exact: true, tile: true, optional: true });
+  // Quality: on for gems, flasks and charms, where it sets the price; off for gear (its DPS and defences include it).
+  if (item.quality) { const on = item.rarity === 'Gem' || /Flasks|Charms/.test(item.cls);
+    item.mods.push({ text: `Quality ${item.quality}%`, short: 'Quality', shown: item.quality + '%', type: 'item', id: 'type.quality', filter: ['type_filters', 'quality'], value: item.quality, exact: true, prop: true, tile: true, ...(on ? {} : { optional: true }) }); }
+  // Gem level: exactly yours at first (a level 20 gem is not priced against level 21 corrupted ones); min and max can change.
+  if (item.rarity === 'Gem' && item.gemLevel && !/^Uncut /.test(item.base))
+    item.mods.push({ text: `Gem level ${item.gemLevel}`, short: 'Gem level', shown: String(item.gemLevel), type: 'item', id: 'misc.gem_level', filter: ['misc_filters', 'gem_level'], value: item.gemLevel, exact: true, pin: true, level: true, tile: true });
+  // Waystone bonuses the trade site can search: off at first (waystones sell by tier), at least yours when switched on.
+  for (const [k, v] of item.area || []) { const key = WAY_FILTERS.find(([re]) => re.test(k))?.[1]; if (!key || !(parseFloat(v) > 0)) continue;
+    item.mods.push({ text: `${k}: ${v}`, short: k, shown: v, type: 'item', id: 'map.' + key, filter: ['map_filters', key], value: parseFloat(v), exact: true, tile: true, optional: true }); }
   if (unique) return;
   // Open affix slots (known from the advanced copy): crafting room buyers pay for. Rares 3+3 (jewels 2+2), magic 1+1.
   if (item.advanced && (item.rarity === 'Rare' || item.rarity === 'Magic')) {
@@ -254,6 +266,7 @@ function addProps(item) {
   }
 }
 
+const WAY_FILTERS = [[/pack size/i, 'map_packsize'], [/item rarity/i, 'map_iir'], [/waystone drop/i, 'map_bonus'], [/magic monsters/i, 'map_magic_monsters'], [/rare monsters/i, 'map_rare_monsters']];
 // [trade filter, tile label, value, shown as, "augmented" if any of these were, local lines it includes, ticked by default]
 const PROPS = [
   ['dps', 'DPS', p => p.aps && (p.pdmg + p.edmg + p.cdmg) * p.aps, v => v.toFixed(1), 'pdmg,edmg,cdmg,aps', /damage|attack speed/i, true],
@@ -293,8 +306,6 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   else if (!(["Rare", "Magic"].includes(item.rarity) && categoryOf(item.cls) && !sameBase)) q.query.type = item.base;
   else set("type_filters", "category", { option: categoryOf(item.cls) });
   if (['Rare', 'Magic', 'Normal'].includes(item.rarity) && !/Waystone/.test(item.base)) set('type_filters', 'rarity', { option: 'nonunique' });
-  // the gem's own level only: a level 20 gem is not priced against level 21 corrupted ones
-  if (item.rarity === 'Gem' && item.gemLevel && !/^Uncut /.test(item.base)) set('misc_filters', 'gem_level', { min: item.gemLevel, max: item.gemLevel });
   const on = picked || autoPick(item), mods = item.mods.filter((m, i) => m.id && on.includes(i)), own = [];
   for (const m of mods) {
     const min = minFor(item, m, factor, mins), max = maxFor(item, m, maxes), range = { ...(min != null ? { min } : {}), ...(max != null ? { max } : {}) };
@@ -312,7 +323,7 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
 // The minimum searched for a line: yours if you set one, the exact value for counts (item level, empty slots),
 // otherwise rolls at least ~90% as good as yours (Close) or ~80% (Broad), like EE2's stat range.
 const minFor = (item, m, factor, mins = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(mins[i]) ? mins[i] : m.atMost ? null : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
-const maxFor = (item, m, maxes = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.atMost ? m.value : null; };
+const maxFor = (item, m, maxes = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.atMost || m.pin ? m.value : null; };
 // Same idea as Exiled Exchange 2: search for rolls at least ~90% as good as yours.
 const rollMin = (v, f = 0.9) => v < 0 ? Math.round(v * (2 - f)) : v >= 10 ? Math.floor(v * f) : Math.round(v * f * 10) / 10;
 // What a search ticks by default (PoE Overlay II's model): every searchable modifier of the item's own, with

@@ -45,33 +45,35 @@
       [435, 746, 'What its three emotions cost together right now.'],
       [118, 686, 'Its three emotions, in the order you put them in.'],
     ] },
-    pricecheck: { w: 470, h: 822, notes: [
-      [19, 154, 'What it’s worth: the typical price of items like it.'],
-      [172, 154, 'How sure that price is: how many listings, and how much they agree.'],
-      [283, 153, 'Show prices in exalted, divine or chaos orbs.'],
-      [27, 186, 'Listings from cheapest to dearest. The diamond marks the typical price.'],
-      [22, 228, 'To sell fast: a price just under the cheapest listings.'],
-      [240, 265, 'Compare with every body armour, or only this base.'],
-      [21, 297, 'Click a line to switch it on or off.'],
-      [180, 297, 'The lowest (and highest) value to search for. Click to type, or scroll.'],
-      [21, 357, 'Sockets: off at first. Switch it on to find items with at least as many sockets, or scroll its box to ask for more (1 → 2).'],
-      [352, 393, 'Close: rolls about as good as yours. Broad: anything with these lines.'],
-      [21, 425, 'E: a modifier. Σ: a total of several lines. P or S with a number: a prefix or suffix and its tier (1 is best).'],
-      [21, 520, 'Lines that hardly change the price are tucked away here.'],
-      [21, 585, 'Search again with your changes. Trade site opens the same search on the official site.'],
-      [21, 619, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
-      [21, 676, 'The cheapest listings. Whisper copies the trade message for in-person sellers.'],
+    pricecheck: { w: 470, h: 951, notes: [
+      [22, 146, 'What it’s worth: the typical price of items like it.'],
+      [186, 146, 'How sure that price is: how many listings, and how much they agree.'],
+      [282, 146, 'Show prices in exalted, divine or chaos orbs.'],
+      [24, 178, 'Listings from cheapest to dearest. The diamond marks the typical price.'],
+      [22, 221, 'To sell fast: a price just under the cheapest listings.'],
+      [240, 259, 'Compare with every body armour, or only this base.'],
+      [21, 291, 'Click a line to switch it on or off. White is off; a glowing ember line is on.'],
+      [196, 291, 'The lowest (and highest) value to search for. Click to type, or scroll.'],
+      [232, 315, 'Sockets: off at first. Switch it on to find items with at least as many sockets, or scroll its box to ask for more (1 → 2).'],
+      [352, 353, 'Close: rolls about as good as yours. Broad: rolls a little lower, and one line may be missing.'],
+      [21, 388, 'R: a rune in a socket. Σ: a total of several lines. P or S with a number: a prefix or suffix and its tier (1 is best). Hover a tag to see it in words.'],
+      [180, 408, 'This divider keeps rune lines apart from the item’s own modifiers.'],
+      [21, 549, 'A switched-on modifier: yellow text for a prefix, blue for a suffix, green for a rune.'],
+      [21, 649, 'Show or hide the lines that hardly change the price.'],
+      [113, 680, 'Fractured: only on items with a locked modifier. On at first, so the item is compared with other fractured items.'],
+      [21, 716, 'Search again with your changes. Trade site opens the same search on the official site.'],
+      [21, 749, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
+      [21, 790, 'The cheapest listings. Whisper copies the trade message for in-person sellers.'],
     ] },
-    waystone: { w: 470, h: 433, notes: [
-      [19, 154, 'Waystones are priced by tier.'],
-      [192, 227, 'Red: how many modifiers you avoid are on it. Green: none.'],
-      [420, 252, 'Its bonuses: more monsters, better items and more waystones.'],
-      [24, 278, 'Grey ⚠: click to be warned about this modifier on every waystone.'],
-      [24, 304, 'Red ⚠: a modifier you avoid. Click to stop the warning.'],
-      [42, 381, 'Bonus modifiers have no ⚠: they only make the map more rewarding.'],
+    waystone: { w: 470, h: 399, notes: [
+      [22, 146, 'Waystones are priced by tier.'],
+      [24, 219, 'Red: how many modifiers you avoid are on it. Green: none.'],
+      [24, 244, 'Grey ⚠: click to be warned about this modifier on every waystone.'],
+      [24, 270, 'Red ⚠: a modifier you avoid. Click to stop the warning.'],
+      [24, 347, 'Bonus modifiers have no ⚠: they only make the map more rewarding.'],
     ] },
   };
-  const ALT = { filter: 'The Loot filter page', looks: 'A tier card on the Style your loot page', market: 'The Market page', guides: 'The Anoints guide on the Guides page', pricecheck: 'The price check panel, checking a rare body armour with two sockets', waystone: 'The price check panel, checking a Tier 15 waystone with two modifiers the player avoids' };
+  const ALT = { filter: 'The Loot filter page', looks: 'A tier card on the Style your loot page', market: 'The Market page', guides: 'The Anoints guide on the Guides page', pricecheck: 'The price check panel, checking a fractured rare body armour with a rune in one of its two sockets', waystone: 'The price check panel, checking a Tier 15 waystone with two modifiers the player avoids' };
   // a different colour for each number, so neighbouring markers are easy to tell apart
   const INKS = ['#e25d5d', '#e0a13f', '#4db6a8', '#9d80e6', '#5aa2e6', '#d4699d', '#8fbf5a'];
   // the picture with numbered markers on it (placed in % so they stay put at any size), and the notes in the same order
@@ -103,7 +105,12 @@
       <p>Step II sets how each tier looks and sounds. Start from a theme (Classic, Vivid or Subtle), then change anything you like. Your changes are saved as you go.</p>
       ${fig('looks')}
       <ul><li><b>Sounds</b>: the game’s 16 alert sounds play here exactly as in game (read from your Path of Exile 2 install), or pick one of Lootsmith’s own. Saving the filter puts Lootsmith’s sounds where the game finds them.</li>
-        <li><b>Your own sound</b>: pick <b>＋ Upload your own sound…</b> at the bottom of a sound list. It must be an <b>MP3 or WAV</b> file, the kinds Path of Exile 2 plays; short sounds (1 to 3 seconds) work best. Lootsmith keeps it, lists it under <b>Your sounds</b> for every tier, and puts it next to your filter when you save. Reload the filter in game to hear it.</li>
+        <li><b>Your own sound</b>: pick <b>＋ Record or upload your own sound…</b> at the bottom of a sound list.
+          <ul><li><b>Record with your microphone</b>: press <b>Record</b>, make your sound, then <b>Stop</b> (it stops by itself after 5 seconds). Silence at the start and end is trimmed. Press <b>Play it back</b> to hear it, <b>Record again</b> to have another go, then name it and press <b>Use this sound</b>.</li>
+          <li><b>Choose a sound file</b>: it must be an <b>MP3 or WAV</b> file, the kinds Path of Exile 2 plays. Short sounds (1 to 3 seconds) work best.</li>
+          <li>Lootsmith keeps your sounds, lists them under <b>Your sounds</b> for every tier, and puts them next to your filter when you save. Reload the filter in game to hear them.</li>
+          <li>The same window lists your sounds with <b>▶</b> to play one and <b>Delete</b> to remove it.</li>
+          <li>Your sounds and recordings stay on your PC. Nothing is uploaded or shared.</li></ul></li>
         <li><b>Plain white, blue and yellow gear</b>, further down, keeps the game’s colours unless you change them.</li>
         <li><b>Gear with sockets or quality</b>, at the bottom: for farming gear to salvage. Switch on <b>Socketed gear</b> (any weapon or armour with sockets) and <b>Quality gear</b> (weapons, armour, flasks and charms with at least the quality you choose). That gear then shows over everything except your Personal items, in every zone and at every strictness, in a look you set on the card below. A low minimum quality shows a lot of gear in maps.</li></ul>`],
     ['market', 'Market', `
@@ -126,6 +133,11 @@
       <p>In game, hover over any item and press your price check key (<b>Ctrl + D</b> unless you changed it in Settings). This panel opens over the game with the item’s price.</p>
       ${fig('pricecheck')}
       <ul><li>The first answer uses the lines that matter most. Switch lines on or off, change the numbers, then press <b>Search</b> again.</li>
+        <li><b>Item lines</b> sit above the modifiers: item level, required level, sockets, DPS or defences, and now <b>Quality</b> and <b>Gem level</b>. Click a line to switch it on, scroll over a number to change it, or click it to type one. Quality starts on for gems, flasks and charms, where it changes the price most. On weapons and armour it starts off, because their DPS and defences already include it.</li>
+        <li>A gem is first compared only with gems of the same level. Change the minimum or maximum to see gems a level or two either side.</li>
+        <li><b>On or off at a glance</b>: a line you’re not searching by is plain white. A line you are searching by glows ember, and a modifier’s text turns yellow for a prefix, blue for a suffix or green for a rune.</li>
+        <li><b>Hover</b> any tag or button, like P3, S4, Close or Broad, for a short explanation.</li>
+        <li><b>Fractured items</b>: if a modifier is locked (by a Fracturing Orb or the reforging bench), a <b>Fractured</b> switch appears next to Not corrupted. It starts on, so you’re compared with other fractured items. A locked modifier with two lines, like Physical Damage and Accuracy, is searched as two lines, because that’s how the trade site lists them; both carry the same tag.</li>
         <li>Currency, runes, essences and the like show their market price straight away, with their price over the last week.</li>
         <li>Waystones get their own warnings: see <b>Waystones</b> below.</li>
         <li>Press <b>Esc</b> or the ✕ to close it and carry on playing.</li></ul>`],
@@ -134,6 +146,7 @@
       ${fig('waystone')}
       <ul><li><b>Your own list</b>: everyone’s build is different, so you choose which modifiers to avoid. One click on ⚠ adds or removes a modifier, and Lootsmith remembers your list next time.</li>
         <li><b>New players</b> start with five that hurt almost every build: less maximum resistances, less life and energy shield recovery, extra projectiles, Temporal Chains and elemental penetration.</li>
+        <li><b>Bonuses</b>, like more pack size, item rarity or waystone drop chance, are lines you can search by. They start off, because waystones mostly sell by tier. Switch one on to find waystones with at least your bonus.</li>
         <li>The warning counts any roll of a modifier, so avoiding “Monsters fire 2 additional Projectiles” also warns about 3.</li></ul>`],
     ['share', 'Sharing your filter', `
       <p>Send your whole filter to a friend as one line of text: your strictness, tier moves and looks.</p>

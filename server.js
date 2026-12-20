@@ -184,6 +184,13 @@ function addSound(name, b) {
   const file = `my_${slug}.${kind}`; fs.writeFileSync(path.join(MY_SOUNDS, file), b);
   return { file };
 }
+// Deleting one of your sounds also removes the copy saved next to your filter.
+function removeSound(file) {
+  if (!/^my_[a-z0-9_]{1,40}\.(mp3|wav)$/.test(String(file))) throw new Error('bad sound name');
+  try { fs.unlinkSync(path.join(MY_SOUNDS, file)); } catch {}
+  try { fs.unlinkSync(path.join(poeDir(), 'lootsmith_' + file)); } catch {}
+  return { files: mySounds() };
+}
 const mySounds = () => { try { return fs.readdirSync(MY_SOUNDS).filter(f => /^my_[a-z0-9_]{1,40}\.(mp3|wav)$/.test(f)).sort(); } catch { return []; } };
 const SAFE_NAME = /^[\w\- .'()]{1,80}\.filter$/i; // a plain file name, only loot filters
 function save(files) {
@@ -295,6 +302,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, fs.readFileSync(path.join(dir, `AlertSound_${String(id).padStart(2, '0')}.wav`)), 'audio/wav');
     }
     if (url.pathname === '/api/sounds' && req.method === 'GET') return send(res, 200, { files: mySounds() });
+    if (url.pathname === '/api/sounds' && req.method === 'DELETE') return send(res, 200, removeSound(url.searchParams.get('file')));
     if (url.pathname === '/api/sounds' && req.method === 'POST') return send(res, 200, addSound(url.searchParams.get('name'), await readBody(req, MY_MAX + 1, true)));
     if (url.pathname === '/api/data' && req.method === 'GET') return send(res, 200, readOld() || {});
     if (url.pathname === '/api/refresh' && req.method === 'POST') { await refreshData(); return send(res, 200, { updated: (readOld() || {}).updated }); }
@@ -364,7 +372,7 @@ async function start({ embedded: inApp = false } = {}) {
 }
 // When you went AFK (seconds), or null: read from the game log, for the AFK screen.
 const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
-module.exports = { server, save, addSound, afkSince, marketPrice, start, APP_URL, settings: () => settings, onSettings: f => settingsListeners.push(f) };
+module.exports = { server, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, settings: () => settings, onSettings: f => settingsListeners.push(f) };
 if (require.main === module) start().catch(e => {
   if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
   else { log('Could not start:', e.message); process.exit(1); }

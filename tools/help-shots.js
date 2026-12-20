@@ -67,19 +67,23 @@ app.whenReady().then(async () => {
   // the price check panel, with a rare body armour that has sockets
   const o = new BrowserWindow({ width: 470, height: 900, show: false, transparent: true, frame: false });
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1500);
-  await o.webContents.executeJavaScript(`lsCheck('Item Class: Body Armours\\nRarity: Rare\\nGrim Shell\\nExquisite Vest\\n--------\\nEvasion Rating: 892 (augmented)\\n--------\\nRequirements:\\nLevel: 61\\nDex: 106\\n--------\\nSockets: S S \\n--------\\nItem Level: 79\\n--------\\n+86 to maximum Life\\n110% increased Evasion Rating\\n+36% to Cold Resistance\\n+29% to Lightning Resistance\\n+21 to Dexterity')`);
+  // advanced copy (tiers), a socketed rune and a fractured modifier, so the picture shows the tags, the rune divider and the Fractured switch
+  await o.webContents.executeJavaScript(`lsCheck(${JSON.stringify(['Item Class: Body Armours', 'Rarity: Rare', 'Grim Shell', 'Exquisite Vest', '--------', 'Evasion Rating: 892 (augmented)', '--------', 'Requires: Level 61, 106 (augmented) Dex', '--------', 'Sockets: S S ', '--------', 'Item Level: 79', '--------', '+12% to Fire Resistance (rune)', '--------',
+    '{ Fractured Prefix Modifier "Fecund" (Tier: 3) — Life }', '+86(85-99) to maximum Life', '{ Prefix Modifier "Agile" (Tier: 4) — Defences }', '110(101-115)% increased Evasion Rating',
+    '{ Suffix Modifier "of the Ice" (Tier: 3) — Elemental, Cold, Resistance }', '+36(36-40)% to Cold Resistance', '{ Suffix Modifier "of the Storm" (Tier: 4) — Elemental, Lightning, Resistance }', '+29(26-30)% to Lightning Resistance',
+    '{ Suffix Modifier "of the Fox" (Tier: 5) — Attribute }', '+21(21-24) to Dexterity', '--------', 'Fractured Item'].join('\n'))})`);
   for (let i = 0; i < 40 && !(await o.webContents.executeJavaScript(`!!document.querySelector('.pc-val, .pc-note')`)); i++) await wait(500);
   await wait(1000);
   await o.webContents.executeJavaScript(`document.querySelector('[data-go]').click()`);
   for (let i = 0; i < 40 && !(await o.webContents.executeJavaScript(`!!document.querySelector('.pc-list .who')`)); i++) await wait(500);
   await wait(1200);
   // keep the first few listings, then fit the window to the panel
-  await o.webContents.executeJavaScript(`[...document.querySelectorAll('.pc-list > *')].slice(4).forEach(e => e.remove()); [...document.querySelectorAll('.pc-r')].find(r => /Sockets/.test(r.textContent))?.setAttribute('data-shot', 'sockets'); true`);
+  await o.webContents.executeJavaScript(`[...document.querySelectorAll('.pc-list > *')].slice(4).forEach(e => e.remove()); [...document.querySelectorAll('.pc-r')].find(r => /Sockets/.test(r.textContent))?.setAttribute('data-shot', 'sockets'); [...document.querySelectorAll('.pc-flags .pc-r')].find(r => /Fractured/.test(r.textContent))?.setAttribute('data-shot', 'fractured'); document.querySelector('[data-more]')?.click(); true`);
   const ph = await o.webContents.executeJavaScript(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.min(1400, Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40)); })()`);
   o.setSize(470, ph); await wait(600);
   meta.push(await shot(o, 'pricecheck', { x: 0, y: 0, width: 470, height: ph }, {
     close: '#close', name: '.pc-name', value: '.vt', reliability: '.pc-tagx', unit: '.unit', base: '[data-base]', mode: '[data-mode=close]', row: '.pc-r', box: '.pc-bx', roll: '.roll', tag: '.tg',
-    go: '[data-go]', sellers: '.pc-lf', sockets: '[data-shot=sockets]', sell: '.sell', ilvl: '.pc-r .pc-bx', listings: '.pc-list', whisper: '[data-whisper]', spark: '.pc-spark', strip: '.pc-strip', more: '[data-more]' }));
+    go: '[data-go]', sellers: '.pc-lf', sockets: '[data-shot=sockets]', sell: '.sell', ilvl: '.pc-r .pc-bx', listings: '.pc-list', whisper: '[data-whisper]', spark: '.pc-spark', strip: '.pc-strip', more: '[data-more]', split: '.pc-split', fractured: '[data-shot=fractured]', flags: '.pc-flags', rowOn: '.pc-rows:not(.pc-base) .pc-r.on' }));
   await waystone(meta);
 });
 
