@@ -10,19 +10,25 @@ const FILES = { 'data.js': '/data.js', 'anoints.js': '/anoints.js', 'essences.js
   'data/iteminfo.json': '/api/iteminfo', 'data/history.json': '/api/history', 'data/uniques.json': '/api/uniques' };
 
 async function run(out) {
-  const work = process.env.WEB_DATA_DIR || fs.mkdtempSync(path.join(os.tmpdir(), 'lootsmith-web-'));
+  const started = Date.now(), kept = process.env.WEB_DATA_DIR, work = kept || fs.mkdtempSync(path.join(os.tmpdir(), 'lootsmith-web-'));
   fs.mkdirSync(path.join(work, 'dir'), { recursive: true });
-  const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, LOOTSMITH_PORT: String(PORT), LOOTSMITH_DATA: work, LOOTSMITH_DIR: path.join(work, 'dir') } });
+  const srv = spawn(process.execPath, [path.join(ROOT, 'server.js'), '--no-open'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'],
+    // its own temp folder too: the server writes its key there, and would replace the one of a Lootsmith running on this PC
+    env: { ...process.env, TEMP: work, TMP: work, TMPDIR: work, LOOTSMITH_PORT: String(PORT), LOOTSMITH_DATA: work, LOOTSMITH_DIR: path.join(work, 'dir') } });
   srv.stdout.on('data', d => process.stdout.write('  server: ' + d));
+  const gone = new Promise(ok => srv.once('exit', ok));
   const base = `http://127.0.0.1:${PORT}`;
   try {
     let page;
-    for (let i = 0; i < 60 && !page; i++) { await new Promise(r => setTimeout(r, 500)); page = await fetch(base + '/').then(r => r.text()).catch(() => null); }
-    if (!page) throw new Error('server did not start');
+    for (let i = 0; i < 60 && !page && srv.exitCode === null; i++) { await new Promise(r => setTimeout(r, 500)); page = await fetch(base + '/').then(r => r.text()).catch(() => null); }
+    if (!page || srv.exitCode !== null) throw new Error('server did not start');
     const token = /lootsmith-token" content="([^"]+)"/.exec(page)[1], h = { 'x-lootsmith-token': token };
     const r = await fetch(base + '/api/refresh', { method: 'POST', headers: h });
     if (!r.ok) throw new Error('refresh failed: ' + r.status);
+    // the answer is OK even when nothing could be downloaded, or after 3 minutes with the download still going
+    let s; const status = async () => { const x = await fetch(base + '/api/status', { headers: h }); if (!x.ok) throw new Error('status: ' + x.status); return x.json(); };
+    while ((s = await status()).refreshing && Date.now() - started < 8 * 60000) await new Promise(ok => setTimeout(ok, 3000));
+    if (s.refreshing || !(new Date(s.updated) >= started)) throw new Error('no fresh data (last updated ' + s.updated + ')');
     for (const [file, url] of Object.entries(FILES)) {
       const res = await fetch(base + url, { headers: h });
       if (!res.ok) throw new Error(url + ': ' + res.status);
@@ -33,7 +39,10 @@ async function run(out) {
       fs.writeFileSync(path.join(out, file), body);
       console.log('wrote', file, (body.length / 1024).toFixed(0) + ' KB');
     }
-  } finally { srv.kill(); }
+  } finally {
+    srv.kill(); await gone;
+    if (!kept) try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 5 }); } catch (e) { console.log('temp folder left behind:', e.message); }
+  }
 }
 module.exports = { FILES };
 if (require.main === module) run(path.resolve(process.argv[2] || 'web-dist/app')).catch(e => { console.error(e.message); process.exit(1); });

@@ -39,7 +39,7 @@ if (require.main === module) {
   }, e => console.log('download buttons keep the release page:', e.message)).then(() => {
   if (!process.argv.includes('--no-data')) {
     const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'web-data.js'), APP], { stdio: 'inherit' });
-    if (r.status) process.exit(r.status);
+    if (r.error || r.status !== 0) { console.error('web-data.js failed:', r.error ? r.error.message : r.signal || 'exit ' + r.status); process.exit(r.status || 1); } // status is null when it was killed
   }
   });
 }

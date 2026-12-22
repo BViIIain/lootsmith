@@ -1,33 +1,12 @@
 // Runs sample drops through a generated filter: first matching block wins (no Continue in Lootsmith filters).
-const P = __dirname + '/../../';
-const fs = require('fs'), C = require(P + 'core.js');
-const w = {}; new Function('window', fs.readFileSync(P + 'data.js', 'utf8'))(w);
-const NSF0 = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT'];
-w.LOOT_DB.gear.blocks = require(P + 'update-prices.js').gearBlocks(NSF0.map(f => fs.readFileSync(__dirname + '/ns/' + f + '.filter', 'utf8')));
-const db = C.buildDb(w.LOOT_DB);
-const parseList = s => [...s.matchAll(/"([^"]*)"/g)].map(m => m[1]);
-function blocks(text) {
-  return text.split(/\n(?=(?:#[^\n]*\n)?(?:Show|Hide)\s*$)/m).map(b => {
-    const lines = b.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
-    const kind = lines[0]; if (kind !== 'Show' && kind !== 'Hide') return null;
-    const title = (b.match(/^# (.*)/m) || [])[1] || '';
-    return { kind, title, conds: lines.slice(1).filter(l => !/^(Set|Play|Minimap|Custom|Disable)/.test(l)) };
-  }).filter(Boolean);
+// The filter reader is compare.js's, so both tools understand the same conditions.
+const { parse, evaluate, db, C, unknown } = require('./compare.js');
+function run(blocks, it) { // blocks: parse(filter text), read once per filter
+  const { vis, by } = evaluate(blocks, it), u = Object.values(unknown);
+  if (u.length) throw new Error('condition the simulator does not know: ' + u.join(', '));
+  return { kind: vis, title: by };
 }
-const cmp = (a, op, b) => op === '>=' ? a >= b : op === '<=' ? a <= b : op === '>' ? a > b : op === '<' ? a < b : op === '!=' ? a != b : a == b;
-function matches(c, it) {
-  let m;
-  if ((m = c.match(/^(Class|BaseType)\s*(==)?\s*(.*)$/))) { const v = m[1] === 'Class' ? it.cls : it.base, l = parseList(m[3]); return m[2] ? l.includes(v) : l.some(x => v.includes(x)); }
-  if ((m = c.match(/^Rarity\s+(.*)$/))) { const r = m[1].trim(); const mm = r.match(/^(<=|>=|<|>|==)?\s*(.*)$/); if (mm[1]) { const ord = ['Normal','Magic','Rare','Unique']; return cmp(ord.indexOf(it.rarity), mm[1], ord.indexOf(mm[2])); } return r.split(/\s+/).includes(it.rarity); }
-  if ((m = c.match(/^(\w+)\s*(>=|<=|==|>|<|!=)?\s*(-?\d+)$/))) { const v = it[m[1]] ?? 0; return cmp(v, m[2] || '==', +m[3]); }
-  if ((m = c.match(/^(Corrupted|Mirrored|Identified)\s+(True|False)$/))) return !!it[m[1]] === (m[2] === 'True');
-  return 'UNKNOWN:' + c;
-}
-function run(text, it) {
-  for (const b of blocks(text)) { let ok = true; for (const c of b.conds) { const r = matches(c, it); if (typeof r === 'string') throw new Error(r); if (!r) { ok = false; break; } } if (ok) return b; }
-  return { kind: 'Show', title: '(no block: game default shows)' };
-}
-module.exports = { db, run, blocks };
+module.exports = { db, C, run, parse };
 if (require.main === module) {
   const AL = +(process.argv[2] || 75);
   const drops = [
@@ -51,7 +30,7 @@ if (require.main === module) {
   ];
   const rows = [];
   for (let s = 0; s <= 6; s++) {
-    const f = C.generate(C.normalizeProfile({ strictness: s }, db), db);
+    const f = parse(C.generate(C.normalizeProfile({ strictness: s }, db), db));
     rows.push([C.STRICTNESS[s], ...drops.map(([, it]) => run(f, { AreaLevel: AL, ...it }).kind === 'Show' ? '✓' : '·')]);
   }
   console.log('area level', AL, ' (✓ shown, · hidden)');

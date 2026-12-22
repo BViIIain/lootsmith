@@ -1,6 +1,6 @@
 // Every item and rule moved to Personal, and every item added as your own Personal item, must show at every area level,
 // on every strictness (Auto in all 3 modes, Soft..Uber+, a Custom preset).
-const { db, run } = require('./sim.js'), C = require(__dirname + '/../../core.js');
+const { db, C, run, parse } = require('./sim.js');
 const ALS = [1, 10, 30, 50, 64, 65, 70, 72, 73, 79, 83];
 const modes = [{ strictness: 'auto', autoOffset: -1 }, { strictness: 'auto', autoOffset: 0 }, { strictness: 'auto', autoOffset: 1 }, ...[0, 1, 2, 3, 4, 5, 6].map(s => ({ strictness: s }))];
 const ruleDrop = r => {
@@ -16,7 +16,7 @@ const drops = i => i.kind === 'unique' ? [] : i.kind === 'uname' ? i.bases.map(b
 let checks = 0; const bad = [];
 const check = (label, prof, list) => {
   for (const m of prof.strictness === 'custom' ? [{}] : modes) {
-    const p = C.normalizeProfile({ ...prof, ...m }, db), f = C.generate(p, db);
+    const p = C.normalizeProfile({ ...prof, ...m }, db), f = parse(C.generate(p, db));
     for (const { d, als } of list) for (const al of als) { checks++; const b = run(f, { ...d, AreaLevel: al }); if (b.kind !== 'Show') bad.push(`${label} | ${JSON.stringify(m)} | AL ${al} | ${JSON.stringify(d)} | caught by: ${b.title}`); }
   }
 };
@@ -33,5 +33,6 @@ check('own white only', { own: { 'Iron Ring': 'P' }, rar: { 'Iron Ring': ['Norma
 // a Custom preset with Personal items
 check('custom', { strictness: 'custom', customs: [{ name: 'Mine', base: 6, own: { 'Iron Ring': 'P' }, assign: {} }], custom: 0 }, [{ d: { base: 'Iron Ring', rarity: 'Rare', cls: 'Rings', ItemLevel: 70 }, als: ALS }]);
 console.log('checks', checks, 'hidden', bad.length);
-const seen = new Set(); for (const b of bad) { const k = b.split(' | ')[0] + b.split(' | ')[4].replace(/"base":"[^"]*"/,'') + b.split(' | ')[5]; if (!seen.has(k)) { seen.add(k); console.log(b.slice(0, 260)); } if (seen.size > 25) break; }
-console.log([...new Set(bad.map(b => b.split(" | ")[4]))].join("\n"));
+const seen = new Set(); for (const b of bad) { const [label, , , drop, by] = b.split(' | '), k = label + drop.replace(/"base":"[^"]*"/, '') + by; if (!seen.has(k)) { seen.add(k); console.log(b.slice(0, 260)); } if (seen.size > 25) break; }
+console.log([...new Set(bad.map(b => b.split(' | ')[4]))].join('\n'));
+process.exit(bad.length ? 1 : 0);

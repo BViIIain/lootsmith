@@ -352,9 +352,12 @@ const dataFile = () => fs.existsSync(DATA_FILE) ? DATA_FILE : BUNDLED;
 // Price history kept on this PC: a point at every refresh for the last day, then one per hour, for 7 days.
 // Draws the Market's trend lines.
 const HISTORY = path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'price-history.json');
-function readHistory() { try { return JSON.parse(fs.readFileSync(HISTORY, 'utf8')); } catch { return {}; } }
+// The file remembers its league: prices from another league are never mixed in, a switch starts afresh.
+function readHistory(league) {
+  try { const { __league, ...h } = JSON.parse(fs.readFileSync(HISTORY, 'utf8')); return league && __league && __league !== league ? {} : h; } catch { return {}; }
+}
 function recordHistory(db) {
-  const h = readHistory(), now = Math.round(Date.now() / 1000), week = now - 7 * 86400;
+  const h = readHistory(db.league), now = Math.round(Date.now() / 1000), week = now - 7 * 86400;
   for (const it of [...(db.categories || []).flatMap(c => c.items), ...(db.uniques || [])]) {
     if (it.ex == null) continue;
     let pts = (h[it.name] || []).filter(p => p[0] >= week);
@@ -364,7 +367,7 @@ function recordHistory(db) {
     h[it.name] = pts;
   }
   for (const k of Object.keys(h)) if (!h[k].length || h[k][h[k].length - 1][0] < week) delete h[k];
-  exchange.writeSafe(HISTORY, JSON.stringify(h));
+  exchange.writeSafe(HISTORY, JSON.stringify({ __league: db.league, ...h }));
 }
 // Prices from GGG's own Currency Exchange (exchange.js) wherever an item trades enough; poe.ninja's price for the rest.
 // poe.ninja quotes in Divine Orbs, so its prices are rescaled to GGG's live Divine rate to keep one consistent scale.
@@ -385,7 +388,14 @@ function useExchange(db, fresh = true) {
   return `Exchange prices: ${fromGGG} items from Grinding Gear Games' Currency Exchange, ${rescaled} from the market at GGG's Divine rate`;
 }
 
-function readOld() { try { const w = {}; new Function('window', fs.readFileSync(dataFile(), 'utf8'))(w); return w.LOOT_DB || null; } catch { return null; } }
+function parseData() { try { const w = {}; new Function('window', fs.readFileSync(dataFile(), 'utf8'))(w); return w.LOOT_DB || null; } catch { return null; } }
+// The same data, kept in memory until the file changes (the app asks every 10 seconds). Shared: read it, never change it.
+let kept = {};
+function readOld() {
+  let key; try { const f = dataFile(), s = fs.statSync(f); key = f + '|' + s.mtimeMs + '|' + s.size; } catch { return null; }
+  if (kept.key !== key) { const data = parseData(); kept = data ? { key, data } : {}; }
+  return kept.data || null;
+}
 
 // Fetches everything; keeps old parts that fail. Returns the new data object (also written to data.js).
 // The community game data can be hours or days behind a patch, so a renamed item's old name stays in it, and one name the
@@ -427,7 +437,7 @@ const refreshEssences = (gameTime, names, log) => refreshPage('Essences', ESSENC
 
 // gameTime: when the game's files last changed on this PC (a patch); the trade item list must be newer than that.
 async function refresh(league, log = console.log, gameTime = 0) {
-  const old = readOld() || {};
+  const old = parseData() || {}; // its own copy: it is changed below
   let prices = null, gear = null;
   try { prices = await ninja(league, log); } catch (e) { log('Prices: kept old (' + e.message + ')'); }
   try { gear = await neverSink(); log(`  NeverSink ${gear.version}: ${Object.keys(gear.hideAt).length} blocks, ${Object.keys(gear.names).length} items with strictness data`); }

@@ -4,6 +4,7 @@ name: Website
 on:
   schedule: [{ cron: '17 * * * *' }]
   workflow_dispatch:
+permissions: { contents: read }
 concurrency: { group: website, cancel-in-progress: false }
 jobs:
   build:
@@ -12,12 +13,17 @@ jobs:
     env:
       SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
       SITE_REPO: ${{ vars.SITE_REPO }}
+      WEB_DATA_DIR: ${{ github.workspace }}/.web-data
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Test
         run: node test.js
+      # The price history is built a few hours at a time, so each run carries on from the last one's data.
+      - name: Data kept from the last run
+        uses: actions/cache@v4
+        with: { path: .web-data, key: 'web-data-${{ github.run_id }}', restore-keys: web-data- }
       - name: Build the site with fresh data
         run: node tools/build-web.js
         env: { GITHUB_TOKEN: '${{ github.token }}' }
@@ -25,12 +31,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: web-dist, path: web-dist, retention-days: 2, include-hidden-files: true }
       - name: Publish to the website repo
-        if: ${{ env.SITE_DEPLOY_KEY != '' }}
+        if: ${{ env.SITE_DEPLOY_KEY != '' && env.SITE_REPO != '' }}
         run: |
           mkdir -p ~/.ssh && echo "$SITE_DEPLOY_KEY" > ~/.ssh/site && chmod 600 ~/.ssh/site
           export GIT_SSH_COMMAND="ssh -i ~/.ssh/site -o StrictHostKeyChecking=accept-new"
           git clone --depth 1 "git@github.com:$SITE_REPO.git" site
           rsync -a --delete --exclude .git web-dist/ site/
           cd site && git add -A
-          git -c user.name="Lootsmith website" -c user.email="actions@users.noreply.github.com" commit -q -m "Update prices" || exit 0
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git -c user.name="Lootsmith website" -c user.email="actions@users.noreply.github.com" commit -q -m "Update prices"
           git push -q origin HEAD:main

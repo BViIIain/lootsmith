@@ -120,7 +120,7 @@ async function leagueFor(preferred) {
 }
 
 // ---------- item text ----------
-const LOCAL_CLASSES = /bows?|crossbows?|claws?|daggers?|wands?|maces?|sceptres?|staves|staff|quarterstaves|spears?|flails?|axes?|swords?|body armours?|helmets?|gloves|boots|shields?|bucklers?|foci/i;
+const LOCAL_CLASSES = /bows?|crossbows?|claws?|daggers?|wands?|maces?|sceptres?|staves|staff|quarterstaves|spears?|flails?|axes?|swords?|body armours?|helmets?|gloves|boots|shields?|targes?|bucklers?|foci|talismans?|traps?/i;
 const TAGS = ['implicit', 'rune', 'enchant', 'desecrated', 'fractured', 'crafted', 'sanctum', 'skill'];
 function parseItem(text) {
   const t = String(text || '').replace(/\r/g, '').trim();
@@ -130,10 +130,10 @@ function parseItem(text) {
   const item = { cls: head[0].replace('Item Class: ', ''), rarity: head[1].replace('Rarity: ', ''), mods: [], quality: 0, props: { pdmg: 0, edmg: 0, cdmg: 0, aug: {} } };
   const waystone = /Waystone/i.test(item.cls); if (waystone) item.area = []; // its bonuses: "Item Rarity: +30% (augmented)"
   const names = head.slice(2);
-  item.name = names[0]; item.base = names[names.length - 1].replace(/^Superior /, '');
+  item.name = names[0]; item.base = item.line = names[names.length - 1].replace(/^Superior /, ''); // line: as written, base: may be shortened by resolveBase
   if (names.length < 2) item.name = null;
   let modType = 'explicit', affix = null; // affix: { slot: 'P' | 'S', tier } from the advanced copy's headers
-  item.prefixes = 0; item.suffixes = 0;
+  item.prefixes = 0; item.suffixes = 0; item.affixes = []; // affixes: { slot, name, text }, one per prefix or suffix (its lines together)
   for (const sec of sections.slice(1)) for (const raw of sec) {
     let m;
     if ((m = raw.match(/^Item Level: (\d+)/))) item.ilvl = +m[1];
@@ -165,13 +165,14 @@ function parseItem(text) {
       if (h.startsWith('implicit')) modType = 'implicit';
       const a = h.match(/(prefix|suffix) modifier/), tier = h.match(/\(tier: (\d+)\)/);
       affix = a ? { slot: a[1] === 'prefix' ? 'P' : 'S', tier: tier ? +tier[1] : null } : null;
-      if (a) { item.advanced = true; item[a[1] === 'prefix' ? 'prefixes' : 'suffixes']++; }
+      if (a) { item.affixes.push({ slot: affix.slot, name: (m[1].match(/"([^"]+)"/) || [])[1], text: '' }); item.advanced = true; item[a[1] === 'prefix' ? 'prefixes' : 'suffixes']++; }
     }
     else if (looksLikeMod(raw, sec, item)) {
       const tag = raw.match(/ \((implicit|rune|enchant|desecrated|fractured|crafted)\)$/);
       const line = raw.replace(/ \((implicit|rune|enchant|desecrated|fractured|crafted)\)$/, '').replace(/(\d+(?:\.\d+)?)\([\d.]+-[\d.]+\)/g, '$1').replace(/ — Unscalable Value$/, '');
       // "+82(70-84) to maximum Life": how good the roll is within its tier, 0..1
       const r = raw.match(/(\d+(?:\.\d+)?)\(([\d.]+)-([\d.]+)\)/), roll = r && +r[3] > +r[2] ? Math.max(0, Math.min(1, (+r[1] - +r[2]) / (+r[3] - +r[2]))) : null;
+      if (affix && !/^(implicit|rune|enchant)$/.test(tag?.[1])) { const a = item.affixes[item.affixes.length - 1]; a.text += (a.text && '\n') + line; }
       item.mods.push({ text: line, type: tag ? tag[1] : modType, ...(affix && !tag ? { affix: affix.slot, tier: affix.tier } : {}), ...(roll != null ? { roll } : {}) });
     }
   }
@@ -196,11 +197,15 @@ const PSEUDO = [
   ['pseudo.pseudo_total_chaos_resistance', '+#% total to Chaos Resistance', t => t === '#% to chaos resistance' ? 1 : 0],
   ['pseudo.pseudo_total_life', '+# total maximum Life', t => t === '# to maximum life' ? 1 : 0],
 ];
+function pseudoTotal(item, weight) {
+  let total = 0, parts = 0;
+  for (const m of item.mods) { const w = !m.pseudo && m.value != null && weight(norm(m.text).toLowerCase()); if (w) { total += w * m.value; parts++; m.inPseudo = true; } }
+  return { total, parts };
+}
 function addPseudo(item) {
   if (item.rarity === 'Unique') return;
   for (const [id, label, weight] of PSEUDO) {
-    let total = 0, parts = 0;
-    for (const m of item.mods) { const w = m.value != null && weight(norm(m.text).toLowerCase()); if (w) { total += w * m.value; parts++; m.inPseudo = true; } }
+    const { total, parts } = pseudoTotal(item, weight);
     if (parts) item.mods.push({ text: label.replace('#', Math.round(total)), type: 'pseudo', id, label, value: Math.round(total), pseudo: true });
   }
 }
@@ -295,7 +300,7 @@ const CATEGORY = [[/^Claws/, "weapon.claw"], [/^Daggers/, "weapon.dagger"], [/^O
   [/^Two Hand Axes/, "weapon.twoaxe"], [/^Two Hand Maces/, "weapon.twomace"], [/^Quarterstaves/, "weapon.warstaff"], [/^Talismans/, "weapon.talisman"],
   [/^Bows/, "weapon.bow"], [/^Crossbows/, "weapon.crossbow"], [/^Wands/, "weapon.wand"], [/^Sceptres/, "weapon.sceptre"], [/^Staves/, "weapon.staff"],
   [/^Helmets/, "armour.helmet"], [/^Body Armours/, "armour.chest"], [/^Gloves/, "armour.gloves"], [/^Boots/, "armour.boots"], [/^Quivers/, "armour.quiver"],
-  [/^Shields/, "armour.shield"], [/^Foci/, "armour.focus"], [/^Bucklers/, "armour.buckler"], [/^Amulets/, "accessory.amulet"], [/^Belts/, "accessory.belt"],
+  [/^Shields/, "armour.shield"], [/^Tower Shields/, "armour.towershield"], [/^Targes/, "armour.targe"], [/^Crest Shields/, "armour.crestshield"], [/^Traps/, "weapon.trap"], [/^Foci/, "armour.focus"], [/^Bucklers/, "armour.buckler"], [/^Amulets/, "accessory.amulet"], [/^Belts/, "accessory.belt"],
   [/^Rings/, "accessory.ring"], [/Jewels?$/, "jewel"], [/^Life Flasks/, "flask.life"], [/^Mana Flasks/, "flask.mana"], [/^Charms/, "flask.charm"]];
 const categoryOf = cls => (CATEGORY.find(([re]) => re.test(cls)) || [])[1];
 const STATUS = ['available', 'securable', 'online'], LISTED = ['1day', '3days', '1week', '2weeks'];
@@ -318,7 +323,7 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
     const min = minFor(item, m, factor, mins), max = maxFor(item, m, maxes), range = { ...(min != null ? { min } : {}), ...(max != null ? { max } : {}) };
     if (m.option) set(...m.filter, { option: m.option });
     else if (m.filter) set(...m.filter, range);
-    else (spare && OWN(m) ? own : q.query.stats[0].filters).push({ id: m.id, ...(m.value != null ? { value: range } : {}) });
+    else (spare && OWN(m) ? own : q.query.stats[0].filters).push({ id: m.id, ...(Object.keys(range).length ? { value: range } : {}) });
   }
   // Broad: items may miss `spare` of your own modifiers (a trade "count" group); totals and item filters still apply.
   if (own.length) q.query.stats.push({ type: 'count', value: { min: Math.max(1, own.length - spare) }, filters: own });
@@ -402,7 +407,7 @@ async function check({ text, item, picked, sameBase, broad, mins = {}, maxes = {
   // For the panel: the minimum each line would search for, and which lines start folded away (no trade search, or
   // already counted in a total like "+55% total Elemental Resistance" or the item's armour).
   for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins) : null; m.max = maxFor(item, m, maxes); m.hidden = !m.id || !!m.inProp || (!!m.inPseudo && m.type !== 'implicit'); } // implicits stay visible (off unless picked) even when a total covers them
-  return { ...value, item, picked: used, broad: !!broad, autoBroad };
+  return { ...value, item, picked: used, broad: !!broad, autoBroad, roll: canRoll(item) };
 }
 // What a listed item has of the numbers the panel can compare: DPS and defences (the trade site adds them as
 // "extended"), its required level.
@@ -440,24 +445,56 @@ function estimate(listings, total = listings.length) {
 const swapGroup = m => ['implicit', 'rune', 'enchant'].includes(m.type) ? m.type : 'explicit';
 // base (+ slot P/S) narrows the list to what can roll on that base, from mod-pools.json (tools/build-mod-pools.js); unknown bases get the full list
 // shortcut: mod-pools.json is rebuilt by hand after a game patch; new modifiers are missing from the menu until then.
-let pools; const NONLOCAL = ['Ring', 'Amulet', 'Belt', 'Quiver', 'Jewel'];
+let pools; const modPools = () => { try { pools = pools || require('./mod-pools.json'); } catch { pools = { mods: [], pools: [], bases: {}, implicits: {} }; } return pools; };
+const NONLOCAL = ['Ring', 'Amulet', 'Belt', 'Quiver', 'Jewel'];
 async function statList(group, base, slot) {
   const all = ((await tradeData('stats')).find(g => g.id === group)?.entries || []).map(e => ({ id: e.id, text: e.text }));
-  try { pools = pools || require('./mod-pools.json'); } catch { pools = { bases: {} }; }
-  const b = base && pools.bases[base]; if (!b || !['explicit', 'implicit'].includes(group)) return all;
-  const [i, cls] = b, lines = group === 'implicit' ? pools.implicits[cls] || [] : slot === 'P' ? pools.pools[i].p : slot === 'S' ? pools.pools[i].s : [...pools.pools[i].p, ...pools.pools[i].s];
+  const b = base && modPools().bases[base]; if (!b || !['explicit', 'implicit'].includes(group)) return all;
+  const [i, cls] = b, lines = group === 'implicit' ? pools.implicits[cls] || [] : pools.pools[i].map(n => pools.mods[n]).filter(m => !slot || m[0] === slot).flatMap(m => m[5].replace(/\(-?[\d.]+--?[\d.]+\)/g, '#').split('\n'));
   const key = t => norm(t.replace(/ \(Local\)$/, '')).toLowerCase(), want = new Set(lines.flatMap(l => [key(l), key(l.replace(/\breduced\b/, 'increased'))])); // the trade site lists "15% reduced X" as "#% increased X"
   const hit = all.filter(e => want.has(key(e.text))), local = new Set(hit.filter(e => / \(Local\)$/.test(e.text)).map(e => key(e.text)));
   // the same text as a local and a global stat: armour and weapons roll the local one, jewellery the global one
   const seen = new Set(); // the trade site lists a few texts twice: show each once
   return hit.filter(e => (/ \(Local\)$/.test(e.text) ? !NONLOCAL.includes(cls) : NONLOCAL.includes(cls) || !local.has(key(e.text))) && !seen.has(e.text) && seen.add(e.text));
 }
+// What can still roll on the item: each modifier its base and item level allow, best tier first, without the kinds it already
+// has (one modifier per group). null: not an item to craft on, or a plain copy that doesn't say what is a prefix or suffix.
+function canRoll(item) {
+  if (!['Normal', 'Magic', 'Rare'].includes(item.rarity) || item.unid || !item.ilvl || (item.rarity !== 'Normal' && !item.advanced)) return null;
+  const { mods, pools: lists, bases } = modPools();
+  // the base as the game data names it: a Magic item's name has it between its modifiers' names, and the trade site doesn't list every base ("Runeforged …")
+  const line = item.line || item.base, name = bases[line] ? line : Object.keys(bases).filter(b => ` ${line} `.includes(` ${b} `)).sort((a, b) => b.length - a.length)[0];
+  const pool = name && lists[bases[name][0]].map(i => mods[i]); if (!pool?.length) return null;
+  const key = t => norm(t.replace(/\(-?[\d.]+--?[\d.]+\)/g, '#')).toLowerCase(), taken = new Set();
+  for (const a of item.affixes) {
+    const side = pool.filter(m => m[0] === a.slot), same = side.filter(m => key(m[5]) === key(a.text)), exact = same.filter(m => m[4] === a.name);
+    for (const m of exact.length ? exact : same.length ? same : side.filter(m => m[4] === a.name)) m[1].forEach(g => taken.add(g));
+  }
+  const allowed = s => item.rarity !== 'Rare' ? 0 : item.mods.reduce((n, m) => n + +(m.text.match(new RegExp(`^([+-]\\d) ${s} Modifiers? allowed$`))?.[1] || 0), 0); // "+1 Prefix Modifier allowed"
+  // a Normal or Magic item counts as the Rare it can become; flasks and charms can't be Rare
+  const small = /flask|charm/i.test(item.cls), max = small ? 1 : /jewel/i.test(item.cls) ? 2 : 3;
+  const out = { asRare: !small && item.rarity !== 'Rare', locked: item.corrupted ? 'Corrupted' : item.mods.find(m => /^(Mirrored|Sanctified)$/.test(m.text))?.text || null };
+  for (const [s, word] of [['P', 'Prefix'], ['S', 'Suffix']]) {
+    const families = new Map(); for (const m of pool) if (m[0] === s && !m[1].some(g => taken.has(g))) families.set(m[2], [...(families.get(m[2]) || []), m]);
+    out[s] = { used: item.affixes.filter(a => a.slot === s).length, max: max + allowed(word), list: [...families.values()].flatMap(f => {
+      const tiers = f.sort((a, b) => b[3] - a[3]), best = tiers.findIndex(m => m[3] <= item.ilvl);
+      return best < 0 ? [] : [{ text: tiers[best][5], tier: best + 1, tiers: tiers.map(m => [m[3], m[5]]) }]; }) };
+  }
+  return out;
+}
 async function swapMods(item, swaps) {
   for (const [k, id] of Object.entries(swaps || {})) {
     const m = item.mods[+k]; if (!m || m.type === 'item' || m.pseudo || m.prop) continue;
     const e = (await statList(swapGroup(m))).find(e => e.id === id);
-    if (e) item.mods[+k] = { text: e.text, type: swapGroup(m), id: e.id, swapped: true };
+    if (e) item.mods[+k] = { text: e.text, type: swapGroup(m), id: e.id, swapped: true, own: m.text, ...(m.affix ? { affix: m.affix } : {}) };
+  }
+  if (!item.mods.some(m => m.swapped)) return;
+  // Totals no longer count a line that was swapped away. A total with nothing left keeps its place in the list, without
+  // an id (never searched) and not shown: the panel's choices go by position.
+  for (const p of item.mods) if (p.pseudo) {
+    const t = pseudoTotal(item, PSEUDO.find(([id]) => id === p.id)[2]);
+    if (t.parts) { p.value = Math.round(t.total); p.text = p.label.replace('#', p.value); } else { p.id = null; p.gone = true; }
   }
 }
 
-module.exports = { statList, swapMods, _addProps: addProps, modLine, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin };
+module.exports = { LOCAL_CLASSES, canRoll, statList, swapMods, _addProps: addProps, modLine, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin };

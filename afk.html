@@ -52,7 +52,7 @@
 <script src="tips.js"></script>
 <script>
   const TOKEN = document.querySelector('meta[name="lootsmith-token"]')?.content;
-  const get = p => fetch('/api/' + p, { headers: { 'x-lootsmith-token': TOKEN } }).then(r => r.json());
+  const get = p => fetch('/api/' + p, { headers: { 'x-lootsmith-token': TOKEN } }).then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; });
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const hm = s => { if (s > 0 && s < 60) return '<1m'; s = Math.round(s / 60); return s < 60 ? s + 'm' : Math.floor(s / 60) + 'h ' + String(s % 60).padStart(2, '0') + 'm'; };
   const big = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
@@ -70,26 +70,30 @@
       <path d="${d}V74H0Z" fill="${color}" opacity=".13"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
       <circle cx="${X(last[0]).toFixed(1)}" cy="${Y(last[1]).toFixed(1)}" r="3.5" fill="${color}" stroke="#141217" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
   }
-  let tipTimer, hotkey = 'Ctrl + D';
+  let tipTimer, awayTimer, hotkey = 'Ctrl + D';
   function showTip(el) {
     const tips = window.LS_TIPS || [];
     if (!tips.length) return;
     let i = Math.floor(Math.random() * tips.length);
     const put = () => { const [k, t] = tips[i % tips.length]; el.innerHTML = `<div class="k">Did you know?<span>${esc(k)}</span></div><p>${esc(t.replace('{key}', hotkey))}</p>`; i++; };
     put(); clearInterval(tipTimer);
-    tipTimer = setInterval(() => { const p = el.querySelector('p'); p.style.opacity = 0; setTimeout(put, 400); }, 15000);
+    tipTimer = setInterval(() => { const p = el.querySelector('p'); if (p) p.style.opacity = 0; setTimeout(put, 400); }, 15000);
   }
+  // app.js calls this when the panel closes, so nothing keeps running in the hidden window
+  window.lsAfkStop = () => { clearInterval(tipTimer); clearInterval(awayTimer); };
+  const awayText = since => since ? `Since ${clock(since)}, ${hm(Date.now() / 1000 - since)} ago` : 'Taking a break';
   window.lsAfk = async () => {
     const panel = document.getElementById('panel');
+    window.lsAfkStop();
     try {
       const [r, s] = await Promise.all([get('journal'), get('settings').catch(() => null)]);
       if (s?.hotkey) { const h = s.hotkey; hotkey = [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join(' + '); }
-      const se = r.session, c = r.character, now = Date.now() / 1000;
+      const se = r.session, c = r.character;
       const places = se?.places || [], all = places.reduce((n, p) => n + p.time, 0) || 1;
       const lvl = se?.levelLine || [], gained = lvl.length ? lvl[lvl.length - 1][1] - lvl[0][1] : 0;
       const tile = (a, v, l) => `<div class="tile" style="--a:${a}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
       panel.innerHTML = `
-        <header><div><h1>You’re AFK</h1><div class="away">${r.afkSince ? `Since ${clock(r.afkSince)}, ${hm(now - r.afkSince)} ago` : 'Taking a break'}</div></div>
+        <header><div><h1>You’re AFK</h1><div class="away">${awayText(r.afkSince)}</div></div>
           ${c ? `<div class="who"><b>${esc(c.name)}</b>Level ${c.level} ${esc(c.cls)}</div>` : ''}</header>
         ${se ? `<div class="tiles">
           ${tile('var(--c1)', hm(se.time), 'Played this session')}
@@ -110,6 +114,7 @@
         <div class="tip" id="tip"></div>
         <div class="foot">Move the mouse or press any key to close · turn this off in Lootsmith’s Settings</div>`;
       showTip(document.getElementById('tip'));
+      awayTimer = setInterval(() => { panel.querySelector('.away').textContent = awayText(r.afkSince); }, 15000);
     } catch (e) { panel.innerHTML = '<div class="tip" id="tip"></div>'; showTip(document.getElementById('tip')); }
   };
 </script>

@@ -32,12 +32,14 @@ public static class Fg { [DllImport("user32.dll")] public static extern IntPtr G
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n); }
 "@
 while ($null -ne ($l = [Console]::In.ReadLine())) { $sb = New-Object System.Text.StringBuilder 256; [void][Fg]::GetWindowText([Fg]::GetForegroundWindow(), $sb, 256); [Console]::Out.WriteLine($l + [char]9 + $sb.ToString()); [Console]::Out.Flush() }`;
-  const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true });
+  const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting = new Map(); let buf = '', n = 0;
   p.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1); const tab = line.indexOf('\t'); const w = waiting.get(line.slice(0, tab)); if (w) { waiting.delete(line.slice(0, tab)); w(line.slice(tab + 1)); } } });
   // the helper can die (Windows ends it, e.g. when the game closes): a write to it then fails, which must not crash the app
   p.stdin.on('error', () => {});
-  p.on('exit', () => { if (fg === api) fg = null; for (const w of waiting.values()) w(null); waiting.clear(); });
+  // 'error' instead of 'exit' when it can't be started at all; watchGame then tries again
+  const gone = () => { if (fg === api) fg = null; for (const w of waiting.values()) w(null); waiting.clear(); };
+  p.on('exit', gone); p.on('error', e => { plog('window helper: ' + e.message); gone(); });
   const api = {
     title: () => new Promise(r => { if (!p.stdin.writable) return r(null); const id = String(++n); waiting.set(id, r); p.stdin.write(id + '\n'); setTimeout(() => { if (waiting.delete(id)) r(null); }, 1000); }),
     kill: () => p.kill(),
@@ -80,7 +82,7 @@ async function watchGame() { // checks twice a second which window is in front
   if (!fg) { if (!quitting && Date.now() - fgStarted > 5000) { fgStarted = Date.now(); fg = startFg(); } return; } // a dead helper is replaced
   const t = await fg.title();
   // The price panel counts as "in the game" too, so you can check the next item without clicking back first.
-  const panelUp = overlay && !overlay.isDestroyed() && overlay.isVisible();
+  const panelUp = overlayUp();
   if (t != null) { const now = t.startsWith(POE_TITLE) || (panelUp && t.startsWith('Lootsmith')); if (now !== gameInFront) { gameInFront = now; plog(now ? 'game in front: price check key active' : 'game not in front'); } }
   syncHotkey();
   if (panelUp) keepOnTop();
@@ -93,7 +95,7 @@ async function watchGame() { // checks twice a second which window is in front
 // stays hidden until you next go AFK. Settings can turn it off.
 let afkPolled = 0, afkShownFor = null, afkMouse = null;
 const afkUp = () => afkWin && !afkWin.isDestroyed() && afkWin.isVisible();
-const hideAfk = () => { if (afkUp()) afkWin.hide(); afkMouse = null; };
+const hideAfk = () => { if (afkUp()) { afkWin.hide(); afkWin.webContents.executeJavaScript('window.lsAfkStop()').catch(() => {}); } afkMouse = null; };
 async function checkAfk() {
   if (afkUp() && !gameInFront) return hideAfk(); // you switched to another program
   if (afkUp()) { afkWin.setAlwaysOnTop(true, 'screen-saver'); afkWin.moveTop(); }
@@ -113,7 +115,7 @@ async function checkAfk() {
 }
 // The game is "always on top" too, and whichever was activated last wins. The panel never takes focus, so it is put
 // back on top (without focus) while it is open; otherwise it falls behind the game when you click elsewhere and back.
-function keepOnTop() { overlay.setAlwaysOnTop(true, 'screen-saver'); overlay.moveTop(); }
+function keepOnTop() { if (!overlay || overlay.isDestroyed()) return; overlay.setAlwaysOnTop(true, 'screen-saver'); overlay.moveTop(); }
 function onShortcut() { lastFire = Date.now(); priceCheck('key pressed'); }
 // Backup path through the keyboard hook (see above).
 function onHookKey(e) {
@@ -141,7 +143,8 @@ async function priceCheck(how) {
     // EE2: release every key of the shortcut (last first), then press the copy keys and let go 10 ms later (the game
     // was dropping instant releases). Ctrl+Alt+C is the game's advanced copy: it adds each modifier's prefix/suffix
     // tier and roll range, which the panel shows.
-    for (const k of [hk.key, hk.shift && 'Shift', hk.alt && 'Alt', hk.ctrl && 'Ctrl'].filter(Boolean)) hook.keyToggle(hookKeys[k], 'up');
+    if (typing) { stopTyping(); await sleep(50); } // a box in the panel had the keyboard: the copy keys must reach the game
+    for (const k of [hk.key, ...(hk.shift ? ['Shift', 'ShiftRight'] : []), ...(hk.alt ? ['Alt', 'AltRight'] : []), ...(hk.ctrl ? ['Ctrl', 'CtrlRight'] : [])]) hook.keyToggle(hookKeys[k], 'up');
     let before = await readClip();
     if (isItem(before)) { before = ''; clipboard.writeText(''); } // an old item on the clipboard must not be mistaken for this one
     const copy = async alt => {
@@ -170,6 +173,7 @@ async function priceCheck(how) {
 }
 
 function showOverlay(text) {
+  if (!overlay || overlay.isDestroyed()) return;
   const pt = screen.getCursorScreenPoint(), area = screen.getDisplayNearestPoint(pt).workArea;
   const z = server.settings().zoom || 1, w = Math.round(460 * z), h = overlay.isVisible() ? overlay.getBounds().height : Math.min(Math.round(340 * z), area.height - 40); // grows to fit (overlay:size)
   // Open on the side away from the item, like EE2, so the item tooltip stays visible.
@@ -179,15 +183,16 @@ function showOverlay(text) {
   overlay.showInactive(); // the game keeps the keyboard
   keepOnTop();
 }
-const hideOverlay = () => { if (!overlay || !overlay.isVisible()) return; overlay.hide(); if (typing) { typing = false; overlay.setFocusable(false); } };
+const overlayUp = () => !!overlay && !overlay.isDestroyed() && overlay.isVisible();
+const hideOverlay = () => { if (!overlayUp()) return; overlay.hide(); if (typing) { typing = false; overlay.setFocusable(false); } };
 // Typing a number into the panel: only then may it take the keyboard, and it gives it back to the game (the window
 // under it) as soon as the box is left. A panel that kept focus stopped the price check key working (see focusable).
 let typing = false;
+const stopTyping = () => { typing = false; overlay.blur(); overlay.setFocusable(false); keepOnTop(); };
 ipcMain.handle('overlay:typing', (e, on) => {
-  if (!overlay || overlay.isDestroyed() || e.sender !== overlay.webContents || !overlay.isVisible() || !!on === typing) return;
-  typing = !!on;
-  if (typing) { overlay.setFocusable(true); overlay.focus(); }
-  else { overlay.blur(); overlay.setFocusable(false); keepOnTop(); }
+  if (!overlayUp() || e.sender !== overlay.webContents || !!on === typing) return;
+  if (!on) return stopTyping();
+  typing = true; overlay.setFocusable(true); overlay.focus();
 });
 
 let hookKeys;
@@ -200,7 +205,7 @@ function startHook() {
     uIOhook.on('keydown', () => hideAfk()); uIOhook.on('mousedown', () => hideAfk()); uIOhook.on('wheel', () => hideAfk());
     uIOhook.on('keydown', e => { if (e.keycode === UiohookKey.Escape) { if (!typing) hideOverlay(); } else onHookKey(e); }); // Esc in a box only cancels the edit
     uIOhook.on('mousedown', e => { // clicking back into the game closes the overlay; clicks on other screens don't
-      if (!overlay || !overlay.isVisible()) return;
+      if (!overlayUp()) return;
       const b = overlay.getBounds(), p = screen.screenToDipPoint({ x: e.x, y: e.y });
       if (screen.getDisplayNearestPoint(p).id !== screen.getDisplayMatching(b).id) return;
       if (p.x < b.x || p.x > b.x + b.width || p.y < b.y || p.y > b.y + b.height) hideOverlay();
@@ -235,6 +240,7 @@ function createWindows() {
   overlay = new BrowserWindow({ width: 440, height: 700, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false,
     show: false, fullscreenable: false, backgroundColor: '#00000000', webPreferences: pre });
   guard(overlay);
+  overlay.on('close', e => { if (!quitting) { e.preventDefault(); hideOverlay(); } }); // Alt+F4 while typing in a box only hides it
   overlay.loadURL(server.APP_URL + 'overlay.html');
   afkWin = new BrowserWindow({ width: 780, height: 600, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false,
     show: false, fullscreenable: false, backgroundColor: '#00000000', webPreferences: pre });
@@ -280,10 +286,12 @@ function startUpdates() {
   updater.on('download-progress', p => setUpdate({ ...updateState, status: 'downloading', percent: Math.round(p.percent) }));
   updater.on('error', e => { atStart = false; if (updateState.status !== 'ready') setUpdate({ status: 'error', message: String(e && e.message || e).split('\n')[0].slice(0, 160) }); });
   updater.on('update-downloaded', info => {
-    setUpdate({ status: 'ready', version: info.version, startup: atStart });
+    // The game is already in front: never close mid-game, ask once you've left it (askToRestart waits for that).
+    const now = atStart && !gameInFront; atStart = false;
+    setUpdate({ status: 'ready', version: info.version, startup: now });
     // At start: install straight away with the installer's own progress window showing (not silent), then reopen,
     // so it doesn't look like Lootsmith crashed. A short pause first lets the "Installing…" screen be read.
-    if (atStart) { quitting = true; setTimeout(() => updater.quitAndInstall(false, true), 1500); } else askToRestart();
+    if (now) { quitting = true; setTimeout(() => updater.quitAndInstall(false, true), 1500); } else askToRestart();
   });
   const check = () => updater.checkForUpdates().catch(() => {});
   check(); setInterval(check, 4 * 3600 * 1000);
@@ -314,6 +322,7 @@ app.on('before-quit', () => { quitting = true; });
 app.whenReady().then(async () => {
   try {
     process.env.LOOTSMITH_DATA = process.env.LOOTSMITH_DATA || app.getPath('userData'); // prices and caches stay with each user
+    try { process.env.LOOTSMITH_DOCS = app.getPath('documents'); } catch {} // where Windows says Documents is, wherever it was moved
     server = require('./server.js');
     await server.start({ embedded: true });
   } catch (e) {

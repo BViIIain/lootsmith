@@ -57,12 +57,13 @@
 <script>
   const TOKEN = document.querySelector('meta[name="lootsmith-token"]')?.content;
   // Today's rates, asked for again at every check: Lootsmith can stay open in the tray for days.
-  const rates = () => fetch('/api/status', { headers: { 'x-lootsmith-token': TOKEN } }).then(r => r.json()).then(s => PC.setCurrencies(s.currencies || {})).catch(() => {});
+  const rates = () => fetch('/api/status', { headers: { 'x-lootsmith-token': TOKEN } }).then(r => r.ok ? r.json() : null).then(s => { if (s?.currencies) PC.setCurrencies(s.currencies); }).catch(() => {}); // refused: keep the last rates
   rates();
   // follow the currency picked in the app (this panel never gets focus, so it listens for the change itself)
   addEventListener('storage', e => { if (e.key === 'lootsmith.priceIn') PC.setPriceIn(e.newValue); });
   fetch('/api/settings', { headers: { 'x-lootsmith-token': TOKEN } }).then(r => r.json()).then(s => { const h = s.hotkey; document.getElementById('hk').textContent = [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join(' + '); }).catch(() => {});
-  window.lsCheck = async text => { await rates(); PC.check(document.getElementById('out'), { text }, { open: url => window.lootsmith?.open(url) }); };
+  let checks = 0; // only the newest check may draw: an older one can come back from rates() later
+  window.lsCheck = async text => { const n = ++checks; await rates(); if (n === checks) PC.check(document.getElementById('out'), { text }, { open: url => window.lootsmith?.open(url) }); };
   document.getElementById('close').onclick = () => window.lootsmith?.hideOverlay();
   // fit the window to the panel's contents (top bar + content + footer + the 6px frame padding)
   const out = document.getElementById('out'), panel = document.querySelector('.panel');

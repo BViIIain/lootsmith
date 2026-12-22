@@ -1,5 +1,5 @@
 // Retakes the help guide pictures: writes <outDir>/*.jpg (copy them to help/) and the marker spots in shots.json.
-// Pass 'waystone' as a second argument to retake only that picture, or 'market' for the Market and Guides pictures.
+// Pass 'waystone' or 'pricecheck' as a second argument to retake only that picture, or 'market' for the Market and Guides pictures.
 // Needs a test server on port 47811 with prices loaded. Run: electron tools/help-shots.js <outDir>
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
@@ -31,6 +31,7 @@ async function shot(w, name, clip, sel) {
 app.whenReady().then(async () => {
   const meta = [];
   if (ONLY === 'waystone') return waystone(meta);
+  if (ONLY === 'pricecheck') return pricecheck(meta);
   const w = new BrowserWindow({ width: 2100, height: 1350, show: false, webPreferences: { zoomFactor: 1.5, offscreen: true } }); w.webContents.setFrameRate(30);
   // one price alert set, so the Market shows a gold bell (this window's own storage, then reload to pick it up)
   await w.loadURL(URL); await w.webContents.executeJavaScript(`localStorage.setItem('lootsmith.watch', JSON.stringify([{ name: 'Divine Orb', dir: 'above', ex: 99999, fired: false }])); localStorage.setItem('lootsmith.reloadNote', 'off'); true`);
@@ -64,7 +65,11 @@ app.whenReady().then(async () => {
   meta.push(await shot(w, 'guides', { x: 0, y: gy, width: 1400, height: 800 }, {
     tabs: '#area-guides .gtabs', chance: '[data-guide=chance]', steps: '.asteps', emo: '#aEmo button', search: '#aSearch', sort: '#aSort', only: '[data-aonly]', card: '#aBody .ar', name: '#aBody .ar .ah a', price: '#aBody .ar .af .px', order: '#aBody .ar .ae' }));
   if (ONLY === 'market') { fs.writeFileSync(path.join(OUT, 'shots.json'), JSON.stringify(meta, null, 1)); console.log(JSON.stringify(meta.map(m => [m.name, m.w, m.h, JSON.stringify(m.rects)]))); return app.exit(0); }
-  // the price check panel, with a rare body armour that has sockets
+  await pricecheck(meta);
+});
+
+// the price check panel, with a rare body armour that has sockets and its "Can still roll" list open
+async function pricecheck(meta) {
   const o = new BrowserWindow({ width: 470, height: 900, show: false, transparent: true, frame: false });
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1500);
   // advanced copy (tiers), a socketed rune and a fractured modifier, so the picture shows the tags, the rune divider and the Fractured switch
@@ -79,13 +84,15 @@ app.whenReady().then(async () => {
   await wait(1200);
   // keep the first few listings, then fit the window to the panel
   await o.webContents.executeJavaScript(`[...document.querySelectorAll('.pc-list > *')].slice(4).forEach(e => e.remove()); [...document.querySelectorAll('.pc-r')].find(r => /Sockets/.test(r.textContent))?.setAttribute('data-shot', 'sockets'); [...document.querySelectorAll('.pc-flags .pc-r')].find(r => /Fractured/.test(r.textContent))?.setAttribute('data-shot', 'fractured'); document.querySelector('[data-more]')?.click(); true`);
+  await o.webContents.executeJavaScript(`document.querySelector('[data-can]').click()`);
   const ph = await o.webContents.executeJavaScript(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.min(1400, Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40)); })()`);
   o.setSize(470, ph); await wait(600);
   meta.push(await shot(o, 'pricecheck', { x: 0, y: 0, width: 470, height: ph }, {
+    swap: '[data-swap]', can: '[data-can]', canList: '.pc-can',
     close: '#close', name: '.pc-name', value: '.vt', reliability: '.pc-tagx', unit: '.unit', base: '[data-base]', mode: '[data-mode=close]', row: '.pc-r', box: '.pc-bx', roll: '.roll', tag: '.tg',
     go: '[data-go]', sellers: '.pc-lf', sockets: '[data-shot=sockets]', sell: '.sell', ilvl: '.pc-r .pc-bx', listings: '.pc-list', whisper: '[data-whisper]', spark: '.pc-spark', strip: '.pc-strip', more: '[data-more]', split: '.pc-split', fractured: '[data-shot=fractured]', flags: '.pc-flags', rowOn: '.pc-rows:not(.pc-base) .pc-r.on' }));
   await waystone(meta);
-});
+}
 
 // a waystone check: the top of the panel, with a new player's avoid list
 async function waystone(meta) {

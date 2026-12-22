@@ -20,8 +20,8 @@
     return cur[id]?.ex ? { id, n: ex / cur[id].ex } : null;
   }
   const num = n => n >= 100 ? Math.round(n).toLocaleString() : n >= 10 ? +n.toFixed(1) : n >= 1 ? +n.toFixed(2) : +n.toPrecision(2);
-  // A price people actually list at, just under the cheapest: whole numbers from 10 up, one decimal below, in the shown currency
-  function listAt(ex) { const u = unit(ex * 0.97); if (!u) return ex; const n = u.n >= 10 ? Math.floor(u.n) : Math.max(0.1, Math.floor(u.n * 10) / 10); return n * cur[u.id].ex; }
+  // A price people actually list at, just under the cheapest: whole numbers from 10 up, one decimal below, two digits under 0.1, in the shown currency
+  function listAt(ex) { const u = unit(ex * 0.97); if (!u || !(u.n > 0)) return ex; const p = u.n >= 10 ? 1 : u.n >= 0.1 ? 10 : 10 ** (1 - Math.floor(Math.log10(u.n))); return Math.floor(u.n * p) / p * cur[u.id].ex; }
   // ex -> "23.3 chaos" (plain text, for tooltips)
   function fmt(ex) { const u = ex == null ? null : unit(ex); return u ? `${num(u.n)} ${SHORT[u.id]}` : '—'; }
   // ex -> "23.3" with the currency's icon
@@ -106,6 +106,17 @@
     .pc-pick li { padding:3px 8px; font:12px var(--text); color:#d8d4dc; cursor:pointer; } .pc-pick li:hover, .pc-pick li.back { color:#f0c878; } .pc-pick li:hover { background:#2a1f14; }
     .pc-pick p { margin:0; padding:5px 8px; font:12px var(--text); color:#9a8f80; }
     .pc-r.sw .tx { font-style:italic; }
+    /* what can still roll: closed until asked for, then a list that scrolls inside its own box */
+    .pc-can { margin:4px 2px 0; border:1px solid #6a5232; border-radius:6px; background:#16120e; overflow:hidden; font:12px var(--text); }
+    .pc-can input { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid #3a2e1c; padding:5px 8px; background:#0e0b08; color:#f0e6d8; font:500 12px var(--text); outline:none; }
+    .pc-can > div { max-height:230px; overflow-y:auto; }
+    .pc-can h4 { position:sticky; top:0; display:flex; justify-content:space-between; margin:0; padding:4px 8px; background:#1d1610; font:700 12.5px var(--display); letter-spacing:.04em; }
+    .pc-can h4.P { color:#f0d270; } .pc-can h4.S { color:#93bdf2; } .pc-can h4 small { font:400 11px var(--text); letter-spacing:0; color:#a8987a; }
+    .pc-can ul { list-style:none; margin:0; padding:0; }
+    .pc-can li { display:flex; justify-content:space-between; gap:10px; padding:3px 8px; color:#d8d4dc; } .pc-can li:hover { background:#2a1f14; }
+    .pc-can li b { flex:none; color:#e8dcc0; } .pc-can li i { font-style:normal; font-weight:400; color:#8f8474; }
+    .pc-can p { margin:0; padding:5px 8px; color:#9a8f80; }
+    .pc-more:disabled { cursor:default; color:#a8987a; border-color:#3a2e1c; background:#16120e; }
     .pc-seg button.on { background:linear-gradient(#74401c, #4a260e); color:#f8eee4; box-shadow:inset 0 0 0 1px #e8985877; }
     .pc-rows { display:flex; flex-direction:column; border-radius:2px; overflow:hidden; border:1px solid #8a6a36;
       background:var(--br-tl) left 2px top 2px / 10px no-repeat, var(--br-tr) right 2px top 2px / 10px no-repeat, var(--br-bl) left 2px bottom 2px / 10px no-repeat, var(--br-br) right 2px bottom 2px / 10px no-repeat,
@@ -182,7 +193,7 @@
       box-shadow:0 0 0 1px #000, 0 0 0 3px #1a140d, 0 0 0 4px #c29a5566, 0 8px 18px #000d; color:#e8dcc0; font-size:12px; line-height:1.3; }
     .pc-tip b { display:block; font:700 13.5px var(--display, serif); letter-spacing:.04em; color:#f6e2a8; }
     .pc-tip b.P { color:#e6a088; } .pc-tip b.S { color:#9cc0e6; }
-    .pc-tip small { display:block; margin-top:1px; color:#a8987a; font-size:11px; }
+    .pc-tip small { white-space:pre-line; display:block; margin-top:1px; color:#a8987a; font-size:11px; }
 
     /* actions */
     .pc-act { display:flex; gap:10px; align-items:center; }
@@ -191,7 +202,9 @@
       background:linear-gradient(#2a2117, #120e0a); border:1px solid var(--g); box-shadow:0 0 0 1px #000, inset 0 0 0 2px #0d0b09, inset 0 0 0 3px #c29a5544, 0 2px 8px #000a; text-shadow:0 1px 2px #000; }
     button.pc-go::before { content:''; position:absolute; left:9px; top:50%; width:8px; height:8px; margin-top:-4px; transform:rotate(45deg);
       background:linear-gradient(135deg, var(--g-hi), var(--g) 50%, var(--g-lo)); box-shadow:0 0 0 1px #000, 0 0 6px #e0832f66; }
-    button.pc-go:hover { color:#fff; border-color:var(--g-hi); box-shadow:0 0 0 1px #000, inset 0 0 0 2px #0d0b09, inset 0 0 0 3px #c29a5577, 0 0 14px #e0832f55; }
+    button.pc-go:disabled { opacity:.5; cursor:default; }
+    .pc-rows:not(:has(> .pc-r:not([hidden]))):not(.pc-base) { display:none; } /* every line is hidden: only the Show button */
+    button.pc-go:hover:not(:disabled) { color:#fff; border-color:var(--g-hi); box-shadow:0 0 0 1px #000, inset 0 0 0 2px #0d0b09, inset 0 0 0 3px #c29a5577, 0 0 14px #e0832f55; }
     .pc-act .ck { display:inline-flex; align-items:center; gap:5px; color:var(--ash); font-size:12px; }
     .pc-act a { margin-left:auto; color:var(--gold); font-size:12px; white-space:nowrap; }
 
@@ -229,30 +242,43 @@
     tip.innerHTML = (h ? `<b class="${esc(k)}">${esc(h)}</b>` : '') + (sub ? (h ? `<small>${esc(sub)}</small>` : `<span>${esc(sub)}</span>`) : ''); document.body.append(tip);
     const b = t.getBoundingClientRect(), w = tip.offsetWidth, h2 = tip.offsetHeight;
     tip.style.left = Math.max(4, Math.min(innerWidth - w - 4, b.left + b.width / 2 - w / 2)) + 'px';
-    tip.style.top = (b.top - h2 - 8 < 4 ? b.bottom + 8 : b.top - h2 - 8) + 'px';
+    tip.style.top = (b.top - h2 - 8 < 4 ? Math.max(4, Math.min(innerHeight - h2 - 4, b.bottom + 8)) : b.top - h2 - 8) + 'px';
   });
+
+  // the mouse leaving, another window, a scroll or a redraw: the pop-up's owner is no longer under the mouse
+  const dropTip = () => tip.remove();
+  document.addEventListener('mouseleave', dropTip); document.addEventListener('scroll', dropTip, true); addEventListener('blur', dropTip);
 
   async function post(body) {
     const r = await fetch('/api/price', { method: 'POST', headers: { 'x-lootsmith-token': TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Lootsmith is not running. Start it with Launch.bat.'); return j;
   }
 
+  // In game the panel can't take the keyboard until asked (it would keep it from the game): ask, then focus. It is given
+  // back once no box has it; moving from one box to another keeps it. A redraw removes the boxes, so it lets go at once.
+  let hold = 0; const typing = on => Promise.resolve(window.lootsmith?.typing?.(on));
+  const takeKeys = box => { hold++; return typing(true).then(() => { if (box.isConnected) box.focus(); else typing(false); }); };
+  const freeKeys = () => { const h = hold; setTimeout(() => { if (h === hold && !(document.hasFocus() && document.activeElement?.matches('.pc-bx, .pc-pick input, .pc-can input'))) typing(false); }); };
+  const dropKeys = () => { hold++; typing(false); dropTip(); };
+
   async function check(el, body, opts = {}) {
     if (!TOKEN) { el.innerHTML = '<p class="pc-msg">Price checks need Lootsmith running. Start it with Launch.bat.</p>'; return; }
     // Only a new search of the item already shown keeps its panel; a different item never shows the last one's result.
     const key = body.text || body.name + '|' + body.type, seq = el._pcSeq = (el._pcSeq || 0) + 1;
     const old = el._pcItem === key && el.querySelector('.pc-val');
-    if (el._pcItem !== key) swapMode = false; // Swap starts off for every new item
-    el._pcItem = key;
-    if (old) { old.classList.add('dim'); } else el.innerHTML = `<div class="pc"><p class="pc-msg">Asking the trade site…</p></div>`;
+    if (el._pcItem !== key) swapMode = canOpen = false; // Swap starts off and "Can still roll" closed for every new item
+    el._pcItem = key; el._pcBusy = true;
+    const goBtn = () => el.querySelector('[data-go]');
+    if (old) { old.classList.add('dim'); if (goBtn()) goBtn().disabled = true; } else dropKeys(), el.innerHTML = `<div class="pc"><p class="pc-msg">Asking the trade site…</p></div>`;
     body = { status: pref('status') || undefined, listed: pref('listed') || undefined, ...body };
-    try { const r = await post(body); if (seq === el._pcSeq) draw(el, r, body, opts); }
+    try { const r = await post(body); if (seq === el._pcSeq) { el._pcBusy = false; draw(el, r, body, opts); } }
     catch (e) {
       if (seq !== el._pcSeq) return; // a newer check has taken over the panel
+      el._pcBusy = false; if (goBtn()) goBtn().disabled = false;
       // a panel is already showing: keep it (and your choices), put the error in its note
       const note = old && el.querySelector('[data-dirty]');
-      if (note) { old.classList.remove('dim'); note.textContent = e.message; note.hidden = false; }
-      else el.innerHTML = `<div class="pc"><p class="pc-note">${esc(e.message)}</p></div>`;
+      if (note) { if (!el._pcDirty) el.querySelector('.pc-val')?.classList.remove('dim'); /* else the price is still for your old choices */ note.textContent = e.message; note.hidden = false; }
+      else dropKeys(), el.innerHTML = `<div class="pc"><p class="pc-note">${esc(e.message)}</p></div>`;
     }
   }
 
@@ -308,20 +334,32 @@
     </div>`;
   }
   // runes, then implicits and enchants, then everything else, with a line between each group
+  // What can still roll (r.roll, worked out on this PC: no trade site search). Hover a line for its tiers.
+  let canOpen = false;
+  function canBlock(it, c) {
+    const free = s => Math.max(0, c[s].max - c[s].used), say = (n, w) => n ? `${n} ${w}${n > 1 ? 'es' : ''}` : '';
+    const room = [say(free('P'), 'prefix'), say(free('S'), 'suffix')].filter(Boolean).join(', '), sum = room ? room + (c.asRare ? ' once Rare' : ' free') : 'no free slots';
+    if (c.locked) return `<button class="pc-more" disabled>Can still roll: nothing, ${esc(c.locked.toLowerCase())} items can’t be changed</button>`;
+    const range = t => (t.match(/\(-?[\d.]+--?[\d.]+\)%?|\d[\d.]*%?/g) || [t]).join(', ');
+    const side = (s, name) => `<section><h4 class="${s}">${name}<small>${c[s].used} of ${c[s].max} used, best tier at item level ${it.ilvl}</small></h4><ul>${c[s].list.map(m =>
+      `<li data-tip="${esc(`${s}|${m.text.replace(/\n/g, ' / ')}|${m.tiers.map(([lvl, t], i) => `T${i + 1}: ${range(t)}, needs item level ${lvl}`).join('\n')}`)}"><span>${esc(m.text.replace(/\n/g, ' / '))}</span><b>T${m.tier} <i>of ${m.tiers.length}</i></b></li>`).join('')}</ul></section>`;
+    return `<button class="pc-more" data-can aria-expanded="${canOpen}"><span>${canOpen ? '▴' : '▾'}</span> Can still roll: ${sum}</button>
+      <div class="pc-can" ${canOpen ? '' : 'hidden'}><input placeholder="Search what can roll…" aria-label="Search what can roll" spellcheck="false" maxlength="60"><div>${side('P', 'Prefixes')}${side('S', 'Suffixes')}<p hidden>No modifier matches.</p></div></div>`;
+  }
   const grp = x => x.m.type === 'rune' ? 0 : ['implicit', 'enchant'].includes(x.m.type) ? 1 : 2;
   let swapMode = false; const statLists = {}; // Swap: click a modifier to replace it with another from the trade site's list
   function draw(el, r, body, opts) {
     const it = r.item, rareish = ['Rare', 'Magic'].includes(it.rarity) && it.cls && !it.area;
-    const on = new Set(body.picked || r.picked || []), mins = { ...(body.mins || {}) }, maxes = { ...(body.maxes || {}) }, swaps = { ...(body.swaps || {}) };
-    let broad = !!r.broad, showHidden = false, dirty = !!opts.dirty;
+    const on = new Set(body.picked || r.picked || []), mins = { ...(body.mins || {}) }, maxes = { ...(body.maxes || {}) }, swaps = { ...(body.swaps || {}) }, wasOff = { ...(body.wasOff || {}) }; // wasOff: lines that were off before their swap
+    let broad = !!r.broad, showHidden = false, dirty = el._pcDirty = !!opts.dirty;
     const est = r.estimate, REL = { high: 'High', medium: 'Medium', low: 'Low' };
-    const way = !!it.area, rows = it.mods.map((m, i) => ({ m, i })), mainRows = rows.filter(x => x.m.type !== 'item' && !way).sort((a, b) => grp(a) - grp(b)), tileRows = rows.filter(x => x.m.tile), itemRows = rows.filter(x => x.m.type === 'item' && !x.m.tile);
+    const way = !!it.area, rows = it.mods.map((m, i) => ({ m, i })), mainRows = rows.filter(x => x.m.type !== 'item' && !x.m.gone && !way).sort((a, b) => grp(a) - grp(b)), tileRows = rows.filter(x => x.m.tile), itemRows = rows.filter(x => x.m.type === 'item' && !x.m.tile);
     let status = body.status || 'available', listed = body.listed || '', sameBase = !!body.sameBase;
     const levels = tileRows.filter(x => /^(type\.ilvl|req\.lvl|type\.quality|misc\.gem_level|misc\.area_level)$/.test(x.m.id)), stats = tileRows.filter(x => !levels.includes(x));
     const hiddenCount = mainRows.filter(x => x.m.hidden).length;
     const val = (o, i, d) => Number.isFinite(o[i]) ? o[i] : d;
     const nice = v => v == null ? '' : String(+(+v).toFixed(1));
-    const tag = m => m.affix ? `<span class="tg ${m.affix}${m.tier === 1 ? ' t1' : ''}" data-tip="${m.affix}|${m.affix === 'P' ? 'Prefix' : 'Suffix'} · Tier ${m.tier ?? '?'}|Tier 1 is the best">${m.affix}${m.tier ?? ''}</span>`
+    const tag = m => m.affix ? `<span class="tg ${m.affix}${m.tier === 1 ? ' t1' : ''}" data-tip="${m.affix}|${m.affix === 'P' ? 'Prefix' : 'Suffix'}${m.swapped ? '|Swapped in' : ` · Tier ${m.tier ?? '?'}|Tier 1 is the best`}">${m.affix}${m.tier ?? ''}</span>`
       : m.pseudo ? '<span class="tg x" data-tip="|Total|Several lines added together">Σ</span>' : `<span class="tg x" data-tip="|${esc((m.type || '')[0]?.toUpperCase() + (m.type || '').slice(1))} modifier">${esc((m.type || '?')[0].toUpperCase())}</span>`;
     // min and max boxes: scroll to change, right-click to reset (min) or clear (max)
     const boxes = x => { const m = x.m; if (!m.id || (m.min == null && !m.atMost && !m.swapped)) return '';
@@ -343,18 +381,19 @@
         ${l.icon ? `<img class="ic" src="${esc(l.icon)}" alt="">` : '<span></span>'}
         <span class="pr">${own(l.amount, l.currency)}</span>${stat(l)}
         <span class="who"><i class="${l.instant ? 'instant' : esc(l.online)}" title="${l.instant ? 'Instant buyout' : l.online === 'offline' ? 'In person, seller offline' : 'In person, seller online'}"></i>${l.instant ? 'Instant' : esc(l.seller)}</span>
-        <span class="end">${l.indexed ? ago(l.indexed) : ''}${l.instant ? `<a class="go" href="${esc(r.url)}" data-ext title="Open this search on the trade site, where you can travel to the seller's hideout">${PURSE}Travel</a>`
+        <span class="end">${l.indexed ? ago(l.indexed) : ''}${l.instant ? `<a class="go" href="${esc(r.url)}" data-ext target="_blank" rel="noopener" title="Open this search on the trade site, where you can travel to the seller's hideout">${PURSE}Travel</a>`
           : person ? `<button data-whisper="${esc(person.whisper)}" title="Copy the trade message for ${esc(person.seller)}">Whisper</button>` : ''}</span>
         ${l.mods?.length ? `<div class="pc-peek"><b>${esc(l.name)}</b>${l.mods.map(m => `<div>${esc(m)}</div>`).join('')}</div>` : ''}</div>`; };
     const tiled = id => tileRows.some(x => x.m.id === id);
     const facts = [it.name ? esc(it.base) : '', it.ilvl && !tiled('type.ilvl') && `ilvl <b>${it.ilvl}</b>`, it.req && !tiled('req.lvl') && `req <b>${it.req}</b>`, it.quality && !tiled('type.quality') && `q <b>${it.quality}%</b>`, it.stack > 1 && `stack <b>${it.stack}</b>`, it.corrupted && '<span class="bad">Corrupted</span>'].filter(Boolean);
     const wikiName = it.rarity === 'Unique' && it.name ? it.name : it.base;
     const unitBtn = `<span class="unit pc-seg">${['auto', 'exalted', 'divine', 'chaos'].map(id => `<button data-unit="${id}" class="${PC.priceIn === id ? 'on' : ''}" title="Show prices in ${CURRENCIES[id]}">${id === 'auto' ? 'Auto' : SHORT[id]}</button>`).join('')}</span>`;
+    dropKeys();
     el.innerHTML = `<div class="pc">
       <div class="pc-plate ${RARITY[it.rarity] || (r.market ? 'c' : 'n')}"><i class="pc-gem" title="${esc(it.rarity || '')}"></i>
         ${r.icon ? `<span class="pc-art"><img src="${esc(r.icon)}" alt=""></span>` : ''}
         <div class="pc-name"><h3 title="${esc(it.name || it.base)}">${esc(it.name || it.base)}</h3>${facts.length ? `<div class="base">${facts.join(' · ')}</div>` : ''}</div>
-        <div class="pc-links"><a class="pc-chip" href="https://www.poe2wiki.net/wiki/${encodeURIComponent(wikiName.replace(/ /g, '_'))}" data-ext>Wiki</a><a class="pc-chip" href="https://poe2db.tw/us/${encodeURIComponent(wikiName.replace(/ /g, '_'))}" data-ext>poe2db</a></div>
+        <div class="pc-links"><a class="pc-chip" href="https://www.poe2wiki.net/wiki/${encodeURIComponent(wikiName.replace(/ /g, '_'))}" data-ext target="_blank" rel="noopener">Wiki</a><a class="pc-chip" href="https://poe2db.tw/us/${encodeURIComponent(wikiName.replace(/ /g, '_'))}" data-ext target="_blank" rel="noopener">poe2db</a></div>
       </div>
       <div class="pc-val${dirty ? ' dim' : ''}" data-est>
         ${r.market ? `<div class="vt"><span class="big">${html(est.typical)}</span><span class="pc-tagx high"><i></i>Exchange</span>${unitBtn}</div>
@@ -370,22 +409,22 @@
           <button data-base="0" class="${sameBase ? '' : 'on'}">All ${esc(it.cls)}</button><button data-base="1" class="${sameBase ? 'on' : ''}">${esc(it.base)} only</button></span>` : ''}</div>
         ${tileRows.length ? `<div class="pc-rows pc-base">${levels.length ? `<div class="pc-pair">${levels.map(row).join('')}</div>` : ''}${stats.length ? `<div class="pc-grid">${stats.map(row).join('')}</div>` : ''}</div>` : ''}` : ''}
       ${it.trialGuide ? (() => { const x = rows.find(x => x.m.id === 'misc.area_level'); return trialBlock(it, x && val(mins, x.i, x.m.min), x && val(maxes, x.i, x.m.max)); })() : ''}
-      ${mainRows.some(x => !x.m.hidden) && !r.market ? `
+      ${mainRows.length && !r.market ? `
         <div class="pc-sec"><span>Modifiers</span><span class="pc-seg"><button data-swap class="${swapMode ? 'on' : ''}" title="When on, click a modifier to replace it with another one in the search">Swap</button></span><span class="seg pc-seg"><button data-mode="close" class="${broad ? '' : 'on'}" title="Rolls at least 90% as good as yours">Close</button><button data-mode="broad" class="${broad ? 'on' : ''}" title="Rolls at least 80% as good as yours, and one of your modifiers may be missing">Broad</button></span></div>
         <div class="pc-rows">${mainRows.map((x, k) => (k && grp(mainRows[k - 1]) !== grp(x) ? '<i class="pc-split"></i>' : '') + row(x)).join('')}</div>
         ${hiddenCount ? `<button class="pc-more" data-more>▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}</button>` : ''}` : ''}
-      ${mainRows.length && itemRows.length && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}</div>` : ''}
-      ${way && itemRows.length && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}</div>` : ''}
+      ${r.roll && !r.market ? canBlock(it, r.roll) : ''}
+      ${itemRows.length && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}</div>` : ''}
       <p class="pc-note" data-dirty ${dirty ? '' : 'hidden'}>Changed. Press Search for an updated price.</p>
-      <div class="pc-act">${r.market ? '' : '<button class="pc-go" data-go>Search</button>'}
-        <a href="${esc(r.url)}" data-ext>Trade site ↗</a></div>
+      <div class="pc-act">${r.market ? '' : `<button class="pc-go" data-go${el._pcBusy ? ' disabled' : ''}>Search</button>`}
+        <a href="${esc(r.url)}" data-ext target="_blank" rel="noopener">Trade site ↗</a></div>
       ${r.market ? '' : `<div class="pc-lf"><span>Sellers</span><span class="pc-seg">${Object.entries(SELLERS).map(([k, t]) => `<button data-status="${k}" class="${status === k ? 'on' : ''}">${t}</button>`).join('')}</span>
         <span>Listed</span><span class="pc-seg">${Object.entries(LISTED).map(([k, t]) => `<button data-listed="${k}" class="${listed === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>`}
       ${r.listings.length ? `<div class="pc-list" data-list ${opts.showListings ? '' : 'hidden'}><div class="pc-l hd"><span></span><span>Price</span><span>${mk ? MK[mk] : 'ilvl'}</span><span>Seller</span><span>Listed</span></div>${r.listings.map(listing).join('')}</div>` : ''}
     </div>`;
     const $ = s => el.querySelector(s);
     if (r.market) trend($('[data-trend]'), it.name || it.base);
-    const changed = () => { dirty = true; $('[data-est]').classList.add('dim'); const n = $('[data-dirty]'); n.textContent = 'Changed. Press Search for an updated price.'; n.hidden = false; };
+    const changed = () => { dirty = el._pcDirty = true; $('[data-est]').classList.add('dim'); const n = $('[data-dirty]'); n.textContent = 'Changed. Press Search for an updated price.'; n.hidden = false; };
     const turnOn = (rw, i) => { if (!on.has(i)) { on.add(i); rw.classList.add('on'); } };
     el.querySelectorAll('[data-i]').forEach(rw => {
       const i = +rw.dataset.i, m = it.mods[i];
@@ -398,16 +437,15 @@
         const show = () => { const v = val(store, i, isMin ? m.min : m.max); bx.value = v == null ? '' : nice(v); bx.classList.toggle('set', Number.isFinite(store[i])); };
         bx.addEventListener('wheel', e => {
           e.preventDefault();
-          const cur = val(store, i, isMin ? (m.min ?? m.value) : (m.max ?? m.value ?? m.min)), step = Math.abs(m.value ?? cur) >= 100 ? 5 : Number.isInteger(+cur) ? 1 : 0.1;
+          const cur = val(store, i, isMin ? (m.min ?? m.value) : (m.max ?? m.value ?? m.min)) ?? 0, step = Math.abs(m.value ?? cur) >= 100 ? 5 : Number.isInteger(+cur) ? 1 : 0.1;
           store[i] = Math.round((+cur + (e.deltaY < 0 ? step : -step)) * 10) / 10;
           turnOn(rw, i); show(); changed(); // changing a value switches the line on, like Exiled Exchange
         }, { passive: false });
         bx.addEventListener('contextmenu', e => { e.preventDefault(); delete store[i]; show(); changed(); });
-        // In game the panel can't take the keyboard until asked (it would keep it from the game): ask, then focus.
         bx.addEventListener('mousedown', e => {
           if (document.activeElement === bx || e.button !== 0) return;
           e.preventDefault();
-          Promise.resolve(window.lootsmith?.typing?.(true)).then(() => { bx.focus(); bx.select(); });
+          takeKeys(bx).then(() => bx.select());
         });
         let cancel = false;
         bx.addEventListener('keydown', e => {
@@ -419,31 +457,43 @@
           const t = bx.value.trim().replace(',', '.'), v = Number(t);
           if (!cancel && t === '' && Number.isFinite(store[i])) { delete store[i]; changed(); }
           else if (!cancel && t !== '' && Number.isFinite(v) && v !== val(store, i, isMin ? m.min : m.max)) { store[i] = v; turnOn(rw, i); changed(); }
-          cancel = false; show();
-          window.lootsmith?.typing?.(false);
+          cancel = false; show(); freeKeys();
         });
       });
     });
-    $('[data-swap]')?.addEventListener('click', e => { swapMode = !swapMode; e.target.classList.toggle('on', swapMode); el.querySelector('.pc-pick')?.remove(); });
+    $('[data-swap]')?.addEventListener('click', e => { swapMode = !swapMode; e.target.classList.toggle('on', swapMode); el.querySelector('.pc-pick')?.remove(); freeKeys(); });
     // the picker: a search box over the trade site's list for this kind of line; picking one searches again with it
     function openPick(rw, i, m) {
-      const open = el.querySelector('.pc-pick'); open?.remove(); if (open && open._i === i) return;
+      const open = el.querySelector('.pc-pick'); open?.remove(); if (open && open._i === i) return freeKeys();
       const group = ['implicit', 'rune', 'enchant'].includes(m.type) ? m.type : 'explicit';
       const p = document.createElement('div'); p.className = 'pc-pick'; p._i = i;
-      p.innerHTML = '<input placeholder="Search ' + (group === 'explicit' && m.affix ? (m.affix === 'P' ? 'prefixes' : 'suffixes') + ' for ' + (it.base || 'this item') : group + ' modifiers') + '…" spellcheck="false" maxlength="60"><ul><p>Loading…</p></ul>';
-      rw.after(p); const q = p.querySelector('input'), ul = p.querySelector('ul'); q.focus();
-      const go = id => { if (id) swaps[i] = id; else delete swaps[i]; on.add(i); delete mins[i]; delete maxes[i];
-        check(el, { ...body, picked: [...on], mins, maxes, broad, status, listed, sameBase, swaps }, { ...opts }); };
-      const lk = [group, it.base || '', m.affix || ''].join('|'), list = statLists[lk] = statLists[lk] || fetch('/api/stat-list?' + new URLSearchParams({ group, base: it.base || '', slot: m.affix || '' }), { headers: { 'x-lootsmith-token': TOKEN } }).then(x => x.json()).catch(() => { delete statLists[lk]; return []; });
-      const show = async () => { const all = await list, w = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+      p.innerHTML = '<input placeholder="Search ' + (group === 'explicit' && m.affix ? (m.affix === 'P' ? 'prefixes' : 'suffixes') + ' for ' + esc(it.base || 'this item') : group + ' modifiers') + '…" spellcheck="false" maxlength="60"><ul><p>Loading…</p></ul>';
+      rw.after(p); const q = p.querySelector('input'), ul = p.querySelector('ul'); takeKeys(q);
+      q.addEventListener('mousedown', e => { if (document.activeElement !== q && e.button === 0) { e.preventDefault(); takeKeys(q); } }); q.addEventListener('blur', freeKeys);
+      ul.addEventListener('mousedown', e => { if (e.target.closest('li')) e.preventDefault(); }); // the search box keeps the keyboard until a line is picked
+      const go = id => { if (id) { if (!swaps[i] && !on.has(i)) wasOff[i] = true; swaps[i] = id; on.add(i); } else { delete swaps[i]; if (wasOff[i]) on.delete(i); else on.add(i); delete wasOff[i]; } delete mins[i]; delete maxes[i];
+        check(el, { ...body, picked: [...on], mins, maxes, broad, status, listed, sameBase, swaps, wasOff }, { ...opts }); };
+      const lk = [group, it.base || '', m.affix || ''].join('|'), list = statLists[lk] = statLists[lk] || fetch('/api/stat-list?' + new URLSearchParams({ group, base: it.base || '', slot: m.affix || '' }), { headers: { 'x-lootsmith-token': TOKEN } }).then(x => { if (!x.ok) throw new Error('refused'); return x.json(); });
+      list.catch(() => { delete statLists[lk]; }); // a failed answer isn't kept: opening the list again asks again
+      const show = async () => { let all; try { all = await list; } catch { ul.innerHTML = '<p>The list could not be loaded. Click the line twice to try again.</p>'; return; }
+        const w = q.value.toLowerCase().split(/\s+/).filter(Boolean);
         const hit = all.filter(e => w.every(x => e.text.toLowerCase().includes(x))).slice(0, 80);
         ul.innerHTML = (swaps[i] ? '<li class="back" data-back>↶ Back to this item’s own line</li>' : '') + (hit.length ? hit.map(e => `<li data-id="${esc(e.id)}">${esc(e.text)}</li>`).join('') : '<p>No modifier matches.</p>'); };
-      q.addEventListener('input', show); q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); p.remove(); } });
-      ul.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; p.remove(); rw.querySelector('.tx').textContent = li.dataset.back ? m.text : li.textContent; go(li.dataset.back ? null : li.dataset.id); });
+      q.addEventListener('input', show); q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); p.remove(); freeKeys(); } });
+      ul.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; const back = 'back' in li.dataset; p.remove(); freeKeys(); rw.querySelector('.tx').textContent = back ? m.own || m.text : li.textContent; go(back ? null : li.dataset.id); });
       show();
     }
     el.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { broad = b.dataset.mode === 'broad'; el.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); changed(); }));
-    el.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => { setPriceIn(b.dataset.unit); draw(el, { ...r, broad }, { ...body, picked: [...on], mins, maxes, status, listed, sameBase }, { ...opts, showListings: !$('[data-list]')?.hidden, dirty }); }));
+    el.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => { setPriceIn(b.dataset.unit); draw(el, { ...r, broad }, { ...body, picked: [...on], mins, maxes, status, listed, sameBase, swaps }, { ...opts, showListings: !$('[data-list]')?.hidden, dirty }); }));
+    $('[data-can]')?.addEventListener('click', e => { const b = e.currentTarget; canOpen = !canOpen; $('.pc-can').hidden = !canOpen; b.setAttribute('aria-expanded', canOpen); b.firstChild.textContent = canOpen ? '▴' : '▾'; if (!canOpen) freeKeys(); });
+    const cq = $('.pc-can input');
+    if (cq) {
+      cq.addEventListener('mousedown', e => { if (document.activeElement !== cq && e.button === 0) { e.preventDefault(); takeKeys(cq); } }); cq.addEventListener('blur', freeKeys);
+      cq.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') cq.blur(); }); // Esc leaves the box, it doesn't close the panel
+      cq.addEventListener('input', () => { const w = cq.value.toLowerCase().split(/\s+/).filter(Boolean); let any = false;
+        el.querySelectorAll('.pc-can section').forEach(s => { let n = 0; s.querySelectorAll('li').forEach(li => { const ok = w.every(x => li.firstChild.textContent.toLowerCase().includes(x)); li.hidden = !ok; n += ok; }); s.hidden = !n; any = any || n > 0; });
+        $('.pc-can p').hidden = any; });
+    }
     $('[data-more]')?.addEventListener('click', e => { showHidden = !showHidden; el.querySelectorAll('.pc-r').forEach(rw => { if (it.mods[+rw.dataset.i]?.hidden) rw.hidden = !showHidden; }); e.target.textContent = showHidden ? '▴ Hide them again' : `▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}`; });
     el.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click', () => { sameBase = b.dataset.base === '1'; el.querySelectorAll('[data-base]').forEach(x => x.classList.toggle('on', x === b)); changed(); }));
     const seg = (attr, set) => el.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
@@ -475,5 +525,5 @@
     el.querySelectorAll('[data-ext]').forEach(a => a.addEventListener('click', e => { if (opts.open) { e.preventDefault(); opts.open(a.href); } }));
   }
 
-  window.PC = { check, fmt, html, esc, CURRENCIES, setCurrencies, setPriceIn, get priceIn() { return priceIn; } };
+  window.PC = { check, fmt, html, listAt, esc, CURRENCIES, setCurrencies, setPriceIn, get priceIn() { return priceIn; } };
 })();

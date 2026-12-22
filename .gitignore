@@ -2,6 +2,7 @@ node_modules/
 dist/
 cache/
 web-dist/
+.web-data/
 tools/sim/ns/
 tools/sim/repoe/
 promo/

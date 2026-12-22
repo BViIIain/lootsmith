@@ -424,8 +424,8 @@
     if (st.bg) out.push(`    SetBackgroundColor ${st.bg.join(' ')}`);
     const s = st.sound;
     if (s.type === 'game') out.push(`    PlayAlertSound ${s.id} ${s.volume}`);
-    if (s.type === 'custom') out.push(`    CustomAlertSound "${soundFile(s.file)}" ${s.volume}`);
-    // Optional: a filter shared with someone who doesn't have your file still loads, just without this sound
+    // Optional: the game refuses a whole filter over one missing sound file, e.g. one downloaded or shared without them
+    if (s.type === 'custom') out.push(`    CustomAlertSoundOptional "${soundFile(s.file)}" ${s.volume}`);
     if (s.type === 'user') out.push(`    CustomAlertSoundOptional "lootsmith_${s.file}" ${s.volume}`);
     if (st.icon) out.push(`    MinimapIcon ${st.icon.size} ${st.icon.color} ${st.icon.shape}`);
     if (st.beam) out.push(`    PlayEffect ${st.beam.color}${st.beam.temp ? ' Temp' : ''}`);
@@ -495,8 +495,9 @@
     for (const [n, t] of Object.entries(profile.own || {})) { if (known && !known.has(n)) continue; const r = (profile.rar || {})[n], k = t + '|' + (r ? r.join(' ') : ''); if (!own.has(k)) own.set(k, { t, r, names: [] }); own.get(k).names.push(n); }
     for (const t of TIERS) for (const g of own.values()) if (g.t === t)
       emit(out, 'Your items' + (g.r ? ', ' + g.r.join(' and ').toLowerCase() + ' only' : ''), t, [`BaseType == ${q(g.names)}`, ...(g.r ? [`Rarity ${g.r.join(' ')}`] : [])], TIER_HIDE[t], profile);
-    // Socketed / quality gear you farm (Style your loot): straight after your own items, so it shows over everything else, everywhere
+    // Socketed / quality gear you farm (Style your loot): straight after your own items and your top bases, so it shows over everything else, everywhere
     const sv = profile.salvage || {};
+    topBases(out, profile, db, [sv.sockets && 'Sockets > 0', sv.quality && `Quality >= ${sv.quality}`].filter(Boolean));
     if (sv.sockets) showBlock(out, 'Gear with sockets', 'X', ['Rarity Normal Magic Rare', `Class == ${q(GEAR)}`, 'Sockets > 0'], profile, null);
     if (sv.quality) showBlock(out, `Gear with ${sv.quality}%+ quality`, 'X', ['Rarity Normal Magic Rare', `Class == ${q(GEAR.concat(FLASKS))}`, `Quality >= ${sv.quality}`], profile, null);
     const rule = r => { const t = tierOf(profile, r); emit(out, r.name, t, ruleConds(r), hideOf(profile, r), profile, RULE_CATEGORY, t === r.tier ? r.look : null); };
@@ -523,23 +524,43 @@
     return out.join('\n\n') + '\n';
   }
 
+  // Special, chancing and rare bases in the top tiers that also have the sockets or quality you farm: written again above
+  // that farming look, so a Chase base keeps its own look and sound. Gear without them is not touched.
+  function topBases(out, profile, db, extras) {
+    const top = new Set(['P', 'S', 'A']), gear = db.all.filter(i => i.kind);
+    for (const x of extras) {
+      const put = (title, conds, gs) => { for (const g of gs) if (top.has(g.tier)) emit(out, title, g.tier, [...conds, `BaseType == ${q(g.items.map(i => i.base))}`, x], g.hide, profile, null, null, true); };
+      put('Top special bases to salvage', GEAR_CONDS.exotic, groups(profile, gear.filter(i => i.kind === 'exotic')));
+      put('Top chancing bases to salvage', GEAR_CONDS.chance, groups(profile, gear.filter(i => i.kind === 'chance')));
+      const rares = gear.filter(i => i.kind === 'rare' && (!db.nsBlocks || profile.assign[i.key] && profile.assign[i.key] !== i.auto));
+      put('Top rare bases to salvage, item level 82+', ['Rarity Rare', 'ItemLevel >= 82'], groups(profile, rares));
+      put('Top rare bases to salvage, item level 65–81', ['Rarity Rare', 'ItemLevel >= 65'], groups(profile, rares, i => LOWER[tierOf(profile, i)]));
+      nsWrite(out, profile, db, (db.nsBlocks || []).filter(b => /^rr t1/.test(b.k)), x);
+    }
+  }
+
   // NeverSink mode: rare bases you moved, then the other rules, then his gear blocks for each strictness band.
   function nsGear(out, profile, db, rares) {
     const moved = rares.filter(i => profile.assign[i.key] && profile.assign[i.key] !== i.auto);
     for (const g of groups(profile, moved)) emit(out, 'Rare Gear Bases, item level 82+', g.tier, ['Rarity Rare', 'ItemLevel >= 82', `BaseType == ${q(g.items.map(i => i.base))}`], g.hide, profile, 'Rare Gear Bases');
     const lowerHide = i => { const h = hideOf(profile, i); return tierOf(profile, i) === 'P' ? h : { camp: h.camp, end: Math.max(0, h.end - 1) }; };
     for (const g of groups(profile, moved, i => LOWER[tierOf(profile, i)], lowerHide)) emit(out, 'Rare Gear Bases, item level 65–81', g.tier, ['Rarity Rare', 'ItemLevel >= 65', `BaseType == ${q(g.items.map(i => i.base))}`], g.hide, profile, 'Rare Gear Bases');
-    const rows = Object.fromEntries(db.all.filter(i => i.rule).map(r => [r.key, r])), ruled = new Set(NS_ROWS.map(x => x[1]));
-    const segs = segments(profile), isGold = b => /^gold /.test(b.k);
+    const ruled = new Set(NS_ROWS.map(x => x[1]));
+    const isGold = b => /^gold /.test(b.k);
     for (const r of db.all.filter(i => i.rule && /^r:gold/.test(i.key) && tierOf(profile, i) !== i.tier)) emit(out, r.name, tierOf(profile, r), ruleConds(r), hideOf(profile, r), profile, RULE_CATEGORY);
-    nsWrite(db.nsBlocks.filter(isGold)); // before "Other / new currency", which would catch gold
+    nsWrite(out, profile, db, db.nsBlocks.filter(isGold)); // before "Other / new currency", which would catch gold
     for (const r of db.all.filter(i => i.rule && !i.early && !ruled.has(i.key))) { const t = tierOf(profile, r); emit(out, r.name, t, ruleConds(r), hideOf(profile, r), profile, RULE_CATEGORY, t === r.tier ? r.look : null); }
     // a row you moved covers all its gear with its own rule (Personal shows it all, Hidden hides it all); the rest is his blocks
     for (const r of db.all.filter(i => i.rule && ruled.has(i.key) && tierOf(profile, i) !== i.tier && !/^r:gold/.test(i.key))) { const t = tierOf(profile, r); emit(out, r.name, t, ruleConds(r), hideOf(profile, r), profile, RULE_CATEGORY); }
-    yourGear(out, profile);
-    nsWrite(db.nsBlocks.filter(b => !isGold(b)));
+    // the campaign part of Your gear goes after his special finds and salvage frames, so socketed or quality pieces keep them
+    const his = db.nsBlocks.filter(b => !isGold(b)), at = his.findLastIndex(b => /^leveling->salvagable/.test(b.k)) + 1;
+    yourGear(out, profile, 'maps');
+    nsWrite(out, profile, db, his.slice(0, at)); yourGear(out, profile, 'camp'); nsWrite(out, profile, db, his.slice(at));
     return out.join('\n\n') + '\n';
-    function nsWrite(list) {
+  }
+  // His blocks as they are, per strictness band. extra: one more condition for a narrower copy (see topBases).
+  function nsWrite(out, profile, db, list, extra) {
+    const rows = Object.fromEntries(db.all.filter(i => i.rule).map(r => [r.key, r])), segs = segments(profile);
     for (const b of list) {
       const row = rows[nsRow(b.k)];
       if (row && tierOf(profile, row) !== row.tier) continue; // moved: its own rule above covers it
@@ -549,26 +570,25 @@
       const tier = nsTier(b.k, row), title = (row ? row.name : 'Gear') + ' (' + b.k.replace(/->/g, ' ') + ')';
       for (const r of runs) {
         if (!r.v || !canMatch(b.c, r)) continue;
-        const conds = [...b.c, ...(runs.length > 1 ? areaConds(r) : [])];
+        const conds = [...b.c, ...(extra ? [extra] : []), ...(runs.length > 1 ? areaConds(r) : [])];
         if (r.v === 'H') out.push([`# ${title} — hidden`, 'Hide', ...conds.map(c => '    ' + c), ...styleLines(null, true)].join('\n'));
         else showBlock(out, title, tier, conds, profile, row && row.look || null); // e.g. the salvage border
       }
     }
-    }
   }
   // Your gear: in the campaign your weapon types and armour show bigger and other weapon types hide from Semi-Strict up
   // (normal and magic only, never with sockets or quality: those salvage). In maps, optionally, rares you can't use hide from Strict up.
-  function yourGear(out, profile) {
+  function yourGear(out, profile, part) { // part: only the 'camp' or 'maps' half
     const g = profile.gear; if (!g || !g.on || (!g.weapons.length && !g.armour.length)) return;
     // the area levels come from the strictness bands where it hides (campaign or maps only)
     const segs = segments(profile), hides = (hide, conds, title) => { for (const r of hiddenRanges(hide, segs)) if (canMatch(conds, r)) out.push([`# ${title} — hidden`, 'Hide', ...[...conds, ...areaConds(r)].map(c => '    ' + c), ...styleLines(null, true)].join('\n')); };
     const other = WEAPONS.filter(w => !g.weapons.includes(w)), look = { font: 40, border: [200, 170, 110, 255] };
-    if (g.camp) {
+    if (g.camp && part !== 'maps') {
       if (g.weapons.length) showBlock(out, 'Your gear: weapons, campaign', 'D', ['Rarity Normal Magic', `Class == ${q(g.weapons)}`, `AreaLevel <= ${CAMPAIGN_MAX}`], profile, look);
       for (const k of g.armour) showBlock(out, `Your gear: ${ARMOUR_KINDS[k][0].toLowerCase()} pieces, campaign`, 'D', ['Rarity Normal Magic', `Class == ${q(ARMOUR_CLASSES)}`, ...armourConds(k), `AreaLevel <= ${CAMPAIGN_MAX}`], profile, look);
       if (g.weapons.length && other.length) hides({ camp: 2, end: 7 }, ['Rarity Normal Magic', `Class == ${q(other)}`, 'Sockets == 0', 'Quality == 0'], 'Other weapon types, campaign');
     }
-    if (gearMaps(profile)) {
+    if (gearMaps(profile) && part !== 'camp') {
       if (g.weapons.length && other.length) hides({ camp: 7, end: 3 }, ['Rarity Rare', `Class == ${q(other)}`], 'Rare weapons your build can\u2019t use, maps');
       if (g.armour.length) for (const k of Object.keys(ARMOUR_KINDS).filter(k => !g.armour.includes(k))) hides({ camp: 7, end: 3 }, ['Rarity Rare', `Class == ${q(ARMOUR_CLASSES)}`, ...armourConds(k)], `Rare ${ARMOUR_KINDS[k][0].toLowerCase()} pieces, maps`);
     }

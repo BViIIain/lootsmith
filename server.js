@@ -44,12 +44,14 @@ const PREFS_SCRIPT = prefs => `<script>(() => { const P = ${JSON.stringify(prefs
 const DEFAULT_SETTINGS = { zoom: 1, league: null, afkScreen: true, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
 const HOTKEY_KEYS = /^([A-Z0-9]|F([1-9]|1[0-2]))$/;
 let settings = (() => { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { return { ...DEFAULT_SETTINGS }; } })();
+try { settings.hotkey = checkHotkey(settings.hotkey); } catch { settings.hotkey = DEFAULT_SETTINGS.hotkey; } // a saved key that isn't allowed goes back to Ctrl+D
 const settingsListeners = [];
 // Keys that would clash with copying, pasting or normal typing aren't allowed as the price check key.
 function checkHotkey(h) {
   if (!h || !HOTKEY_KEYS.test(h.key)) throw new Error('Pick a letter, number or F1–F12 key.');
   const k = { key: h.key, ctrl: !!h.ctrl, alt: !!h.alt, shift: !!h.shift };
-  if (!/^F/.test(k.key) && !k.ctrl && !k.alt) throw new Error('Add Ctrl or Alt, so the key doesn\'t fire while you type in chat.');
+  if (!/^F\d/.test(k.key) && !k.ctrl && !k.alt) throw new Error('Add Ctrl or Alt, so the key doesn\'t fire while you type in chat.');
+  if (k.ctrl && k.alt && k.key === 'C') throw new Error('Ctrl+Alt+C is what Lootsmith presses to copy the item. Pick another key.');
   if (k.ctrl && !k.alt && ['C', 'V', 'X', 'A', 'Z'].includes(k.key)) throw new Error('Ctrl+' + k.key + ' is needed for copying and pasting. Pick another key.');
   return k;
 }
@@ -91,12 +93,11 @@ const dataAge = () => { const d = readOld(); return d && d.updated ? Date.now() 
 // ---------- game log ----------
 // Where Windows says the game and Steam are installed (any drive): the game's entry in the installed-programs list
 // (Steam and the standalone client both add one) and Steam's own folder. Asked once per run.
+const reg = args => { try { return require('child_process').execFileSync('reg', ['query', ...args], { encoding: 'utf8', windowsHide: true, timeout: 5000 }); } catch { return ''; } };
+const value = (out, name) => (out.match(new RegExp('^\\s+' + name + '\\s+REG_\\w+\\s+(.+)$', 'm')) || [])[1]?.trim();
 let installed = null;
 function installedPaths() {
   if (installed) return installed;
-  const { execFileSync } = require('child_process');
-  const reg = args => { try { return execFileSync('reg', ['query', ...args], { encoding: 'utf8', windowsHide: true, timeout: 5000 }); } catch { return ''; } };
-  const value = (out, name) => (out.match(new RegExp('^\\s+' + name + '\\s+REG_\\w+\\s+(.+)$', 'm')) || [])[1]?.trim();
   const games = [];
   for (const root of ['HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'])
     for (const key of reg([root, '/s', '/f', 'Path of Exile 2', '/d', '/e']).split(/\r?\n/).filter(l => l.startsWith('HKEY_'))) {
@@ -156,9 +157,17 @@ function updateJournal() {
 }
 
 // ---------- saving ----------
+// Where Windows keeps Documents, which may be on another drive: told by the desktop app, else read from the registry
+// ("%USERPROFILE%\Documents"). shortcut: reg.exe garbles non-English letters, so browser mode misses such a folder.
+let docsDir;
+function documentsDir() {
+  if (docsDir === undefined) docsDir = process.env.LOOTSMITH_DOCS || expandEnv(value(reg(['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders', '/v', 'Personal']), 'Personal') || '') || null;
+  return docsDir;
+}
+const expandEnv = s => s.replace(/%([^%]+)%/g, (m, n) => process.env[n] ?? m);
 function poeDir() {
   if (process.env.LOOTSMITH_DIR) return process.env.LOOTSMITH_DIR; // for testing
-  const home = os.homedir(), docs = [path.join(home, 'Documents'), path.join(home, 'OneDrive', 'Documents'), ...fs.readdirSync(home).filter(d => /^OneDrive/.test(d)).map(d => path.join(home, d, 'Documents'))];
+  const home = os.homedir(), docs = [documentsDir(), path.join(home, 'Documents'), path.join(home, 'OneDrive', 'Documents'), ...fs.readdirSync(home).filter(d => /^OneDrive/.test(d)).map(d => path.join(home, d, 'Documents'))].filter(Boolean);
   const found = docs.map(d => path.join(d, 'My Games', 'Path of Exile 2')).find(d => fs.existsSync(d));
   if (found) return found;
   const d = docs.find(x => fs.existsSync(x));
@@ -282,7 +291,7 @@ const server = http.createServer(async (req, res) => {
       // anoint recipes and essences: the copy fetched from poe2db when there is one, else the one shipped with the app
       const fetched = { 'anoints.js': ANOINTS_FILE, 'essences.js': ESSENCES_FILE }[STATIC[url.pathname]];
       let body = fs.readFileSync(STATIC[url.pathname] === 'data.js' ? dataFile() : fetched && fs.existsSync(fetched) ? fetched : path.join(__dirname, STATIC[url.pathname]));
-      if (STATIC[url.pathname].endsWith('.html')) body = body.toString('utf8').replace('<!--TOKEN-->', `<meta name="lootsmith-token" content="${TOKEN}">` +
+      if (STATIC[url.pathname].endsWith('.html')) body = body.toString('utf8').replace('<!--TOKEN-->', () => `<meta name="lootsmith-token" content="${TOKEN}">` +
         PREFS_SCRIPT(readPrefs()) + (STATIC[url.pathname] === 'index.html' ? `<script>window.SAVED_PROFILE = ${readProfile().replace(/</g, '\\u003c')};</script>` : ''));
       return send(res, 200, body, url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.svg') ? 'image/svg+xml' : url.pathname.endsWith('.jpg') ? 'image/jpeg' : 'text/html; charset=utf-8');
     }
@@ -323,7 +332,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/stat-list' && req.method === 'GET') return send(res, 200, await pc.statList(['explicit', 'implicit', 'rune', 'enchant'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'explicit', str(url.searchParams.get('base'), 100), ['P', 'S'].includes(url.searchParams.get('slot')) ? url.searchParams.get('slot') : undefined));
     if (url.pathname === '/api/pclog' && req.method === 'GET') { let t = ''; try { t = fs.readFileSync(path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'pricecheck.log'), 'utf8'); } catch {} return send(res, 200, { lines: t.trim().split('\n').filter(Boolean).slice(-6) }); }
     if (url.pathname === '/api/leagues' && req.method === 'GET') return send(res, 200, await leagues());
-    if (url.pathname === '/api/history' && req.method === 'GET') return send(res, 200, { ...readHistory(), ...exchange.history() }); // GGG's own history wins
+    if (url.pathname === '/api/history' && req.method === 'GET') return send(res, 200, { ...readHistory((readOld() || {}).league), ...exchange.history() }); // GGG's own history wins
     if (url.pathname === '/api/iteminfo' && req.method === 'GET') { let t = '{}'; try { t = fs.readFileSync(INFO_FILE, 'utf8'); } catch {} return send(res, 200, t, 'application/json; charset=utf-8'); }
     if (url.pathname === '/api/uniques' && req.method === 'GET') return send(res, 200, await uniques());
     if (url.pathname === '/api/quit' && req.method === 'POST' && !embedded) { log('The Lootsmith desktop app took over; stopping.'); send(res, 200, { ok: true }); return setTimeout(() => process.exit(0), 100); }
@@ -333,7 +342,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 let embedded = false;
-const openApp = () => embedded || exec(`start "" msedge --app=${APP_URL} || start "" ${APP_URL}`);
+const openApp = () => embedded || process.argv.includes('--no-open') || exec(`start "" msedge --app=${APP_URL} || start "" ${APP_URL}`);
 server.on('error', () => {}); // start() handles listen errors
 // The running server's key, in the Windows temp folder: lets the desktop app ask a leftover browser-mode server to stop.
 // Only programs that can read your files can use it; websites can't.
@@ -369,11 +378,11 @@ async function start({ embedded: inApp = false } = {}) {
   let patchSeen = gameTime(); const patched = () => { const t = gameTime(); if (t > patchSeen) { patchSeen = t; log('Path of Exile 2 was updated: checking item names.'); return true; } return false; };
   setInterval(() => { if (patched()) refreshData(true); else if (dataAge() > REFRESH_MS) refreshData(); }, 60 * 1000);
   if (!embedded) setInterval(() => { if (lastSeen && Date.now() - lastSeen > 90 * 1000) { log('App closed; stopping.'); process.exit(0); } }, 15 * 1000);
-  if (!embedded && !process.argv.includes('--no-open')) openApp();
+  openApp();
 }
 // When you went AFK (seconds), or null: read from the game log, for the AFK screen.
 const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
-module.exports = { server, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, settings: () => settings, onSettings: f => settingsListeners.push(f) };
+module.exports = { server, checkHotkey, documentsDir, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, settings: () => settings, onSettings: f => settingsListeners.push(f) };
 if (require.main === module) start().catch(e => {
   if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
   else { log('Could not start:', e.message); process.exit(1); }

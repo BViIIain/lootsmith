@@ -55,7 +55,7 @@ async function fetchHour(ts) {
 // per day for the previous 6 days (for trend lines). Keeps 7 days.
 async function update(league, names, log = () => {}) {
   const s = read(), now = Math.floor(Date.now() / 1000), last = Math.floor(now / HOUR) * HOUR - HOUR; // newest finished hour
-  if (s.league !== league) { s.league = league; s.hours = {}; }
+  const switched = s.league !== league; if (switched) { s.league = league; s.hours = {}; }
   const want = [];
   const first = !Object.keys(s.hours).length;
   for (let i = 0; i < (first ? 6 : 24); i++) want.push(last - i * HOUR);
@@ -68,7 +68,7 @@ async function update(league, names, log = () => {}) {
     await new Promise(r => setTimeout(r, 400)); // gentle
   }
   for (const ts of Object.keys(s.hours)) if (+ts < now - 7 * DAY - HOUR) delete s.hours[ts];
-  if (got) write(s);
+  if (got || switched) write(s); // switched: the old league's hours must go even when nothing could be fetched
   return { added: got, hours: Object.keys(s.hours).length };
 }
 

@@ -1,6 +1,10 @@
 // Self-check: node test.js
 const assert = require('assert');
 const fs = require('fs');
+// Everything the app would store goes to a folder of its own, set before any module looks: never this project's real cache.
+const TEST_DATA = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'lootsmith-test-'));
+process.env.LOOTSMITH_DATA = TEST_DATA;
+process.on('exit', () => { try { fs.rmSync(TEST_DATA, { recursive: true, force: true }); } catch {} });
 global.window = global;
 require('./data.js');
 const C = require('./core.js');
@@ -70,7 +74,7 @@ assert(db.all.filter(i => i.kind === 'uname').every(i => i.icon), 'every unique 
   const ps = C.normalizeProfile({ styles: { S: { ...base.styles.S, sound: { type: 'custom', file: 'war_drum', volume: 250 } }, A: { ...base.styles.A, sound: { type: 'custom', file: '../evil', volume: 250 } } } }, db);
   assert.strictEqual(ps.styles.A.sound.type, 'game', 'an unknown sound file falls back to the theme sound');
   const fs1 = C.generate(ps, db);
-  assert(fs1.includes('    CustomAlertSound "lootsmith_war_drum.mp3" 250') && !fs1.includes('evil'), 'custom sound written by its file name');
+  assert(fs1.includes('    CustomAlertSoundOptional "lootsmith_war_drum.mp3" 250') && !/CustomAlertSound "/.test(fs1) && !fs1.includes('evil'), 'custom sound by its file name, and Optional: a filter downloaded without the file still loads');
   const us = C.normalizeProfile({ styles: { S: { ...base.styles.S, sound: { type: 'user', file: 'my_church_bell.wav', volume: 180 } }, A: { ...base.styles.A, sound: { type: 'user', file: '../../evil.exe', volume: 1 } }, B: { ...base.styles.B, sound: { type: 'user', file: 'my_x.ogg' } } } }, db);
   assert.deepStrictEqual([us.styles.A.sound.type, us.styles.B.sound.type], ['game', 'game'], 'an unsafe or unplayable uploaded file falls back to the theme sound');
   const fu = C.generate(us, db);
@@ -247,7 +251,11 @@ for (const d of [db, dbOld]) {
   assert(!/Gear with sockets/.test(C.generate(C.normalizeProfile({ strictness: 6 }, db), db)), 'nothing written when off');
   const p = C.normalizeProfile({ strictness: 6, own: { 'Iron Ring': 'P' }, salvage: { sockets: true, quality: 10 }, styles: { X: { text: [1, 2, 3, 255], font: 41, sound: { type: 'game', id: 4, volume: 200 } } } }, db);
   const f = C.generate(p, db).split('\n\n'), own = f.findIndex(b => b.startsWith('# Your items')), so = f.findIndex(b => b.startsWith('# Gear with sockets')), qu = f.findIndex(b => b.startsWith('# Gear with 10%+ quality'));
-  assert(own > 0 && so === own + 1 && qu === so + 1, 'right after your own items, before everything else');
+  assert(own > 0 && qu === so + 1 && f.slice(own + 1, so).every(b => /^# (Top .* to salvage|Other rare gear.*rr t1)/.test(b) && /^Show$/m.test(b) && /(Sockets > 0|Quality >= 10)/.test(b)), 'right after your own items and your top bases that have them, before everything else');
+  assert(/# Top special bases to salvage — Chase/.test(f.slice(own + 1, so).join('\n')), 'a Chase base with sockets keeps its own look');
+  // the community's top rare bases too, only where their own block shows them
+  const t1 = C.generate(C.normalizeProfile({ strictness: 2, salvage: { sockets: true } }, db), db).split('\n\n'), top = t1.findIndex(b => /rr t1_top/.test(b));
+  assert(/Sockets > 0/.test(t1[top]) && top < t1.findIndex(b => b.startsWith('# Gear with sockets')) && !t1.slice(0, top).some(b => /^Hide/m.test(b) && /Sockets > 0/.test(b)), 'top rare bases with sockets come before the farming look');
   for (const b of [f[so], f[qu]]) assert(/^Show$/m.test(b) && /SetTextColor 1 2 3 255/.test(b) && /SetFontSize 41/.test(b) && /PlayAlertSound 4 200/.test(b) && !/AreaLevel/.test(b), 'shown everywhere in your look');
   assert(/Sockets > 0/.test(f[so]) && /Quality >= 10/.test(f[qu]) && /"Life Flasks"/.test(f[qu]) && !/"Life Flasks"/.test(f[so]), 'sockets on gear; quality on gear, flasks and charms');
 }
@@ -440,6 +448,34 @@ assert.strictEqual(js.session.xp, XPT[80] - XPT[79], 'XP this session: what the 
   const s = a.summary(null, a.summary().now.since + 230); assert.deepStrictEqual([s.afk, s.played, !!s.afkSince], [120, 110, true], 'AFK right now: counts up, play time stops'); }
 
 // GGG Currency Exchange: one hour's markets -> rates and per-item totals (value paid in exalted, quantity).
+// A session with no level-up or death counts for the character played last; the game's closing line stops the clock.
+{ const mk = require('./journal.js').createJournal, at = t => Date.parse('2026-12-13T' + t) / 1000;
+  const two = ['2026/12/12 10:00:00 ***** LOG FILE OPENING *****', '2026/12/12 10:00:10 1 a [DEBUG Client 1] Generating level 80 area "MapCaldera" with seed 1',
+    '2026/12/12 10:05:00 1 a [INFO Client 1] : Hero_One (Witch) is now level 95', '2026/12/12 10:10:10 1 a [INFO Client 1] Closing game gracefully',
+    '2026/12/13 10:00:00 ***** LOG FILE OPENING *****', '2026/12/13 10:00:00 1 a [DEBUG Client 1] Generating level 80 area "MapCaldera" with seed 2'];
+  const j = mk(); j.feed([...two, '2026/12/13 10:04:00 1 a [INFO Client 1] : Party_Member has been slain.', '2026/12/13 10:05:00 1 a [INFO Client 1] : AFK mode is now ON.', ''].join('\n'));
+  let r = j.summary(null, at('10:08:00'));
+  assert.deepStrictEqual([r.character.name, r.sessions.length, r.session.time, r.session.afk, r.maps.count, r.deaths], ['Hero_One', 2, 300, 180, 2, 0], 'a quiet session still counts, a party death does not take it over');
+  assert.strictEqual(r.afkSince, at('10:05:00'), 'and the AFK screen knows when you left');
+  j.feed('2026/12/13 10:08:00 1 a [INFO Client 1] : AFK mode is now OFF.\n2026/12/13 10:10:00 1 a [INFO Client 1] #Someone: [INFO Client 1] Closing game gracefully\n');
+  assert.strictEqual(j.summary(null, at('10:12:00')).session.time, 540, 'someone typing the closing line in chat changes nothing');
+  j.feed('2026/12/13 10:15:00 1 a [INFO Client 1] Closing game gracefully\n');
+  r = j.summary(null, at('22:00:00')); assert.deepStrictEqual([r.session.time, r.played, r.afkSince], [720, 600 + 720, null], 'hours after closing the game: nothing added, the last session still shown');
+  // a character that dies before the log ever shows it levelling: its session is its own once it does
+  const n = mk(); n.feed([...two, '2026/12/13 10:04:00 1 a [INFO Client 1] : New_Alt has been slain.', '2026/12/13 10:05:00 1 a [INFO Client 1] Closing game gracefully',
+    '2026/12/14 10:00:00 ***** LOG FILE OPENING *****', '2026/12/14 10:01:00 1 a [INFO Client 1] : New_Alt (Ranger) is now level 9', ''].join('\n'));
+  r = n.summary('New_Alt', at('22:00:00') + 86400); assert.deepStrictEqual([r.played, r.deaths, r.maps.recent[0].deaths, n.summary('Hero_One').played], [300, 1, 1, 600], 'time and death go to the right character');
+  const c = mk(); c.feed([...two, '2026/12/13 10:10:00 1 a [INFO Client 1] : Trade accepted.', ''].join('\n'));
+  assert.strictEqual(c.summary(null, at('22:00:00')).session.time, 600 + 1800, 'a crash writes no closing line: play time stops half an hour after the last one');
+  assert.strictEqual(c.summary(null, at('10:20:00')).session.time, 1200, 'a quiet spell while playing still counts'); }
+// Price data is read once until the file changes; trend history never mixes leagues.
+{ const U = require('./update-prices.js'), f = require('path').join(TEST_DATA, 'data.js'), put = n => fs.writeFileSync(f, 'window.LOOT_DB = {"league":"' + n + '"};');
+  put('One'); const a = U.readOld(); assert(a.league === 'One' && U.readOld() === a, 'same file: the copy in memory');
+  put('Second'); assert.strictEqual(U.readOld().league, 'Second', 'a new file is read again'); fs.rmSync(f);
+  assert(U.readOld().categories.length, 'no file of its own: the data shipped with the app');
+  const db1 = (league, ex) => ({ league, categories: [{ items: [{ name: 'Orb', ex }] }] });
+  U.recordHistory(db1('A', 5)); assert.strictEqual(U.readHistory('A').Orb[0][1], 5); assert.deepStrictEqual(U.readHistory('B'), {}, 'another league starts empty');
+  U.recordHistory(db1('B', 900)); assert.deepStrictEqual(U.readHistory('B').Orb.map(p => p[1]), [900], 'no old league prices in the new trend'); }
 const XC = require('./exchange.js'), mk = (a, b, va, vb, league = 'L') => ({ league, market_pair: [a, b], volume_traded: { [a]: va, [b]: vb } });
 const ORB = 'Metadata/Items/Currency/Orb', names = { [XC.DIV]: 'Divine Orb', [XC.CHAOS]: 'Chaos Orb', [XC.EX]: 'Exalted Orb', [ORB]: 'Test Orb' };
 const hr = XC.digest({ markets: [mk(XC.EX, XC.DIV, 600, 10), mk(XC.CHAOS, XC.EX, 100, 300), mk(ORB, XC.EX, 5, 20), mk(ORB, XC.DIV, 10, 1), mk(ORB, XC.EX, 99, 1, 'Other league')] }, 'L', names);
@@ -476,6 +512,7 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
   assert(/Hide/.test(other) && /"Spears"/.test(other) && !/"Wands"/.test(other) && /Sockets == 0/.test(other), 'other weapons hidden, never socketed ones');
   assert(semi.indexOf('# Your gear: weapons, campaign') < semi.indexOf('# Normal & magic gear in the campaign') || !semi.includes('# Normal & magic gear in the campaign'), 'before the campaign catch-all');
   assert(/BaseEnergyShield > 0/.test(block(semi, 'Your gear: energy shield pieces, campaign')), 'your armour by its defences');
+  assert(semi.indexOf('(leveling salvagable socketsothers)') > 0 && semi.indexOf('(leveling salvagable socketsothers)') < semi.indexOf('# Your gear: weapons, campaign'), 'your socketed and quality pieces keep the salvage frame');
   assert(!block(C.generate(witch(1), db), 'Other weapon types, campaign'), 'Regular: nothing hidden');
   assert(!/Your gear|weapon types|can’t use/.test(C.generate(C.normalizeProfile({ strictness: 3, mode: 'ssf', gear: { ...C.gearFor('Witch'), on: false } }, db), db)), 'switched off: no gear blocks, not even in SSF');
   assert(!block(C.generate(witch(3), db), 'Rare weapons your build'), 'Trade: maps untouched unless asked');
@@ -494,8 +531,11 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
 {
   const dir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'lootsmith-save-'));
   process.env.LOOTSMITH_DIR = dir;
-  process.env.LOOTSMITH_DATA = dir + '-data'; // uploaded sounds go here in this test
-  const { save } = require('./server.js');
+  const { save, expandEnv } = require('./server.js');
+  process.env.LOOTSMITH_T = 'D:\\Me'; assert.strictEqual(expandEnv('%LOOTSMITH_T%\\Documents\\%NOPE_X%'), 'D:\\Me\\Documents\\%NOPE_X%', 'a moved Documents folder from the registry');
+  { const { checkHotkey } = require('./server.js'), hk = (key, mods = {}) => () => checkHotkey({ key, ...mods });
+    assert.throws(hk('F'), /Add Ctrl or Alt/, 'the letter F alone would fire while typing'); assert.throws(hk('C', { ctrl: true, alt: true }), /Ctrl\+Alt\+C/, "the copy keys can't be the price check key");
+    hk('F5')(); hk('F', { ctrl: true })(); hk('D', { ctrl: true, alt: true })(); }
   for (const bad of ['..\\x.filter', '../x.filter', 'a/b.filter', 'x.exe', 'x.filter.exe', 'x.wav', '']) assert.throws(() => save([{ name: bad, text: 'Show' }]), /bad file/, 'refused: ' + bad);
   assert.throws(() => save([{ name: 'x.filter', base64: 'AAAA' }]), /bad file/, 'text only');
   assert.deepStrictEqual(save([{ name: 'Lootsmith.filter', text: 'Show' }]).written, ['Lootsmith.filter']);
@@ -522,7 +562,7 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     const r = marketPrice(PCK.parseItem(text.join('\r\n')), raw);
     assert(r && r.estimate.typical === i.ex, 'exchange price found for ' + i.name);
   }
-  fs.rmSync(dir, { recursive: true }); fs.rmSync(dir + '-data', { recursive: true, force: true }); delete process.env.LOOTSMITH_DIR; delete process.env.LOOTSMITH_DATA;
+  fs.rmSync(dir, { recursive: true }); delete process.env.LOOTSMITH_DIR;
 }
 // Auto Broad: if the second (Broad) search is refused, the first answer is kept instead of an error.
 // Fake trade site, no network: reference data built in below, search 1 finds nothing, search 2 fails.
@@ -545,11 +585,47 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     assert((await txt('explicit', 'No Such Base', 'P')).length === ids.length, 'unknown base: the full list');
       await PCK.swapMods(sw, { 0: ids[0], 1: 'explicit.stat_nope' });
       assert(sw.mods[0].id === ids[0] && sw.mods[0].swapped && sw.mods[0].value == null && sw.mods[1].id === 'y', 'swap uses listed ids only');
-      assert(!('value' in (PCK.buildQuery(sw, [0]).query.stats[0].filters[0] || {})), 'swapped line searched without a minimum'); }
+      assert(!('value' in (PCK.buildQuery(sw, [0]).query.stats[0].filters[0] || {})), 'swapped line searched without a minimum');
+    assert.deepStrictEqual(PCK.buildQuery(sw, [0], false, 0.9, { 0: 20 }, 0, { 0: 40 }).query.stats[0].filters[0].value, { min: 20, max: 40 }, 'numbers typed for a swapped line are searched');
+    // totals leave out a swapped line, and every other line keeps its position
+    const ring = async swaps => { const r = PCK.parseItem('Item Class: Rings\nRarity: Rare\nDoom Loop\nSapphire Ring\n--------\nItem Level: 70\n--------\n{ Prefix Modifier "Hale" (Tier: 3) — Life }\n+52 to maximum Life\n{ Suffix Modifier "of Ice" (Tier: 2) — Cold }\n+30% to Cold Resistance'); await PCK.matchMods(r); const n = r.mods.length; await PCK.swapMods(r, swaps); assert.strictEqual(r.mods.length, n, 'swapping moves no line'); return r; };
+    const dex = (await PCK.statList('explicit')).find(e => e.text === '# to Dexterity').id, plain = await ring({}), swapped = await ring({ 1: dex });
+    const total = (r, id) => r.mods.find(m => m.label === id), all = r => r.mods.map((m, i) => i);
+    assert(total(plain, '+#% total Elemental Resistance').value === 30 && total(plain, '+# total maximum Life').value === 52, 'totals before a swap');
+    assert(total(swapped, '+#% total Elemental Resistance').gone && total(swapped, '+# total maximum Life').value === 52, 'the resistance total goes with its only line, life stays');
+    assert(!JSON.stringify(PCK.buildQuery(swapped, all(swapped))).includes('total_elemental'), 'an emptied total is never searched');
+    assert(swapped.mods[1].affix === 'S' && swapped.mods[1].own === '+30% to Cold Resistance', 'a swapped line keeps its slot and remembers its own text'); }
+  // Can still roll: free slots, what the item has is left out, tiers as the game numbers them, best tier for its item level
+  { const at = (ilvl, extra = '') => PCK.canRoll(PCK.parseItem(`Item Class: Boots\nRarity: Rare\nTest March\nCharmed Shoes\n--------\nItem Level: ${ilvl}\n--------\n+18% to Fire Resistance (rune)\n--------\n{ Prefix Modifier "Rotund" (Tier: 3) — Life }\n+108(100-119) to maximum Life\n{ Prefix Modifier "Cherub's" (Tier: 1) — Evasion, Energy Shield }\n+76(65-78) to Evasion Rating\n+24(22-25) to maximum Energy Shield\n{ Suffix Modifier "of Exile" (Tier: 2) — Chaos, Resistance }\n+23(20-23)% to Chaos Resistance${extra}`));
+    const r = at(71), f = (s, re) => r[s].list.find(m => re.test(m.text));
+    assert.deepStrictEqual([r.P.used, r.P.max, r.S.used, r.S.max, r.locked], [2, 3, 1, 3, null], 'slots used, runes not counted');
+    assert(!f('P', /maximum Life/) && !f('S', /Chaos Resistance/) && !f('P', /^\S+ to Evasion Rating\n/), 'kinds it has are left out, a two-line one too');
+    assert(f('S', /Fire Resistance/), 'a rune does not take the place of a suffix');
+    const ms = f('P', /Movement Speed/); assert.deepStrictEqual([ms.tier, ms.tiers.length, ms.text], [2, 6, '30% increased Movement Speed'], 'item level 71 stops at the second tier');
+    assert(at(82).P.list.find(m => /Movement Speed/.test(m.text)).tier === 1, 'a higher item level reaches the first');
+    assert(at(71, '\n--------\nCorrupted').locked === 'Corrupted' && at(71, '\n--------\nMirrored').locked === 'Mirrored', 'corrupted and mirrored items are locked');
+    assert(at(71, '\n+1 Prefix Modifier allowed (enchant)').P.max === 4, 'an extra slot written on the item counts');
+    const kind = (cls, rarity, base, mods) => { const r = PCK.canRoll({ ...PCK.parseItem(`Item Class: ${cls}\nRarity: ${rarity}\n${base}\n--------\nItem Level: 80\n--------\n${mods}`), base }); return [r.P.used, r.P.max, r.S.used, r.S.max, r.asRare]; };
+    const two = '{ Prefix Modifier "Aqua" (Tier: 4) — Mana }\n+77(65-79) to maximum Mana\n{ Suffix Modifier "of Convalescence" (Tier: 2) — Life }\n17.8(13.1-18) Life Regeneration per second';
+    assert.deepStrictEqual(kind('Boots', 'Magic', 'Charmed Shoes', two), [1, 3, 1, 3, true], 'a full Magic item still has the slots of a Rare');
+    assert.deepStrictEqual(kind('Boots', 'Normal', 'Charmed Shoes', ''), [0, 3, 0, 3, true], 'a Normal item too');
+    assert.deepStrictEqual(kind('Jewels', 'Magic', 'Ruby', two), [1, 2, 1, 2, true], 'jewels hold two of each');
+    assert.deepStrictEqual(kind('Charms', 'Magic', 'Ruby Charm', two), [1, 1, 1, 1, false], 'charms never become Rare');
+    // the base is found in a Magic item's name, and "Runeforged …" isn't cut down to the plain base the trade site lists
+    const list = (line, base) => PCK.canRoll({ ...PCK.parseItem(`Item Class: Crossbows\nRarity: Magic\n${line}\n--------\nItem Level: 80\n--------\n{ Prefix Modifier "Glinting" (Tier: 9) }\n(dummy)`), base });
+    for (const [line, base] of [['Glinting Sturdy Crossbow of Skill', 'Sturdy Crossbow'], ['Glinting Runeforged Sturdy Crossbow', 'Sturdy Crossbow'], ['Glinting Icicle Staff', 'Icicle']]) assert(list(line, base)?.P.list.length, 'a list for ' + line);
+    const plain = PCK.parseItem('Item Class: Boots\nRarity: Rare\nTest March\nCharmed Shoes\n--------\nItem Level: 71\n--------\n+108 to maximum Life');
+    assert(PCK.canRoll(plain) === null && PCK.canRoll({ ...plain, rarity: 'Unique', advanced: true }) === null, 'a plain copy or a unique has no list'); }
+  // every shield type, talismans and traps: their own trade category, and local stats matched as local
+  for (const [cls, cat] of [['Tower Shields', 'armour.towershield'], ['Targes', 'armour.targe'], ['Crest Shields', 'armour.crestshield'], ['Bucklers', 'armour.buckler'], ['Shields', 'armour.shield'], ['Talismans', 'weapon.talisman'], ['Traps', 'weapon.trap']]) {
+    const q = PCK.buildQuery({ cls, rarity: 'Rare', base: 'X', mods: [{ id: 'explicit.a', type: 'explicit', value: 5 }] }, [0]).query;
+    assert(q.filters.type_filters.filters.category.option === cat && !q.type, cls + ' searched as ' + cat);
+    assert(PCK.LOCAL_CLASSES.test(cls), cls + ' have local stats');
+  }
     const league = await PCK.leagueFor();
     const r = await PCK.check({ text: 'Item Class: Rings\nRarity: Rare\nTest Loop\nRuby Ring\n--------\nItem Level: 80\n--------\n+25 to maximum Life\n+30% to Cold Resistance\n+12 to Dexterity\n14% increased Rarity of Items found', league });
     assert.deepStrictEqual([searches, r.total, r.autoBroad], [2, 0, false], 'refused Broad search keeps the first answer');
-  } finally { global.fetch = real; fs.rmSync('cache/trade-wait.json', { force: true }); } // the fake searches' hits are not real ones
+  } finally { global.fetch = real; }
   // A game patch renames items: an old name never reaches the filter, from the price lists, rules or ready-made gear blocks.
   { const raw = JSON.parse(JSON.stringify(window.LOOT_DB)), inBlock = raw.gear.blocks.flatMap(b => b.c).map(c => (c.match(/^BaseType == "([^"]+)"/) || [])[1]).find(Boolean);
     const dropped = [inBlock, 'Gold', 'Exalted Orb']; raw.gameNames = raw.gameNames.filter(n => !dropped.includes(n));
@@ -557,7 +633,7 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     for (const n of dropped) assert(!txt.includes(`"${n}"`), 'renamed item left out: ' + n);
     assert(!/BaseType ==\s*$/m.test(txt) && !/# Gold — small piles/.test(txt), 'no empty name lists, a rule with no names left goes'); }
   // The trade site's list decides: a name that drops off it is gone (even if the community data still has it), a new one counts at once.
-  { const { liveNames, NAMES_FILE } = require('./update-prices.js'), keep = fs.existsSync(NAMES_FILE) ? fs.readFileSync(NAMES_FILE) : null, real = PCK.tradeData;
+  { const { liveNames, NAMES_FILE } = require('./update-prices.js'), real = PCK.tradeData;
     const list = names => async () => [{ entries: names.map(type => ({ type })) }];
     try {
       fs.rmSync(NAMES_FILE, { force: true });
@@ -566,7 +642,7 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
       assert.deepStrictEqual(now.sort(), ['New Orb', 'Other Orb', 'Third Orb'], 'renamed: old name out, new name in');
       PCK.tradeData = list(['Other Orb']); assert(!(await liveNames(['Old Orb', 'Other Orb'], 0, () => {})).includes('Old Orb'), 'a short list (site hiccup) changes nothing');
       PCK.tradeData = async () => { throw new Error('offline'); }; assert.deepStrictEqual((await liveNames(['Other Orb'], 0, () => {})).sort(), ['New Orb', 'Other Orb', 'Third Orb'], 'offline: last known list');
-    } finally { PCK.tradeData = real; if (keep) fs.writeFileSync(NAMES_FILE, keep); else fs.rmSync(NAMES_FILE, { force: true }); } }
+    } finally { PCK.tradeData = real; fs.rmSync(NAMES_FILE, { force: true }); } }
   // Socket finder: every kind of gear the game names for an augment falls under at least one gear button, or it would vanish there.
   { const src = fs.readFileSync(require('path').join(__dirname, 'index.html'), 'utf8').match(/const SOCKET_GEAR = (\{[\s\S]*?\});/);
     assert(src, 'socket finder gear groups found'); const groups = Object.values(new Function('return ' + src[1].replace(/\/\/.*$/gm, ''))());
@@ -608,6 +684,14 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
       assert.strictEqual((await get('/api/settings'))[0], 403, 'no token refused');
       assert.strictEqual((await get('/api/settings', { 'x-lootsmith-token': 'x' + token.slice(1) }))[0], 403, 'wrong token refused');
       assert.strictEqual((await get('/api/settings', { 'x-lootsmith-token': token }))[0], 200, 'the app itself gets in');
+      // settings: a change is stored and sent back, a bad one is refused and changes nothing
+      const post = body => new Promise((ok, no) => http.request({ host: '127.0.0.1', port: server.address().port, path: '/api/settings', method: 'POST', headers: { host, 'x-lootsmith-token': token } }, r => { let b = ''; r.on('data', c => b += c); r.on('end', () => ok([r.statusCode, JSON.parse(b)])); }).on('error', no).end(JSON.stringify(body)));
+      const on = await post({ zoom: 1.25, hotkey: { key: 'F6' }, afkScreen: false }); assert.deepStrictEqual([on[0], on[1].zoom, on[1].hotkey.key, on[1].afkScreen], [200, 1.25, 'F6', false], 'settings saved');
+      for (const bad of [{ zoom: 9 }, { hotkey: { key: 'F' } }, { league: 5 }]) assert.strictEqual((await post(bad))[0], 400, 'refused: ' + JSON.stringify(bad));
+      const kept = JSON.parse(fs.readFileSync(require('path').join(TEST_DATA, 'cache', 'settings.json'), 'utf8')); assert.deepStrictEqual([kept.zoom, kept.hotkey.key, kept.league], [1.25, 'F6', null], 'a refused change leaves the file alone');
+      // the saved profile is put into the page as it is: "$&" and "$'" mean something to String.replace
+      fs.writeFileSync(require('path').join(TEST_DATA, 'profile.json'), JSON.stringify({ name: "a$&b$'c$`d</script>" }));
+      const mine = (await get('/'))[1]; assert(mine.includes("window.SAVED_PROFILE = {\"name\":\"a$&b$'c$`d\\u003c/script>\"}") && mine.split('<!DOCTYPE html>').length === 2 && !mine.includes('<!--TOKEN-->'), 'a $ in your filter name survives');
     } finally { server.close(); } }
   // the website (tools/build-web.js): every file the page loads is shipped, and its data files are the ones the hourly job writes
   { const page = fs.readFileSync('index.html', 'utf8'), { APP_FILES } = require('./tools/build-web.js'), { FILES } = require('./tools/web-data.js');
@@ -619,7 +703,7 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     assert(!/['"]\/sounds\//.test(page), 'sound paths are relative, so they work in a sub-folder on the website'); }
   // price panel (pc-ui.js): a different item never keeps the last item's panel, and a slow answer for an old item is dropped
   { let answer; const el = { innerHTML: '', querySelector: () => el.innerHTML.includes('pc-val') ? { classList: { add() {}, remove() {} } } : null };
-    const ctx = { document: { querySelector: () => ({ content: 't' }), head: { insertAdjacentHTML() {} }, createElement: () => ({}), addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} },
+    const ctx = { document: { querySelector: () => ({ content: 't' }), head: { insertAdjacentHTML() {} }, createElement: () => ({ remove() {} }), addEventListener() {} }, addEventListener() {}, localStorage: { getItem: () => null, setItem() {} },
       fetch: () => new Promise(r => { answer = r; }), window: {} };
     require('vm').runInNewContext(fs.readFileSync('pc-ui.js', 'utf8'), ctx);
     const PC = ctx.window.PC || ctx.PC, fail = msg => answer({ ok: false, json: async () => ({ error: msg }) });
@@ -627,6 +711,23 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     const b = PC.check(el, { text: 'B' }); assert(!el.innerHTML.includes('item A'), 'a new item clears the last one at once');
     const slowB = answer; const c = PC.check(el, { text: 'C' }); slowB({ ok: false, json: async () => ({ error: 'old B error' }) }); await b;
     assert(!el.innerHTML.includes('old B error'), "an old item's late answer is dropped");
-    fail('busy'); await c; assert(el.innerHTML.includes('busy') && !el.innerHTML.includes('item A'), 'a refused search shows why, not the last item'); }
+    fail('busy'); await c; assert(el.innerHTML.includes('busy') && !el.innerHTML.includes('item A'), 'a refused search shows why, not the last item');
+    // "sell fast at" always undercuts, also when the price is a small part of the chosen currency
+    PC.setCurrencies({ divine: { ex: 400 } });
+    for (const id of ['auto', 'exalted', 'divine']) { PC.setPriceIn(id); for (const ex of [0.04, 0.1, 0.5, 1, 9.99, 20, 39, 390, 405, 5000]) { const at = PC.listAt(ex); assert(at > 0 && at < ex, `${id}: ${ex} ex lists under it, not at ${at}`); } }
+    PC.setPriceIn('divine'); assert(Math.abs(PC.listAt(20) - 19.2) < 1e-9, '0.05 divine lists at 0.048, not 0.1'); }
+  // price alerts (index.html): one alert per version of a unique, and a divine alert moves with the divine's rate
+  { const page = fs.readFileSync('index.html', 'utf8'), from = page.indexOf('let watches = []'), to = page.indexOf('function renderWatchList'), a = page.indexOf('function checkWatches'), b = page.indexOf("$('#mcatlist').onclick");
+    assert(from > 0 && to > from && a > to && b > a, 'the alert code is where this test expects it');
+    const run = (saved, items, divine) => { const store = { 'lootsmith.watch': JSON.stringify(saved) }, toasts = [];
+      const ctx = { localStorage: { getItem: k => store[k], setItem: (k, v) => { store[k] = v; } }, marketCats: () => [{ items }], db: { divine }, toast: m => toasts.push(m), Notification: function () {} };
+      require('vm').runInNewContext(page.slice(from, to) + page.slice(a, b) + ';checkWatches();', ctx); return { toasts, saved: JSON.parse(store['lootsmith.watch']) }; };
+    const items = [{ name: 'U', base: 'Runemastered X', ex: 9000 }, { name: 'U', base: 'X', ex: 2 }, { name: 'Orb', ex: 850 }], alert = (o = {}) => ({ name: 'U', base: 'X', dir: 'below', unit: 'ex', n: 3, ex: 3, fired: false, ...o });
+    assert.deepStrictEqual(run([alert()], items, 400).toasts, ['Price alert: U (X) is 2 exalted now (your alert: below 3 exalted).'], 'the plain version is watched, not the dear one');
+    assert.strictEqual(run([alert({ base: 'Runemastered X' })], items, 400).toasts.length, 0, 'the other version keeps its own price');
+    const div = { name: 'Orb', base: '', dir: 'above', unit: 'div', n: 2, ex: 800, fired: false };
+    assert.strictEqual(run([div], items, 400).toasts.length, 1, 'above 2 divine at 400'); assert.strictEqual(run([div], items, 500).toasts.length, 0, 'not above 2 divine once a divine is 500');
+    const old = run([{ name: 'U', dir: 'above', ex: 8000, fired: false }], items, 400); assert(old.toasts.length === 1 && old.saved[0].base === 'Runemastered X', 'an old alert still works and stays on the version it watched');
+    assert.strictEqual(run([{ name: 'U', dir: '<img>', ex: 1 }], items, 400).toasts.length, 0, 'a bad saved alert is dropped'); }
   console.log(`all checks passed (${db.all.length} items, ${C.generate(fresh, db).split('\n\n').length - 1} blocks)`);
 })().catch(e => { console.error(e); process.exit(1); });

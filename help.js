@@ -45,7 +45,7 @@
       [435, 746, 'What its three emotions cost together right now.'],
       [118, 686, 'Its three emotions, in the order you put them in.'],
     ] },
-    pricecheck: { w: 470, h: 951, notes: [
+    pricecheck: { w: 470, h: 1248, notes: [
       [22, 146, 'What it’s worth: the typical price of items like it.'],
       [186, 146, 'How sure that price is: how many listings, and how much they agree.'],
       [282, 146, 'Show prices in exalted, divine or chaos orbs.'],
@@ -55,15 +55,18 @@
       [21, 291, 'Click a line to switch it on or off. White is off; a glowing ember line is on.'],
       [196, 291, 'The lowest (and highest) value to search for. Click to type, or scroll.'],
       [232, 315, 'Sockets: off at first. Switch it on to find items with at least as many sockets, or scroll its box to ask for more (1 → 2).'],
+      [294, 353, 'Swap: switch it on, then click a modifier to search for a different one instead.'],
       [352, 353, 'Close: rolls about as good as yours. Broad: rolls a little lower, and one line may be missing.'],
       [21, 388, 'R: a rune in a socket. Σ: a total of several lines. P or S with a number: a prefix or suffix and its tier (1 is best). Hover a tag to see it in words.'],
       [180, 408, 'This divider keeps rune lines apart from the item’s own modifiers.'],
       [21, 549, 'A switched-on modifier: yellow text for a prefix, blue for a suffix, green for a rune.'],
       [21, 649, 'Show or hide the lines that hardly change the price.'],
-      [113, 680, 'Fractured: only on items with a locked modifier. On at first, so the item is compared with other fractured items.'],
-      [21, 716, 'Search again with your changes. Trade site opens the same search on the official site.'],
-      [21, 749, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
-      [21, 790, 'The cheapest listings. Whisper copies the trade message for in-person sellers. Travel opens the search on the trade site, where you can travel to an instant seller’s hideout.'],
+      [21, 678, 'Can still roll: how many slots are free. Click it to open the list, and click again to close it.'],
+      [21, 742, 'What the item can still get, with the best tier its item level allows. Hover a line for every tier.'],
+      [113, 977, 'Fractured: only on items with a locked modifier. On at first, so the item is compared with other fractured items.'],
+      [21, 1013, 'Search again with your changes. Trade site opens the same search on the official site.'],
+      [21, 1046, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
+      [21, 1087, 'The cheapest listings. Whisper copies the trade message for in-person sellers. Travel opens the search on the trade site, where you can travel to an instant seller’s hideout.'],
     ] },
     waystone: { w: 470, h: 399, notes: [
       [22, 146, 'Waystones are priced by tier.'],
@@ -112,7 +115,7 @@
           <li>The same window lists your sounds with <b>▶</b> to play one and <b>Delete</b> to remove it.</li>
           <li>Your sounds and recordings stay on your PC. Nothing is uploaded or shared.</li></ul></li>
         <li><b>Plain white, blue and yellow gear</b>, further down, keeps the game’s colours unless you change them.</li>
-        <li><b>Gear with sockets or quality</b>, at the bottom: for farming gear to salvage. Switch on <b>Socketed gear</b> (any weapon or armour with sockets) and <b>Quality gear</b> (weapons, armour, flasks and charms with at least the quality you choose). That gear then shows over everything except your Personal items, in every zone and at every strictness, in a look you set on the card below. A low minimum quality shows a lot of gear in maps.</li></ul>`],
+        <li><b>Gear with sockets or quality</b>, at the bottom: for farming gear to salvage. Switch on <b>Socketed gear</b> (any weapon or armour with sockets) and <b>Quality gear</b> (weapons, armour, flasks and charms with at least the quality you choose). That gear then shows over everything except your own items and the bases in your top tiers (Personal, Chase and Great), in every zone and at every strictness, in a look you set on the card below. A low minimum quality shows a lot of gear in maps.</li></ul>`],
     ['market', 'Market', `
       <p>Live prices for the current league, refreshed every 15 minutes.</p>
       ${fig('market')}
@@ -139,6 +142,7 @@
         <li><b>Hover</b> any tag or button, like P3, S4, Close or Broad, for a short explanation.</li>
         <li><b>Modifier order</b>: runes come first, then the item’s built-in (implicit) lines, then its other modifiers, with a line between each group. Built-in lines always show, but start switched off.</li>
         <li><b>Swap</b>: switch it on, then click a modifier to search for a different one instead. The list only holds modifiers that can roll on this kind of item: a prefix shows its prefixes, a suffix its suffixes, and a built-in line the built-in lines of that item type (every ring’s, for a ring). Type to search the list. Picking one searches again straight away; set a minimum and press <b>Search</b> to narrow it. Pick <b>Back to this item’s own line</b> to undo. Swap switches off for every new item.</li>
+        <li><b>Can still roll</b>: open it under the modifiers to see how many prefix and suffix slots are free, and every modifier the item can still get. Each line shows the best tier its item level allows; hover one for all its tiers and the item level each needs. A Normal or Magic item counts the slots it has once it’s Rare. When a side is full, its list shows what could take a modifier’s place. Kinds the item already has are left out, because it can’t hold the same kind twice. It lists what ordinary crafting orbs can add, not special modifiers from essences or desecration. It needs no search, so use it as often as you like.</li>
         <li><b>Fractured items</b>: if a modifier is locked (by a Fracturing Orb or the reforging bench), a <b>Fractured</b> switch appears next to Not corrupted. It starts on, so you’re compared with other fractured items. A locked modifier with two lines, like Physical Damage and Accuracy, is searched as two lines, because that’s how the trade site lists them; both carry the same tag.</li>
         <li>Currency, runes, essences and the like show their market price straight away, with their price over the last week.</li>
         <li>Waystones get their own warnings: see <b>Waystones</b> below.</li>
