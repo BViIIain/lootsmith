@@ -45,28 +45,49 @@
       [435, 746, 'What its three emotions cost together right now.'],
       [118, 686, 'Its three emotions, in the order you put them in.'],
     ] },
-    pricecheck: { w: 470, h: 1248, notes: [
+    pricecheck: { w: 470, h: 951, notes: [
       [22, 146, 'What it’s worth: the typical price of items like it.'],
       [186, 146, 'How sure that price is: how many listings, and how much they agree.'],
       [282, 146, 'Show prices in exalted, divine or chaos orbs.'],
       [24, 178, 'Listings from cheapest to dearest. The diamond marks the typical price.'],
       [22, 221, 'To sell fast: a price just under the cheapest listings.'],
-      [240, 259, 'Compare with every body armour, or only this base.'],
-      [21, 291, 'Click a line to switch it on or off. White is off; a glowing ember line is on.'],
-      [196, 291, 'The lowest (and highest) value to search for. Click to type, or scroll.'],
-      [232, 315, 'Sockets: off at first. Switch it on to find items with at least as many sockets, or scroll its box to ask for more (1 → 2).'],
-      [294, 353, 'Swap: switch it on, then click a modifier to search for a different one instead.'],
-      [352, 353, 'Close: rolls about as good as yours. Broad: rolls a little lower, and one line may be missing.'],
-      [21, 388, 'R: a rune in a socket. Σ: a total of several lines. P or S with a number: a prefix or suffix and its tier (1 is best). Hover a tag to see it in words.'],
-      [180, 408, 'This divider keeps rune lines apart from the item’s own modifiers.'],
-      [21, 549, 'A switched-on modifier: yellow text for a prefix, blue for a suffix, green for a rune.'],
+      [240, 258, 'Compare with every body armour, or only this base.'],
+      [21, 290, 'Click a line to switch it on or off. White is off; a glowing ember line is on.'],
+      [196, 290, 'The lowest (and highest) value to search for. Click to type, or scroll.'],
+      [232, 314, 'Sockets: off at first. Switch it on to find items with at least as many sockets, or scroll its box to ask for more (1 → 2).'],
+      [294, 352, 'Swap: switch it on, then click a modifier to search for a different one instead.'],
+      [352, 352, 'Close: rolls about as good as yours. Broad: rolls a little lower, and one line may be missing.'],
+      [21, 387, 'R: a rune in a socket. Σ: a total of several lines. P or S with a number: a prefix or suffix and its tier (1 is best). Hover a tag to see it in words.'],
+      [180, 407, 'This divider keeps rune lines apart from the item’s own modifiers.'],
+      [21, 548, 'A switched-on modifier: yellow text for a prefix, green for a suffix, blue for a rune.'],
       [21, 649, 'Show or hide the lines that hardly change the price.'],
-      [21, 678, 'Can still roll: how many slots are free. Click it to open the list, and click again to close it.'],
-      [21, 742, 'What the item can still get, with the best tier its item level allows. Hover a line for every tier.'],
-      [113, 977, 'Fractured: only on items with a locked modifier. On at first, so the item is compared with other fractured items.'],
-      [21, 1013, 'Search again with your changes. Trade site opens the same search on the official site.'],
-      [21, 1046, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
-      [21, 1087, 'The cheapest listings. Whisper copies the trade message for in-person sellers. Travel opens the search on the trade site, where you can travel to an instant seller’s hideout.'],
+      [231, 649, 'Gear check: how good the item is for you, and what it can still roll. See the next section.'],
+      [113, 678, 'Fractured: only on items with a locked modifier. On at first, so the item is compared with other fractured items.'],
+      [21, 716, 'Search again with your changes. Trade site opens the same search on the official site.'],
+      [21, 749, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
+      [21, 790, 'The cheapest listings. Whisper copies the trade message for in-person sellers. Travel opens the search on the trade site, where you can travel to an instant seller’s hideout.'],
+    ] },
+    gearcheck: { w: 470, h: 1028, notes: [
+      [362, 87, 'Back to the price of the same item.'],
+      [22, 143, 'The verdict: how many of the modifiers you want are on it.'],
+      [345, 186, 'Which of your saved items to compare with.'],
+      [22, 233, 'What changes if you wear this one instead of yours: green is a gain, red is a loss.'],
+      [22, 410, 'Green with a tick: it has this one, at the tier you asked for or better.'],
+      [22, 436, 'Too low: it has this one, but at a lower tier than you accept.'],
+      [22, 488, 'Missing: you want it, but it isn’t on the item. If it can still roll, you see the chance of getting the tier you accept or better.'],
+      [316, 410, 'The lowest tier you accept. + asks for a better one, − for a lower one.'],
+      [22, 538, 'The item’s other modifiers. Click ☆ to add one to your list, ★ to take it off.'],
+      [22, 574, 'Add a modifier: click and type to find any modifier this kind of item can have.'],
+      [366, 607, 'How many prefix and suffix slots are free.'],
+      [22, 712, 'What the item can still get, with the best tier its item level allows. Hover a line for every tier.'],
+      [350, 712, 'The chance that the next random modifier is this one.'],
+    ] },
+    mygear: { w: 470, h: 628, notes: [
+      [22, 85, 'The item you just pressed the key on. With nothing under the mouse, this only shows what you’ve saved.'],
+      [13, 135, 'The character it’s saved for. Click Change character if it’s the wrong one.'],
+      [70, 168, 'Your weapon sets. A Master at Arms also gets set III.'],
+      [129, 391, 'Lit boxes are where this item can go. One click saves it, replacing what was there.'],
+      [183, 207, 'Hover a saved item to see all of it, as it was when you saved it.'],
     ] },
     waystone: { w: 470, h: 399, notes: [
       [22, 146, 'Waystones are priced by tier.'],
@@ -76,7 +97,7 @@
       [24, 347, 'Bonus modifiers have no ⚠: they only make the map more rewarding.'],
     ] },
   };
-  const ALT = { filter: 'The Loot filter page', looks: 'A tier card on the Style your loot page', market: 'The Market page', guides: 'The Anoints guide on the Guides page', pricecheck: 'The price check panel, checking a fractured rare body armour with a rune in one of its two sockets', waystone: 'The price check panel, checking a Tier 15 waystone with two modifiers the player avoids' };
+  const ALT = { filter: 'The Loot filter page', looks: 'A tier card on the Style your loot page', market: 'The Market page', guides: 'The Anoints guide on the Guides page', pricecheck: 'The price check panel, checking a fractured rare body armour with a rune in one of its two sockets', gearcheck: 'The gear check panel for a rare Ruby Ring, with two of the four modifiers the player wants, compared with the ring they wear', mygear: 'The My gear window: the saved items in boxes laid out like the inventory, with both ring boxes lit', waystone: 'The price check panel, checking a Tier 15 waystone with two modifiers the player avoids' };
   // a different colour for each number, so neighbouring markers are easy to tell apart
   const INKS = ['#e25d5d', '#e0a13f', '#4db6a8', '#9d80e6', '#5aa2e6', '#d4699d', '#8fbf5a'];
   // the picture with numbered markers on it (placed in % so they stay put at any size), and the notes in the same order
@@ -138,15 +159,40 @@
       <ul><li>The first answer uses the lines that matter most. Switch lines on or off, change the numbers, then press <b>Search</b> again.</li>
         <li><b>Item lines</b> sit above the modifiers: item level, required level, sockets, DPS or defences, and now <b>Quality</b> and <b>Gem level</b>. Click a line to switch it on, scroll over a number to change it, or click it to type one. Quality starts on for gems, flasks and charms, where it changes the price most. On weapons and armour it starts off, because their DPS and defences already include it.</li>
         <li>A gem is first compared only with gems of the same level. Change the minimum or maximum to see gems a level or two either side.</li>
-        <li><b>On or off at a glance</b>: a line you’re not searching by is plain white. A line you are searching by glows ember, and a modifier’s text turns yellow for a prefix, blue for a suffix or green for a rune.</li>
+        <li><b>On or off at a glance</b>: a line you’re not searching by is plain white. A line you are searching by glows ember, and a modifier’s text turns yellow for a prefix, green for a suffix or blue for a rune.</li>
         <li><b>Hover</b> any tag or button, like P3, S4, Close or Broad, for a short explanation.</li>
         <li><b>Modifier order</b>: runes come first, then the item’s built-in (implicit) lines, then its other modifiers, with a line between each group. Built-in lines always show, but start switched off.</li>
         <li><b>Swap</b>: switch it on, then click a modifier to search for a different one instead. The list only holds modifiers that can roll on this kind of item: a prefix shows its prefixes, a suffix its suffixes, and a built-in line the built-in lines of that item type (every ring’s, for a ring). Type to search the list. Picking one searches again straight away; set a minimum and press <b>Search</b> to narrow it. Pick <b>Back to this item’s own line</b> to undo. Swap switches off for every new item.</li>
-        <li><b>Can still roll</b>: open it under the modifiers to see how many prefix and suffix slots are free, and every modifier the item can still get. Each line shows the best tier its item level allows; hover one for all its tiers and the item level each needs. A Normal or Magic item counts the slots it has once it’s Rare. When a side is full, its list shows what could take a modifier’s place. Kinds the item already has are left out, because it can’t hold the same kind twice. It lists what ordinary crafting orbs can add, not special modifiers from essences or desecration. It needs no search, so use it as often as you like.</li>
+        <li><b>Gear check</b>: opens the gear check of the same item: how good it is for you, and what it can still roll. See <b>Gear check</b> below.</li>
         <li><b>Fractured items</b>: if a modifier is locked (by a Fracturing Orb or the reforging bench), a <b>Fractured</b> switch appears next to Not corrupted. It starts on, so you’re compared with other fractured items. A locked modifier with two lines, like Physical Damage and Accuracy, is searched as two lines, because that’s how the trade site lists them; both carry the same tag.</li>
         <li>Currency, runes, essences and the like show their market price straight away, with their price over the last week.</li>
         <li>Waystones get their own warnings: see <b>Waystones</b> below.</li>
-        <li>Press <b>Esc</b> or the ✕ to close it and carry on playing.</li></ul>`],
+        <li>Press <b>Esc</b> or the ✕ to close it and carry on playing.</li>
+        <li><b>Discord saves a clip or beeps?</b> To copy an item, Lootsmith presses the game’s own copy keys, <b>Ctrl + Alt + C</b>, and Discord’s clip key is <b>Alt + C</b> unless you change it. Pick another one in Discord’s settings, under <b>Clips</b>.</li></ul>`],
+    ['gearcheck', 'Gear check', `
+      <p>Is this item good for <b>you</b>? Hover a Normal, Magic or Rare item in game and press your gear check key. It sits next to your price check key: <b>Ctrl + G</b> if you price check with Ctrl + D, or <b>Alt + 2</b> if you use Alt + 1. You can change it in Settings.</p>
+      ${fig('gearcheck')}
+      <ol><li>Check any ring, body armour or other piece of gear.</li>
+        <li>Mark the modifiers you want: click ☆ next to one, or click <b>Add a modifier you want</b> and type to find any other.</li>
+        <li>Use − and + to set the lowest tier you accept.</li></ol>
+      <ul><li><b>From then on</b>, every item of that kind gets a verdict: Perfect, Great, Good, Weak or Not for you. It compares with the most an item can hold, so marking ten modifiers doesn’t make a six-modifier item look bad.</li>
+        <li><b>Compared with yours</b>: once you’ve saved what you wear in <b>My gear</b>, every new item is compared with it. If you have two rings or more than one weapon set, click the one to compare with. Your quality and runes count, so a new item without them can look worse than it would be when finished; Lootsmith tells you when that’s the case.</li>
+        <li>Rings, boots and every other kind have their own list, and Lootsmith remembers them. The lists don’t change your loot filter or the price check, and Lootsmith can’t see an item until you check it.</li>
+        <li>An unidentified item has no known modifiers yet, so identify it first.</li>
+        <li><b>Can still roll</b>: how many prefix and suffix slots are free, and every modifier the item can still get. Each line shows the best tier its item level allows; hover one for all its tiers and the item level each needs. A Normal or Magic item counts the slots it has once it’s Rare. When a side is full, its list shows what could take a modifier’s place. Kinds the item already has are left out, because it can’t hold the same kind twice. The % is the chance that the next random modifier is that one, at any tier; hover for the chance of each tier. A ≈ means a few chances aren’t known yet, so it’s roughly right, and some items have no known chances at all. It lists what ordinary crafting orbs can add, not special modifiers from essences or desecration, and new modifiers appear by themselves after a game patch. </li>
+        <li>It never searches the trade site, so it opens straight away and you can use it as often as you like.</li></ul>`],
+    ['mygear', 'My gear', `
+      <p>Tell Lootsmith what you’re wearing, and the gear check compares every new item with it. Lootsmith can’t see your gear by itself, so you save each piece once.</p>
+      ${fig('mygear')}
+      <ol><li>Open your inventory in game, hover something you’re wearing and press your My gear key. It sits next to your other keys: <b>Ctrl + M</b> if you price check with Ctrl + D, or <b>Alt + 3</b> if you use Alt + 1. You can change it in Settings.</li>
+        <li>Click the lit box it belongs in. That’s it.</li>
+        <li>When you change an item, do the same again: the new one replaces the old one. Clicked the wrong box? Press <b>Undo</b>.</li></ol>
+      <ul><li><b>Weapons</b> are saved in the set you’re looking at, so pick I, II or III first. A two-handed weapon fills both boxes.</li>
+        <li><b>It’s a snapshot</b>: hovering a saved item shows its modifiers, tiers, quality, runes and whether it’s fractured or corrupted, as they were on the day you saved it. Save it again after you craft on it.</li>
+        <li><b>Sockets</b> show on the item’s picture. The game only copies what the runes add up to, so Lootsmith works out which ones give that; when more than one mix fits, it shows the most likely and says so. For a jewel in a weapon, the game only says there’s a jewel socket, not which jewel.</li>
+        <li><b>Each character</b> has its own gear. The game only tells Lootsmith who you’re playing when you level up or die, so check the name before you save on another character.</li>
+        <li>The <b>Character</b> page shows the same gear in full, with everything written on it added up, and a button to remove an item. Click <b>−</b> in its corner to shrink it to one line.</li>
+        <li>Your gear stays on this PC.</li></ul>`],
     ['waystone', 'Waystones', `
       <p>Some waystone modifiers make a map far harder for your build, like less maximum resistances or monsters firing extra projectiles. Price check a waystone before you run it and Lootsmith warns you about any modifier you’ve chosen to avoid.</p>
       ${fig('waystone')}
@@ -162,13 +208,14 @@
       <p>Loading a code replaces their strictness, tiers and looks, so Lootsmith asks first; their filter name, characters and auto-save stay theirs. To keep their old setup, they can click <b>Back up my settings</b> first.</p>`],
     ['character', 'Character', `
       <p>Lootsmith reads the game’s own log on your PC (nothing is sent anywhere) to show, for each character:</p>
-      <ul><li>play time, sessions and where your time went,</li><li>campaign progress and time spent on each level,</li><li>maps run, deaths and the deadliest zones,</li><li>how long you’ve been AFK, in total and each session (it doesn’t count as play time).</li></ul>
+      <ul><li>play time, sessions and where your time went,</li><li>campaign progress and time spent on each level,</li><li>maps run, deaths and the deadliest zones,</li><li>how long you’ve been AFK, in total and each session (it doesn’t count as play time),</li><li>the gear you’ve saved in <b>My gear</b>, added up for each weapon set.</li></ul>
       <p><b>AFK screen</b>: when the game puts you AFK, Lootsmith shows your session so far over the game (play time, levels, maps, deaths, where your time went) with a Path of Exile 2 tip. Move the mouse or press any key and it goes. Switch it off in Settings.</p>
       <p>Pick a character at the top of the page. If nothing shows, play for a moment with Lootsmith open.</p>`],
     ['settings', 'Settings & updates', `
       <p>Settings opens as a panel on the right. Click anywhere outside it, press Esc or click ✕ to close it.</p>
       <ul><li><b>Display size</b>: make everything bigger or smaller.</li>
-        <li><b>Price check key</b>: the key that opens the price check in game.</li>
+        <li><b>Price check key</b>, <b>Gear check key</b> and <b>My gear key</b>: the keys that open them in game. The last two follow your price check key until you pick your own.</li>
+        <li><b>Pop-up place</b>: drag the pop-up by its title and it opens there from then on. Reset puts it back on the side away from your mouse.</li>
         <li><b>A filter for each character</b>: each character keeps its own strictness, tier moves and Personal items, while the looks stay the same for all. Lootsmith notices from the game’s log when you log in to another character and switches by itself. A character it hasn’t seen yet starts from the last one’s settings. With <b>Keep filter updated</b> on it re-saves the filter too, so just press reload in game.</li>
         <li><b>Personal tier name</b>: rename the P tier, e.g. “Build items”.</li>
         <li><b>League</b>: which league’s prices to use. Left on the current league, it moves to each new league by itself.</li>

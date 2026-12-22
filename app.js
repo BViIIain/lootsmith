@@ -64,19 +64,23 @@ function plog(msg) {
 // One addition: Windows sometimes stops delivering a registered key after the first use. The keyboard hook sees every
 // press anyway, so if the shortcut is pressed in game and the registered key doesn't arrive, Lootsmith registers it
 // again and runs the check itself.
-let busy = false, gameInFront = false, registered = null, watchTimer = null, lastFire = 0, lastHookPress = 0;
+// The gear check and My gear keys work the same way and open the same panel, showing their own view instead.
+let busy = false, gameInFront = false, watchTimer = null;
+const KEYS = { price: { of: () => server.settings().hotkey }, gear: { of: () => server.settings().gearHotkey }, mine: { of: () => server.settings().mineHotkey } };
+const CALLS = { price: 'lsCheck', gear: 'lsGear', mine: 'lsMine' }; // what the panel is asked to show // each also has: registered, lastFire, lastHookPress
 const accelerator = h => [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join('+');
 const keyName = () => accelerator(server.settings().hotkey); // the price check key as you set it, e.g. "Alt+1"
-function register(want) {
-  if (registered) globalShortcut.unregister(registered);
-  registered = null;
+const unregister = k => { if (k.registered) globalShortcut.unregister(k.registered); k.registered = null; };
+function register(kind, want) {
+  const k = KEYS[kind]; unregister(k);
   if (!want) return;
-  try { if (globalShortcut.register(want, onShortcut)) registered = want; else plog('could not register ' + want + ' (another program uses it?)'); }
+  try { if (globalShortcut.register(want, () => { k.lastFire = Date.now(); priceCheck('key pressed', kind); })) k.registered = want; else plog('could not register ' + want + ' (another program uses it?)'); }
   catch (e) { plog('register failed: ' + e.message); }
 }
 function syncHotkey() {
-  const want = gameInFront ? accelerator(server.settings().hotkey) : null;
-  if (want !== registered || (want && !globalShortcut.isRegistered(want))) register(want);
+  const want = k => gameInFront ? accelerator(k.of()) : null, stale = Object.entries(KEYS).filter(([, k]) => want(k) !== (k.registered || null) || (want(k) && !globalShortcut.isRegistered(want(k))));
+  for (const [, k] of stale) unregister(k); // all of them first: the two keys may have been swapped
+  for (const [kind, k] of stale) register(kind, want(k));
 }
 async function watchGame() { // checks twice a second which window is in front
   if (!fg) { if (!quitting && Date.now() - fgStarted > 5000) { fgStarted = Date.now(); fg = startFg(); } return; } // a dead helper is replaced
@@ -116,29 +120,29 @@ async function checkAfk() {
 // The game is "always on top" too, and whichever was activated last wins. The panel never takes focus, so it is put
 // back on top (without focus) while it is open; otherwise it falls behind the game when you click elsewhere and back.
 function keepOnTop() { if (!overlay || overlay.isDestroyed()) return; overlay.setAlwaysOnTop(true, 'screen-saver'); overlay.moveTop(); }
-function onShortcut() { lastFire = Date.now(); priceCheck('key pressed'); }
 // Backup path through the keyboard hook (see above).
 function onHookKey(e) {
-  const hk = server.settings().hotkey;
-  if (!gameInFront || e.keycode !== hookKeys[hk.key] || !!e.ctrlKey !== hk.ctrl || !!e.altKey !== hk.alt || !!e.shiftKey !== hk.shift) return;
-  const at = Date.now(), repeat = at - lastHookPress < 600; // holding the key repeats it: one press only
-  lastHookPress = at;
+  if (!gameInFront) return;
+  const [kind, k] = Object.entries(KEYS).find(([, { of }]) => { const hk = of(); return e.keycode === hookKeys[hk.key] && !!e.ctrlKey === hk.ctrl && !!e.altKey === hk.alt && !!e.shiftKey === hk.shift; }) || [];
+  if (!k) return;
+  const at = Date.now(), repeat = at - (k.lastHookPress || 0) < 600; // holding the key repeats it: one press only
+  k.lastHookPress = at;
   if (repeat) return;
   setTimeout(() => {
-    if (lastFire >= at - 50) return; // the registered key arrived: nothing to do
+    if (k.lastFire >= at - 50) return; // the registered key arrived: nothing to do
     plog('registered key did not arrive: registering it again');
-    register(accelerator(hk));
-    priceCheck('key pressed (keyboard hook)');
+    register(kind, accelerator(k.of()));
+    priceCheck('key pressed (keyboard hook)', kind);
   }, 120);
 }
 // Text on the clipboard, or '' (works whether clipboard.readText answers directly or with a promise).
 const readClip = async () => { const t = await clipboard.readText(); return typeof t === 'string' ? t : ''; };
 const isItem = t => /^\uFEFF?\s*(Item Class|Rarity): /.test(t); // a stray BOM or blank line first is fine
-async function priceCheck(how) {
+async function priceCheck(how, kind = 'price') {
   if (busy) return; busy = true;
   const release = setTimeout(() => { busy = false; }, 3000); // never stay stuck if something hangs
-  const hk = server.settings().hotkey;
-  plog(how + ': ' + accelerator(hk));
+  const hk = KEYS[kind].of();
+  plog({ price: '', gear: 'gear check, ', mine: 'my gear, ' }[kind] + how + ': ' + accelerator(hk));
   try {
     // EE2: release every key of the shortcut (last first), then press the copy keys and let go 10 ms later (the game
     // was dropping instant releases). Ctrl+Alt+C is the game's advanced copy: it adds each modifier's prefix/suffix
@@ -157,32 +161,40 @@ async function priceCheck(how) {
     };
     // Some items (currency was one) gave nothing back to the advanced copy: then a plain Ctrl+C is tried.
     let text = await copy(true), plain = false;
-    if (!isItem(text)) { await sleep(60); text = await copy(false); plain = true; }
+    if (!isItem(text) && kind !== 'mine') { await sleep(60); text = await copy(false); plain = true; }
     if (before) clipboard.writeText(before); // give your clipboard back
+    if (!isItem(text) && kind === 'mine') return showOverlay('', kind); // no item under the mouse: just show what is saved
     if (!isItem(text)) {
       // only the label of an unexpected first line is logged, never other clipboard text
       const label = (text.match(/^\s*([A-Za-z' ]{2,30}):/) || [])[1];
       plog(!text ? 'nothing was copied (no item under the mouse?)' : text === before ? 'the game copied nothing (tried Ctrl+Alt+C, then Ctrl+C): is the mouse over the item?' : 'copied text was not an item' + (label ? ` (it starts with "${label}:")` : ''));
+      if (kind === 'gear') showOverlay('', kind); // say so, instead of looking broken
       return;
     }
     text = text.replace(/^\uFEFF?\s*/, '');
     plog('item copied' + (plain ? ' with plain Ctrl+C' : '') + ': ' + (text.split(/\r?\n/)[2] || '').trim());
-    showOverlay(text);
+    showOverlay(text, kind);
   } catch (e) { plog('price check failed: ' + e.message); }
   finally { clearTimeout(release); busy = false; }
 }
 
-function showOverlay(text) {
+function showOverlay(text, kind = 'price') {
   if (!overlay || overlay.isDestroyed()) return;
   const pt = screen.getCursorScreenPoint(), area = screen.getDisplayNearestPoint(pt).workArea;
   const z = server.settings().zoom || 1, w = Math.round(460 * z), h = overlay.isVisible() ? overlay.getBounds().height : Math.min(Math.round(340 * z), area.height - 40); // grows to fit (overlay:size)
   // Open on the side away from the item, like EE2, so the item tooltip stays visible.
   const x = pt.x - area.x > area.width / 2 ? area.x + 24 : area.x + area.width - w - 24;
-  overlay.setBounds({ x, y: area.y + Math.round((area.height - h) / 2), width: w, height: h });
-  overlay.webContents.executeJavaScript(`window.lsCheck(${JSON.stringify(text)})`).catch(() => {});
+  const at = placeIn(area); // where you dragged it last
+  // already open on that side (or the mouse is on it): it stays exactly where it is
+  const b = overlay.getBounds(), over = pt.x >= b.x && pt.x <= b.x + b.width && pt.y >= b.y && pt.y <= b.y + b.height;
+  if (at) overlay.setBounds({ ...at, width: w, height: h });
+  else if (!overlay.isVisible() || !(over || Math.abs(b.x - x) <= 2)) overlay.setBounds({ x, y: area.y + Math.round((area.height - h) / 2), width: w, height: h });
+  overlay.webContents.executeJavaScript(`window.${CALLS[kind]}(${JSON.stringify(text)})`).catch(() => {});
   overlay.showInactive(); // the game keeps the keyboard
   keepOnTop();
 }
+// The place you dragged the pop-up to, if that is still on this screen; else null and it picks the side away from the item.
+const placeIn = a => { const p = server.settings().panelAt; return p && p.x > a.x - 200 && p.x < a.x + a.width - 100 && p.y >= a.y - 10 && p.y < a.y + a.height - 100 ? p : null; };
 const overlayUp = () => !!overlay && !overlay.isDestroyed() && overlay.isVisible();
 const hideOverlay = () => { if (!overlayUp()) return; overlay.hide(); if (typing) { typing = false; overlay.setFocusable(false); } };
 // Typing a number into the panel: only then may it take the keyboard, and it gives it back to the game (the window
@@ -241,6 +253,7 @@ function createWindows() {
     show: false, fullscreenable: false, backgroundColor: '#00000000', webPreferences: pre });
   guard(overlay);
   overlay.on('close', e => { if (!quitting) { e.preventDefault(); hideOverlay(); } }); // Alt+F4 while typing in a box only hides it
+  overlay.on('moved', () => { const { x, y } = overlay.getBounds(); try { server.setSettings({ panelAt: { x, y } }); } catch (e) { plog('place not saved: ' + e.message); } }); // only when you drag it, not when Lootsmith places it
   overlay.loadURL(server.APP_URL + 'overlay.html');
   afkWin = new BrowserWindow({ width: 780, height: 600, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false,
     show: false, fullscreenable: false, backgroundColor: '#00000000', webPreferences: pre });
@@ -259,7 +272,7 @@ ipcMain.on('overlay:size', (e, cssHeight) => {
   const b = overlay.getBounds(), area = screen.getDisplayMatching(b).workArea, z = server.settings().zoom || 1;
   const h = Math.max(200, Math.min(Math.round(cssHeight * z), area.height - 40));
   // keep the top edge still (re-centring made the panel jump on every change); move up only to stay on screen
-  const y = Math.max(area.y + 20, Math.min(b.y, area.y + area.height - 20 - h));
+  const at = placeIn(area), y = at ? Math.max(area.y, Math.min(at.y, area.y + area.height - h)) : Math.max(area.y + 20, Math.min(b.y, area.y + area.height - 20 - h));
   if (Math.abs(h - b.height) > 2 || y !== b.y) overlay.setBounds({ ...b, y, height: h });
 });
 // "Copy whisper" in the price panel: only a trade whisper ("@Name Hi, I would like to buy…") can be put on the clipboard.
@@ -358,7 +371,7 @@ async function selfTest() {
   await sleep(300);
   // the key is taken only while the game is in front (no real keys are pressed here)
   clearInterval(watchTimer); // keep the real game watcher out of this check
-  gameInFront = true; syncHotkey(); const inGame = registered + ' registered=' + globalShortcut.isRegistered('Ctrl+T');
+  gameInFront = true; syncHotkey(); const inGame = KEYS.price.registered + ' and gear ' + KEYS.gear.registered + ' registered=' + globalShortcut.isRegistered('Ctrl+T');
   gameInFront = false; syncHotkey(); const outside = 'registered=' + globalShortcut.isRegistered('Ctrl+T');
   const z = main.webContents.getZoomFactor();
   fs.appendFileSync(process.env.LOOTSMITH_SELFTEST + '.txt', `\nHOTKEY: game in front: ${inGame} | game not in front: ${outside} | zoom=${z}\n`);

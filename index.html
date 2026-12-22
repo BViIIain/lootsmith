@@ -431,8 +431,8 @@
   input.sw::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#77737d; transition:transform .15s, background .15s; }
   input.sw:checked { background:linear-gradient(#a5824b, #7d6136); border-color:var(--gold-hi); }
   input.sw:checked::after { transform:translateX(20px); background:#fff4dc; }
-  #setHotkey { display:inline-block; min-width:120px; text-align:center; padding:6px 12px; border:1px solid var(--gold); background:#0e0d11; font:600 15px var(--text); color:var(--gold-hi); }
-  #setHotkey.listening { border-style:dashed; color:var(--ash); }
+  :is(#setHotkey, #setGearHotkey, #setMineHotkey) { display:inline-block; min-width:120px; text-align:center; padding:6px 12px; border:1px solid var(--gold); background:#0e0d11; font:600 15px var(--text); color:var(--gold-hi); }
+  :is(#setHotkey, #setGearHotkey, #setMineHotkey).listening { border-style:dashed; color:var(--ash); }
   #setZoom button { min-width:58px; }
   /* Market */
   #mcats { width:230px; flex:none; border-right:1px solid var(--bronze-dim); background:rgba(10,9,12,.5); overflow:auto; padding:12px 10px; }
@@ -497,6 +497,7 @@
   .c-tile .l { color:var(--ash); font-size:13px; margin-top:3px; }
   .c-card { --a:var(--c1); background:rgba(16,15,19,.78); border:1px solid #2a2830; border-top:2px solid var(--a); padding:14px 16px; min-width:0; }
   .c-card h3 { margin:0 0 12px; font:700 18px var(--display); color:#fff4e0; display:flex; align-items:center; gap:8px; }
+  .c-fold { margin-left:auto; width:28px; height:26px; padding:0; font:700 18px/1 var(--text); } .c-card.shut h3 { margin:0; }
   .c-card h3::before { content:""; width:8px; height:8px; transform:rotate(45deg); background:var(--a); }
   .c-half { grid-column:span 6; } .c-full { grid-column:1 / -1; } .c-third { grid-column:span 4; } .c-two { grid-column:span 8; }
   .stack { display:flex; height:22px; gap:2px; margin:4px 0 10px; }
@@ -661,7 +662,7 @@
       <p>Opens a short form on GitHub (a free account is needed to post).</p>
     </div></div>
   </div>
-  <div class="setwrap"><button id="openSettings" class="hdr-btn" title="Display size, price check key and league">⚙ Settings</button>
+  <div class="setwrap"><button id="openSettings" class="hdr-btn" title="Display size, keys and league">⚙ Settings</button>
     <button id="updLight" type="button" hidden disabled><i></i><span></span></button></div>
 </header>
 
@@ -881,10 +882,18 @@
       <input type="checkbox" class="sw" id="setEmbers"></label>
 
     <div data-desk>
-    <h4 class="grp">Price check</h4>
+    <h4 class="grp">Price check and gear check</h4>
     <div class="srow"><div><span class="sl">Price check key</span><p>Hover an item in game and press this key to see live trade prices.</p></div>
       <kbd id="setHotkey"></kbd></div>
     <div class="sacts"><button id="changeHotkey">Change key</button><button id="resetHotkey">Reset to Ctrl+D</button></div>
+    <div class="srow"><div><span class="sl">Gear check key</span><p>Hover an item in game and press this key to see how good it is for you and what it can still roll.</p></div>
+      <kbd id="setGearHotkey"></kbd></div>
+    <div class="sacts"><button id="changeGearHotkey">Change key</button><button id="resetGearHotkey">Reset</button></div>
+    <div class="srow"><div><span class="sl">My gear key</span><p>Hover something you’re wearing and press this key to save it, so new items can be compared with it.</p></div>
+      <kbd id="setMineHotkey"></kbd></div>
+    <div class="sacts"><button id="changeMineHotkey">Change key</button><button id="resetMineHotkey">Reset</button></div>
+    <div class="srow"><div><span class="sl">Pop-up place</span><p>Drag the pop-up by its title and it opens there from then on. Reset lets Lootsmith pick the side away from your mouse again.</p></div></div>
+    <div class="sacts"><button id="resetPlace">Reset</button></div>
     <p class="hint smsg" id="hotkeyMsg"></p>
     <details id="pcLogBox"><summary>Recent price checks</summary><pre id="pcLog" class="hint" style="white-space:pre-wrap;margin:6px 0 0;font:12.5px/1.5 var(--text)"></pre></details>
 
@@ -1889,6 +1898,13 @@ const when = t => new Date(t * 1000).toLocaleString([], { weekday: 'short', day:
 // Where time goes: five groups, fixed colour each (palette slots 1-5).
 const PLACE_GROUPS = [['Campaign', 'var(--c1)', p => /^(Act|Interlude)/.test(p)], ['Maps', 'var(--c2)', p => p === 'Maps'], ['Hideout', 'var(--c3)', p => p === 'Hideout'],
   ['Towns', 'var(--c4)', p => p === 'Towns'], ['League content', 'var(--c5)', p => /League/.test(p)]];
+// My gear can be shrunk to its title line, and stays that way
+function foldGear() {
+  const shut = localStorage.getItem('lootsmith.gearShut') === '1', b = $('#gearFold');
+  $('#myGear').hidden = shut; $('#myGear').parentElement.classList.toggle('shut', shut);
+  b.textContent = shut ? '+' : '−'; b.title = shut ? 'Show My gear' : 'Shrink My gear'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', !shut);
+  b.onclick = () => { localStorage.setItem('lootsmith.gearShut', shut ? '0' : '1'); foldGear(); };
+}
 async function renderCharacter() {
   clearTimeout(charTimer);
   if (!$('#area-character').classList.contains('on')) return;
@@ -1909,6 +1925,7 @@ async function renderCharacter() {
   const groups = PLACE_GROUPS.map(([name, col, test]) => ({ name, col, time: r.places.filter(p => test(p.place)).reduce((n, p) => n + p.time, 0) })).filter(g => g.time > 0);
   const acts = r.places.filter(p => /^(Act|Interlude)/.test(p.place)), maxAct = Math.max(...acts.map(a => a.time), 1), all = groups.reduce((n, g) => n + g.time, 0) || 1;
   const tile = (g, a, v, l) => `<div class="c-tile" data-g="${g}" style="--a:var(${a})"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  const gearBox = $('#myGear'), gearFocus = document.activeElement, gearAt = gearBox?.contains(gearFocus); // the card is kept over a refresh, so it doesn't flicker or lose your place
   $('#charView').innerHTML = `
     <div class="c-hero"><div class="c-ring" title="Level ${c.level}"><b>${c.level}</b></div>
       <div><h2>${esc(c.name)}</h2><div class="cls">Level ${c.level} ${esc(c.cls)}</div>
@@ -1929,6 +1946,7 @@ async function renderCharacter() {
       ${tile('⏱', '--c1', t.levelPace ? hm(t.levelPace) : '—', 'Per level, last 10 levels')}
       ${tile('☠', '--c7', t.deathsPerHour.toFixed(1), 'Deaths per hour')}
     </div>
+    <div class="c-card c-full" style="--a:var(--c2)"><h3>My gear<button class="c-fold" id="gearFold"></button></h3><div id="myGear"></div></div>
     <div class="c-card c-two" style="--a:var(--c1)"><h3>Where your time went</h3>
       <div class="stack" role="img" aria-label="Time by place">${groups.map(g => `<span style="flex:${g.time};background:${g.col}" title="${g.name}: ${hm(g.time)}"></span>`).join('')}</div>
       <div class="legend">${groups.map(g => `<span><i style="background:${g.col}"></i>${g.name}<b>${hm(g.time)}</b> <span class="hint">${Math.round(g.time / all * 100)}%</span></span>`).join('')}</div>
@@ -1951,6 +1969,8 @@ async function renderCharacter() {
       ${r.topMaps.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.runs}</td><td class="n">${hm(x.avg)}</td><td class="n">${x.best ? hm(x.best) : '—'}</td><td class="n">${x.deaths || ''}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No maps yet. They appear here once you reach the endgame.</p>'}</div>
     <div class="c-card c-full" style="--a:var(--c4)"><h3>Sessions</h3><table class="c-table"><thead><tr><th>Started</th><th class="n">Played</th><th class="n">AFK</th><th class="n">Levels</th><th class="n">Maps</th><th class="n">Deaths</th><th class="n">Trades</th><th class="n">Identified</th></tr></thead><tbody>
       ${r.sessions.map(x => `<tr><td>${when(x.start)}</td><td class="n">${hm(x.time)}</td><td class="n">${x.afk ? hm(x.afk) : ''}</td><td class="n">${x.levels}</td><td class="n">${x.maps}</td><td class="n">${x.deaths}</td><td class="n">${x.trades}</td><td class="n">${x.identified}</td></tr>`).join('')}</tbody></table></div>`;
+  if (gearBox) { $('#myGear').replaceWith(gearBox); if (gearAt) gearFocus?.focus(); }
+  foldGear(); PC.minePage($('#myGear'), c.name);
 }
 $('#charPick').onchange = e => { charName = e.target.value; renderCharacter(); };
 
@@ -1959,6 +1979,7 @@ $('#charPick').onchange = e => { charName = e.target.value; renderCharacter(); }
 // ---------- settings ----------
 let settings = { zoom: 1, league: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }, capturing = false;
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const KEY_BOX = { '#setHotkey': 'hotkey', '#setGearHotkey': 'gearHotkey', '#setMineHotkey': 'mineHotkey' }; // where Settings shows each key; capturing holds the box being changed
 const hotkeyText = h => [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join(' + ');
 // Updates (desktop app only): version, check now, restart when a new version is ready.
 const UPD = { dev: 'This copy was not installed with the installer, so it doesn\u2019t update itself.', checking: 'Checking\u2026', current: 'You have the latest version.',
@@ -2013,8 +2034,9 @@ async function renderSettings() {
   $('#setAfk').checked = settings.afkScreen !== false; $('#setAfk').disabled = !window.lootsmith;
   if (TOKEN) api('pclog').then(r => { $('#pcLog').textContent = r.lines.length ? r.lines.join('\n') : 'None yet. With the game in front, hover an item and press your key.'; }).catch(() => {});
   $('#setZoom').innerHTML = ZOOMS.map(z => `<button data-zoom="${z}" aria-pressed="${Math.abs(settings.zoom - z) < 0.01}">${Math.round(z * 100)}%</button>`).join('');
-  if (!capturing) $('#setHotkey').textContent = hotkeyText(settings.hotkey);
-  $('#changeHotkey').disabled = $('#resetHotkey').disabled = !window.lootsmith;
+  if (!capturing) for (const [box, k] of Object.entries(KEY_BOX)) $(box).textContent = settings[k] ? hotkeyText(settings[k]) : '';
+  for (const b of ['#changeHotkey', '#resetHotkey', '#changeGearHotkey', '#resetGearHotkey', '#changeMineHotkey', '#resetMineHotkey']) $(b).disabled = !window.lootsmith;
+  $('#resetPlace').disabled = !settings.panelAt;
   if (!window.lootsmith) $('#hotkeyMsg').textContent = 'The in-game price check works in the Lootsmith desktop app.';
   // asked each time Settings opens, so a league that starts while Lootsmith is open shows up
   let list = []; try { list = await api('leagues'); } catch {}
@@ -2054,17 +2076,24 @@ for (const d of document.querySelectorAll('dialog')) {
 $('#setZoom').onclick = e => { const b = e.target.closest('[data-zoom]'); if (b) saveSettings({ zoom: +b.dataset.zoom }); };
 $('#setLeague').onchange = async e => { await saveSettings({ league: e.target.value || null }); toast('Loading prices for ' + (e.target.value || 'the current league') + '…', 4000); };
 $('#openHelp').onclick = () => { dlgSettings.close(); LootsmithHelp.open(); };
-$('#resetHotkey').onclick = () => { $('#hotkeyMsg').textContent = ''; saveSettings({ hotkey: null }); };
-$('#changeHotkey').onclick = () => { capturing = true; $('#setHotkey').textContent = 'Press your keys…'; $('#setHotkey').classList.add('listening'); $('#hotkeyMsg').textContent = 'Hold Ctrl and/or Alt and press a letter, number or F-key. Esc cancels.'; };
-dlgSettings.addEventListener('close', () => { capturing = false; $('#setHotkey').classList.remove('listening'); $('#hotkeyMsg').textContent = ''; });
+const stopCapture = () => { capturing = false; for (const box of Object.keys(KEY_BOX)) $(box).classList.remove('listening'); $('#hotkeyMsg').textContent = ''; };
+const capture = box => { stopCapture(); renderSettings(); capturing = box; $(box).textContent = 'Press your keys…'; $(box).classList.add('listening'); $('#hotkeyMsg').textContent = 'Hold Ctrl and/or Alt and press a letter, number or F-key. Esc cancels.'; };
+$('#resetHotkey').onclick = () => { stopCapture(); saveSettings({ hotkey: null }); };
+$('#resetGearHotkey').onclick = () => { stopCapture(); saveSettings({ gearHotkey: null }); };
+$('#changeHotkey').onclick = () => capture('#setHotkey');
+$('#changeGearHotkey').onclick = () => capture('#setGearHotkey');
+$('#resetPlace').onclick = () => saveSettings({ panelAt: null });
+$('#resetMineHotkey').onclick = () => { stopCapture(); saveSettings({ mineHotkey: null }); };
+$('#changeMineHotkey').onclick = () => capture('#setMineHotkey');
+dlgSettings.addEventListener('close', stopCapture);
 // Records the combo pressed while "Change…" is active. Letters, digits and F1–F12 only.
 document.addEventListener('keydown', async e => {
   if (!capturing || !dlgSettings.open) return;
   e.preventDefault(); e.stopPropagation();
-  if (e.key === 'Escape') { capturing = false; $('#setHotkey').classList.remove('listening'); $('#hotkeyMsg').textContent = ''; return renderSettings(); }
+  if (e.key === 'Escape') { stopCapture(); return renderSettings(); }
   const m = e.code.match(/^Key([A-Z])$|^Digit(\d)$|^(F(?:[1-9]|1[0-2]))$/); if (!m) return; // wait for a usable key
-  capturing = false; $('#setHotkey').classList.remove('listening'); $('#hotkeyMsg').textContent = '';
-  if (await saveSettings({ hotkey: { key: m[1] || m[2] || m[3], ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey } })) toast('Price check key set to ' + hotkeyText(settings.hotkey) + '.', 4000);
+  const which = KEY_BOX[capturing]; stopCapture();
+  if (await saveSettings({ [which]: { key: m[1] || m[2] || m[3], ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey } })) toast({ hotkey: 'Price check', gearHotkey: 'Gear check', mineHotkey: 'My gear' }[which] + ' key set to ' + hotkeyText(settings[which]) + '.', 4000);
   else renderSettings();
 }, true);
 

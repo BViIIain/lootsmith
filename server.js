@@ -12,11 +12,12 @@ const { refresh, readOld, dataFile, readHistory, leagueList, INFO_FILE, infoStal
 const pc = require('./pricecheck.js');
 const exchange = require('./exchange.js');
 const { createJournal } = require('./journal.js');
+const mygear = require('./mygear.js');
 const { gameSounds } = require('./game-sounds.js');
 
 const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
 const TOKEN = crypto.randomBytes(16).toString('hex');
-const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/icon.svg': 'build/icon.svg' };
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/icon.svg': 'build/icon.svg' };
 const REFRESH_MS = 15 * 60 * 1000; // market refresh; unchanged data costs almost nothing (see update-prices.js)
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -41,12 +42,23 @@ const PREFS_SCRIPT = prefs => `<script>(() => { const P = ${JSON.stringify(prefs
   addEventListener('pagehide', () => { if (t) send(); });
   if (!Object.keys(P).length) t = setTimeout(send, 2000); // first start with this version: copy what this window already remembers
 })();</script>`;
-const DEFAULT_SETTINGS = { zoom: 1, league: null, afkScreen: true, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
+const DEFAULT_SETTINGS = { zoom: 1, league: null, afkScreen: true, gearHotkey: null, mineHotkey: null, panelAt: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
 const HOTKEY_KEYS = /^([A-Z0-9]|F([1-9]|1[0-2]))$/;
 let settings = (() => { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { return { ...DEFAULT_SETTINGS }; } })();
 try { settings.hotkey = checkHotkey(settings.hotkey); } catch { settings.hotkey = DEFAULT_SETTINGS.hotkey; } // a saved key that isn't allowed goes back to Ctrl+D
+for (const k of ['gearHotkey', 'mineHotkey']) try { if (settings[k]) settings[k] = checkHotkey(settings[k]); if (sameKey(settings[k], settings.hotkey) || (k === 'mineHotkey' && sameKey(settings[k], settings.gearHotkey))) settings[k] = null; } catch { settings[k] = null; }
+// The gear check and My gear keys. Until you pick them they sit next to the price check key: Alt+1 gives Alt+2 and Alt+3, Ctrl+D gives Ctrl+G and Ctrl+M.
+function sameKey(a, b) { return !!a && !!b && ['key', 'ctrl', 'alt', 'shift'].every(k => a[k] === b[k]); }
+function nextKey(s, letters, taken) {
+  const k = s.hotkey.key, f = +(/^F(\d+)$/.exec(k) || [])[1], n = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const keys = f ? [...n.map(i => f + i), ...n.map(i => f - i)].filter(x => x >= 1 && x <= 12).map(x => 'F' + x) : /\d/.test(k) ? n.map(i => String((+k + i) % 10)) : [...letters];
+  return keys.map(key => ({ ...s.hotkey, key })).find(h => !taken.some(t => sameKey(t, h)));
+}
+const gearKey = s => s.gearHotkey || nextKey(s, 'GHJK', [s.hotkey, s.mineHotkey]);
+const mineKey = s => s.mineHotkey || nextKey(s, 'MNJK', [s.hotkey, gearKey(s)]);
+const shownSettings = () => ({ ...settings, gearHotkey: gearKey(settings), mineHotkey: mineKey(settings) }); // what the windows see: always a real key
 const settingsListeners = [];
-// Keys that would clash with copying, pasting or normal typing aren't allowed as the price check key.
+// Keys that would clash with copying, pasting or normal typing aren't allowed as any of Lootsmith's keys.
 function checkHotkey(h) {
   if (!h || !HOTKEY_KEYS.test(h.key)) throw new Error('Pick a letter, number or F1–F12 key.');
   const k = { key: h.key, ctrl: !!h.ctrl, alt: !!h.alt, shift: !!h.shift };
@@ -59,14 +71,19 @@ function setSettings(patch) {
   const next = { ...settings };
   if (patch.zoom !== undefined) { const z = Number(patch.zoom); if (!(z >= 0.6 && z <= 2.5)) throw new Error('bad size'); next.zoom = Math.round(z * 100) / 100; }
   if (patch.hotkey !== undefined) next.hotkey = patch.hotkey === null ? DEFAULT_SETTINGS.hotkey : checkHotkey(patch.hotkey);
+  if (patch.gearHotkey !== undefined) next.gearHotkey = patch.gearHotkey === null ? null : checkHotkey(patch.gearHotkey);
+  if (patch.mineHotkey !== undefined) next.mineHotkey = patch.mineHotkey === null ? null : checkHotkey(patch.mineHotkey);
+  const NAMES = { hotkey: 'price check', gearHotkey: 'gear check', mineHotkey: 'My gear' };
+  for (const a of Object.keys(NAMES)) if (patch[a] !== undefined) for (const b of Object.keys(NAMES)) if (a !== b && sameKey(next[a], next[b])) throw new Error(`That is your ${NAMES[b]} key. Pick another one.`);
+  if (patch.panelAt !== undefined) { const p = patch.panelAt; if (p !== null && !(Number.isFinite(p?.x) && Number.isFinite(p?.y))) throw new Error('bad place'); next.panelAt = p && { x: Math.round(p.x), y: Math.round(p.y) }; } // where you dragged the pop-up
   if (patch.afkScreen !== undefined) next.afkScreen = !!patch.afkScreen;
   if (patch.league !== undefined) { if (patch.league !== null && (typeof patch.league !== 'string' || patch.league.length > 80)) throw new Error('bad league'); next.league = patch.league || null; }
   const leagueChanged = next.league !== settings.league;
   settings = next;
   exchange.writeSafe(SETTINGS_FILE, JSON.stringify(settings));
-  settingsListeners.forEach(f => f(settings));
+  settingsListeners.forEach(f => f(shownSettings()));
   if (leagueChanged) refreshData(true); // fetch the chosen league's data now
-  return settings;
+  return shownSettings();
 }
 
 // ---------- live data ----------
@@ -255,13 +272,33 @@ async function priceCheck(b) {
   try {
     const item = pc.parseItem(b.text); name = item.name || item.base;
     const r = marketPrice(item, d) || await pc.check({ ...opts, item });
-    // The item's picture: its unique art, else its base type's (both from the game files via the RePoE export).
-    const uq = item.rarity === 'Unique' && (d.uniqueList || []).find(u => u.name === item.name);
-    const art = uq && uq.art || (d.art || {})[item.base];
-    if (art) r.icon = 'https://repoe-fork.github.io/poe2/' + art;
+    r.icon = artOf(item) || r.icon;
     pcLog(`priced ${name}: ${r.market ? 'exchange price' : r.total + ' listed'}${r.estimate ? ', about ' + r.estimate.typical + ' ex' : ', no matches'}`);
     return r;
   } catch (e) { pcLog(`pricing ${name || 'item'} failed: ${e.message}`); throw e; }
+}
+// The item's picture: its unique art, else its base type's
+function artOf(item) {
+  const d = readOld() || {}, uq = item.rarity === 'Unique' && (d.uniqueList || []).find(u => u.name === item.name);
+  const has = b => (d.art || {})[b], art = uq && uq.art || has(item.base) || has(Object.keys(d.art || {}).filter(b => ` ${item.base} `.includes(` ${b} `)).sort((a, b) => b.length - a.length)[0]); // a Magic item's name has its base inside it
+  return art ? 'https://repoe-fork.github.io/poe2/' + art : '';
+}
+// Runes, soul cores and idols: name -> what each does in each kind of gear
+let augRead = { at: 0, list: {} };
+function augments() {
+  try { const at = fs.statSync(INFO_FILE).mtimeMs; if (at !== augRead.at) augRead = { at, list: Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(INFO_FILE, 'utf8'))).filter(([, v]) => Array.isArray(v?.aug)).map(([n, v]) => [n, v.aug])) }; } catch {}
+  return augRead.list;
+}
+const keyText = h => [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join(' + ');
+// The characters in the game log, and the one played last
+async function whoAmI() {
+  try { const j = await updateJournal(), s = j && j.summary('', Date.now() / 1000); if (s) return { who: s.character, all: s.characters }; } catch {}
+  return { who: null, all: [] };
+}
+async function myGear(ask) {
+  const { who, all } = await whoAmI(), name = mygear.current(who, ask), c = all.find(x => x.name === name), st = mygear.state(name, artOf, augments());
+  const third = /^Master at Arms$/i.test(c?.cls || '') || !!(st.slots.w3 || st.slots.o3);
+  return { char: name, cls: c?.cls || '', level: c?.level || null, chars: [...new Set([name, ...all.map(x => x.name), ...mygear.names()])].sort(), sets: third ? 3 : 2, key: keyText(mineKey(settings)), ...st };
 }
 async function uniques() {
   const items = await pc.tradeData('items');
@@ -316,6 +353,21 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/data' && req.method === 'GET') return send(res, 200, readOld() || {});
     if (url.pathname === '/api/refresh' && req.method === 'POST') { await refreshData(); return send(res, 200, { updated: (readOld() || {}).updated }); }
     if (url.pathname === '/api/price' && req.method === 'POST') return send(res, 200, await priceCheck(JSON.parse(await readBody(req, 200000))));
+    if (url.pathname === '/api/gear' && req.method === 'POST') { // the gear check: reads the item only, never asks the trade site
+      const b = JSON.parse(await readBody(req, 200000)); if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
+      let worn = []; try { worn = mygear.compare(mygear.current((await whoAmI()).who), b.text); } catch {} // not something you wear
+      let r; try { r = pc.gearInfo(b.text); } catch (e) { if (!worn.length) throw e; const i = pc.parseItem(b.text); r = { item: { name: i.name || i.base, base: i.base, cls: i.cls, rarity: i.rarity, ilvl: i.ilvl, corrupted: !!i.corrupted }, note: 'This item gets no verdict, but you can compare it with yours.' }; } // a unique can still be compared
+      return send(res, 200, { ...r, worn, mineKey: keyText(mineKey(settings)), wearable: mygear.slotsFor(r.item.cls).length > 0, icon: artOf(r.item) }); }
+    // My gear: what you wear. GET shows it, POST saves an item in a box, removes one, or picks the character
+    if (url.pathname === '/api/mygear' && req.method === 'GET') return send(res, 200, await myGear(url.searchParams.has('char') ? str(url.searchParams.get('char'), 64) : undefined));
+    if (url.pathname === '/api/mygear' && req.method === 'POST') {
+      const b = JSON.parse(await readBody(req, 200000)), { who } = await whoAmI();
+      if (typeof b.pick === 'string') { mygear.pick(str(b.pick, 64), who); return send(res, 200, await myGear()); }
+      const ask = typeof b.char === 'string' ? str(b.char, 64) : undefined;
+      if (b.look) { const i = mygear.read(str(b.look, 20000)); return send(res, 200, { ...await myGear(ask), item: { ...mygear.view(i, artOf, augments()), slots: mygear.slotsFor(i.cls) } }); }
+      const text = b.text == null ? null : str(b.text, 20000); if (text === '') throw new Error('No item text. In game, hover an item and press the key.');
+      const was = mygear.save(mygear.current(who, ask), str(b.slot, 10), text);
+      return send(res, 200, { ...await myGear(ask), was }); }
     if (url.pathname === '/api/journal' && req.method === 'GET') { const j = await updateJournal(); return send(res, 200, j ? j.summary(str(url.searchParams.get('char'), 64), Date.now() / 1000) : { none: true }); }
     if (url.pathname === '/api/profile' && req.method === 'POST') {
       const p = JSON.parse(await readBody(req, 5 * 1024 * 1024));
@@ -327,7 +379,7 @@ const server = http.createServer(async (req, res) => {
       if (!p || typeof p !== 'object' || Array.isArray(p) || Object.entries(p).some(([k, v]) => !/^lootsmith\./.test(k) || typeof v !== 'string')) return send(res, 400, { error: 'bad prefs' });
       exchange.writeSafe(PREFS_FILE, JSON.stringify(p)); return send(res, 200, { ok: true });
     }
-    if (url.pathname === '/api/settings' && req.method === 'GET') return send(res, 200, settings);
+    if (url.pathname === '/api/settings' && req.method === 'GET') return send(res, 200, shownSettings());
     if (url.pathname === '/api/settings' && req.method === 'POST') return send(res, 200, setSettings(JSON.parse(await readBody(req, 10000))));
     if (url.pathname === '/api/stat-list' && req.method === 'GET') return send(res, 200, await pc.statList(['explicit', 'implicit', 'rune', 'enchant'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'explicit', str(url.searchParams.get('base'), 100), ['P', 'S'].includes(url.searchParams.get('slot')) ? url.searchParams.get('slot') : undefined));
     if (url.pathname === '/api/pclog' && req.method === 'GET') { let t = ''; try { t = fs.readFileSync(path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'pricecheck.log'), 'utf8'); } catch {} return send(res, 200, { lines: t.trim().split('\n').filter(Boolean).slice(-6) }); }
@@ -382,7 +434,7 @@ async function start({ embedded: inApp = false } = {}) {
 }
 // When you went AFK (seconds), or null: read from the game log, for the AFK screen.
 const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
-module.exports = { server, checkHotkey, documentsDir, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, settings: () => settings, onSettings: f => settingsListeners.push(f) };
+module.exports = { server, checkHotkey, documentsDir, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, onSettings: f => settingsListeners.push(f) };
 if (require.main === module) start().catch(e => {
   if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
   else { log('Could not start:', e.message); process.exit(1); }

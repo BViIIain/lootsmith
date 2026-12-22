@@ -535,7 +535,13 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
   process.env.LOOTSMITH_T = 'D:\\Me'; assert.strictEqual(expandEnv('%LOOTSMITH_T%\\Documents\\%NOPE_X%'), 'D:\\Me\\Documents\\%NOPE_X%', 'a moved Documents folder from the registry');
   { const { checkHotkey } = require('./server.js'), hk = (key, mods = {}) => () => checkHotkey({ key, ...mods });
     assert.throws(hk('F'), /Add Ctrl or Alt/, 'the letter F alone would fire while typing'); assert.throws(hk('C', { ctrl: true, alt: true }), /Ctrl\+Alt\+C/, "the copy keys can't be the price check key");
-    hk('F5')(); hk('F', { ctrl: true })(); hk('D', { ctrl: true, alt: true })(); }
+    hk('F5')(); hk('F', { ctrl: true })(); hk('D', { ctrl: true, alt: true })();
+    // the gear check key sits next to the price check key until you pick one, and is always one the game can live with
+    const { gearKey, mineKey } = require('./server.js'), next = (key, mods = { alt: true }) => gearKey({ hotkey: checkHotkey({ key, ...mods }) }).key;
+    assert.deepStrictEqual(['1', '9', '0', 'D', 'G', 'F5', 'F12'].map(k => next(k)), ['2', '0', '1', 'G', 'H', 'F6', 'F11']);
+    for (const key of [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', ...Array.from({ length: 12 }, (_, i) => 'F' + (i + 1))]) for (const mods of [{ alt: true }, { ctrl: true }, { ctrl: true, alt: true }]) {
+      let h; try { h = checkHotkey({ key, ...mods }); } catch { continue; } const k = checkHotkey(gearKey({ hotkey: h })); const m = checkHotkey(mineKey({ hotkey: h })); assert(new Set([h.key, k.key, m.key]).size === 3, 'three different keys'); }
+    { const alt = key => ({ key, ctrl: false, alt: true, shift: false }); assert.strictEqual(mineKey({ hotkey: alt('1') }).key, '3'); assert.strictEqual(gearKey({ hotkey: alt('1'), mineHotkey: alt('2') }).key, '3', 'steps aside for a key you picked'); } }
   for (const bad of ['..\\x.filter', '../x.filter', 'a/b.filter', 'x.exe', 'x.filter.exe', 'x.wav', '']) assert.throws(() => save([{ name: bad, text: 'Show' }]), /bad file/, 'refused: ' + bad);
   assert.throws(() => save([{ name: 'x.filter', base64: 'AAAA' }]), /bad file/, 'text only');
   assert.deepStrictEqual(save([{ name: 'Lootsmith.filter', text: 'Show' }]).written, ['Lootsmith.filter']);
@@ -595,6 +601,48 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     assert(total(swapped, '+#% total Elemental Resistance').gone && total(swapped, '+# total maximum Life').value === 52, 'the resistance total goes with its only line, life stays');
     assert(!JSON.stringify(PCK.buildQuery(swapped, all(swapped))).includes('total_elemental'), 'an emptied total is never searched');
     assert(swapped.mods[1].affix === 'S' && swapped.mods[1].own === '+30% to Cold Resistance', 'a swapped line keeps its slot and remembers its own text'); }
+  // My gear: the right boxes, nothing lost, and what a new item changes
+  { const G = require('./mygear.js'), F = require('path').join(process.env.LOOTSMITH_DATA || __dirname, 'my-gear.json'), who = { name: 'Tester' }; assert(F.startsWith(TEST_DATA), 'never the real file');
+    const ring = (n, life, end = '') => `Item Class: Rings\nRarity: Rare\n${n}\nRuby Ring\n--------\nItem Level: 80\n--------\n{ Prefix Modifier "Rotund" (Tier: 3) }\n+${life}(70-84) to maximum Life\n{ Suffix Modifier "of X" (Tier: 5) }\n+10(8-12)% to all Elemental Resistances${end}`, icon = () => '';
+    assert.deepStrictEqual(['Rings', 'Bows', 'Quivers', 'Two Hand Swords', 'Life Flasks', 'Jewels'].map(c => G.slotsFor(c).join()), ['ring1,ring2', 'w1,w2,w3', 'o1,o2,o3', 'w1,o1,w2,o2,w3,o3', 'life', '']);
+    assert.throws(() => G.save('Tester', 'helmet', ring('A', 80)), /doesn’t go/); assert.throws(() => G.save('Tester', '__proto__', ring('A', 80)), /No such box/); assert.throws(() => G.save('Tester', 'ring1', ring('A', 80, '\n--------\nUnidentified')), /Identify/);
+    assert.strictEqual(G.current(null), ''); G.save('', 'ring1', ring('A', 80)); assert.strictEqual(G.current(who), 'Tester', 'gear saved before the log names you'); assert.strictEqual(G.state('Tester', icon).slots.ring1.name, 'A', 'moves to your character');
+    assert.strictEqual(G.save('Tester', 'ring1', ring('B', 70)), ring('A', 80), 'the replaced item is handed back for Undo'); G.save('Tester', 'ring2', ring('A', 80)); G.save('__proto__', 'ring1', ring('C', 70));
+    G.reset(); const st = G.state('Tester', icon); assert(st.slots.ring1.name === 'B' && st.slots.ring1.mods[0].range === '70-84' && st.totals[0].some(([k, v]) => k === 'Fire Resistance' && v === '20%') && st.totals[0][0][1] === '150', 'kept on disk with its rolls, and added up');
+    const c = G.compare('Tester', ring('New', 84)); assert.deepStrictEqual([c.length, c[0].rows[0].d, c[1].rows[0].d, c[0].rows.find(r => r.label === 'Fire Resistance').d], [2, '+14', '+4', 'same'], 'compared with both rings'); assert(G.compare('Tester', ring('B', 70))[0].same);
+    G.pick('Alt', who); assert.strictEqual(G.current(who), 'Alt'); assert.strictEqual(G.current({ name: 'Other' }), 'Other', 'a character the log names wins over an older pick');
+    { const A = { 'Iron Rune': [['Martial Weapon', ['16% increased Physical Damage']], ['Armour', ['1% increased Armour']]], 'Greater Iron Rune': [['Martial Weapon', ['18% increased Physical Damage']]], 'Perfect Iron Rune': [['Martial Weapon', ['20% increased Physical Damage']]], 'Odd Rune': [['Wand or Staff', ['36% increased Physical Damage']]] };
+      const sw = (so, runes, cls = 'Two Hand Swords') => G.read(`Item Class: ${cls}\nRarity: Rare\nX\nBase\n--------\nSockets: ${so} \n--------\nItem Level: 46\n--------\n${runes}`), so = (...a) => G.view(sw(...a), i => i.base + '.png', A).sockets;
+      assert.deepStrictEqual(so('S S', '36% increased Physical Damage (rune)'), { in: [{ name: 'Greater Iron Rune', icon: 'Greater Iron Rune.png' }, { name: 'Greater Iron Rune', icon: 'Greater Iron Rune.png' }], sure: false }, 'two runes found from their sum');
+      assert.deepStrictEqual([so('S S', '16% increased Physical Damage (rune)').in, so('S', '5% increased Physical Damage (rune)').in, so('J', '').in], [[{ name: 'Iron Rune', icon: 'Iron Rune.png' }, { rune: true }], [{ rune: true }], [{ jewel: true }]], 'a free socket, an unknown rune and a jewel socket'); }
+    { const wp = (cls, n) => `Item Class: ${cls}\nRarity: Rare\n${n}\nBase\n--------\nItem Level: 80`, on = () => ['w1', 'o1'].filter(s => G.state('W', icon).slots[s]).join(), put = (s, t) => { const t0 = Date.now(); while (Date.now() === t0); return G.save('W', s, t); };
+      put('w1', wp('One Hand Swords', 'Sword')); put('o1', wp('Bucklers', 'Shield')); assert.strictEqual(on(), 'w1,o1'); const was = put('w1', wp('Quarterstaves', 'Staff')); assert.strictEqual(on(), 'w1', 'a quarterstaff puts the shield away');
+      put('w1', was); assert.strictEqual(on(), 'w1,o1', 'Undo brings the shield back'); put('w1', wp('Bows', 'Bow')); put('o1', wp('Quivers', 'Q')); put('w1', wp('Bows', 'Bow 2')); assert.strictEqual(on(), 'w1,o1', 'a bow keeps its quiver');
+      put('w1', wp('Two Hand Maces', 'Mace')); put('o1', wp('Bucklers', 'Shield')); assert.strictEqual(on(), 'w1,o1', 'an offhand saved after a two-hander stays'); put('w1', wp('Staves', 'S')); put('o1', wp('Foci', 'F')); assert.strictEqual(on(), 'o1'); }
+    fs.writeFileSync(F, '{broken'); G.reset(); assert.deepStrictEqual(G.names(), []); assert.strictEqual(fs.readFileSync(F + '.bad', 'utf8'), '{broken', 'a damaged file is kept aside'); fs.rmSync(F); G.reset(); }
+  // the gear check window: no trade site, marks named the same everywhere, and every modifier of that kind of item can be added
+  { const head = (rarity, end = '') => `Item Class: Rings\nRarity: ${rarity}\nTest Band\nRuby Ring\n--------\nItem Level: 1\n--------\n{ Prefix Modifier "Rotund" (Tier: 3) }\n+80(70-84) to maximum Life${end}`;
+    const g = PCK.gearInfo(head('Rare', '\n--------\nCorrupted')), keys = new Set(g.all.map(m => m.key));
+    assert(g.item.corrupted && g.roll.locked === 'Corrupted' && keys.size === g.all.length && keys.has(g.roll.own[0].key) && g.all.length > 25, 'a corrupted, low level ring still offers the whole list');
+    assert.throws(() => PCK.gearInfo(head('Unique')), /Normal, Magic and Rare/); assert.throws(() => PCK.gearInfo(head('Rare', '\n--------\nUnidentified')), /Identify/);
+    assert.throws(() => PCK.gearInfo('Item Class: Rings\nRarity: Rare\nTest Band\nRuby Ring\n--------\nItem Level: 80\n--------\n+80 to maximum Life'), /press the key again/); }
+  // the two keys in app.js, with a stand-in for Electron: each opens its own check, only with the game in front, also when Windows drops a press
+  await (async () => { const got = {}, shown = [], sleep = ms => new Promise(r => setTimeout(r, ms)); let clip = '';
+    const s = { hotkey: { key: '1', ctrl: false, alt: true, shift: false }, gearHotkey: { key: '2', ctrl: false, alt: true, shift: false }, mineHotkey: { key: '3', ctrl: false, alt: true, shift: false }, zoom: 1 }, codes = { 1: 1, 2: 2, 3: 4, C: 3, Ctrl: 'Ctrl ', Alt: 'Alt ' }, toggles = []; let empty = false;
+    const win = { isDestroyed: () => false, isVisible: () => false, getBounds: () => ({ x: 0, y: 0, width: 460, height: 340 }), setBounds() {}, showInactive() {}, setAlwaysOnTop() {}, moveTop() {}, webContents: { executeJavaScript: async t => { shown.push(/lsGear|lsCheck|lsMine\(""|lsMine/.exec(t)[0]); } } };
+    const electron = { app: { requestSingleInstanceLock: () => true, setAppUserModelId() {}, on() {}, whenReady: () => new Promise(() => {}), getPath: () => TEST_DATA }, ipcMain: { on() {}, handle() {} }, clipboard: { readText: () => clip, writeText: t => { clip = t; } },
+      screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
+      globalShortcut: { register: (k, f) => { if (got[k]) return false; got[k] = f; return true; }, unregister: k => { delete got[k]; }, isRegistered: k => !!got[k], unregisterAll() {} } };
+    const a = new Function('require', 'process', '__dirname', fs.readFileSync('app.js', 'utf8') + ';return { go: (s, w, h, c) => { server = { settings: () => s }; overlay = w; hook = h; hookKeys = c; }, front: on => { gameInFront = on; syncHotkey(); }, onHookKey };')
+      (n => n === 'electron' ? electron : require(n), process, __dirname);
+    a.go(s, win, { keyToggle: (k, d) => toggles.push(k + d), keyTap: () => { if (!empty) clip = 'Item Class: Rings\nRarity: Rare\nTest Band'; } }, codes);
+    const keys = () => Object.keys(got).sort().join(); a.front(true); assert.strictEqual(keys(), 'Alt+1,Alt+2,Alt+3', 'all keys taken in game');
+    got['Alt+2'](); await sleep(150); got['Alt+1'](); await sleep(150); assert.deepStrictEqual(shown, ['lsGear', 'lsCheck'], 'each key opens its own check');
+    a.onHookKey({ keycode: 2, altKey: true }); await sleep(350); assert.deepStrictEqual(shown.slice(2), ['lsGear'], 'a dropped gear key press still works');
+    [s.hotkey, s.gearHotkey] = [s.gearHotkey, s.hotkey]; a.front(true); assert.strictEqual(keys(), 'Alt+1,Alt+2,Alt+3', 'keys can be swapped'); got['Alt+1'](); await sleep(150); assert.strictEqual(shown[3], 'lsGear', 'and then open the other check');
+    got['Alt+3'](); await sleep(150); empty = true; clip = ''; got['Alt+3'](); await sleep(700); assert.deepStrictEqual(shown.slice(4), ['lsMine', 'lsMine(""'], 'My gear opens with the item, and without one when nothing is under the mouse');
+    got['Alt+1'](); await sleep(2200); assert.strictEqual(shown[6], 'lsGear', 'the gear check says when nothing was copied');
+    a.front(false); assert.strictEqual(keys(), '', 'neither key is taken outside the game'); })();
   // Can still roll: free slots, what the item has is left out, tiers as the game numbers them, best tier for its item level
   { const at = (ilvl, extra = '') => PCK.canRoll(PCK.parseItem(`Item Class: Boots\nRarity: Rare\nTest March\nCharmed Shoes\n--------\nItem Level: ${ilvl}\n--------\n+18% to Fire Resistance (rune)\n--------\n{ Prefix Modifier "Rotund" (Tier: 3) — Life }\n+108(100-119) to maximum Life\n{ Prefix Modifier "Cherub's" (Tier: 1) — Evasion, Energy Shield }\n+76(65-78) to Evasion Rating\n+24(22-25) to maximum Energy Shield\n{ Suffix Modifier "of Exile" (Tier: 2) — Chaos, Resistance }\n+23(20-23)% to Chaos Resistance${extra}`));
     const r = at(71), f = (s, re) => r[s].list.find(m => re.test(m.text));
@@ -616,6 +664,24 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     for (const [line, base] of [['Glinting Sturdy Crossbow of Skill', 'Sturdy Crossbow'], ['Glinting Runeforged Sturdy Crossbow', 'Sturdy Crossbow'], ['Glinting Icicle Staff', 'Icicle']]) assert(list(line, base)?.P.list.length, 'a list for ' + line);
     const plain = PCK.parseItem('Item Class: Boots\nRarity: Rare\nTest March\nCharmed Shoes\n--------\nItem Level: 71\n--------\n+108 to maximum Life');
     assert(PCK.canRoll(plain) === null && PCK.canRoll({ ...plain, rarity: 'Unique', advanced: true }) === null, 'a plain copy or a unique has no list'); }
+  // chances: everything that can still be added comes to 100%, a full side has none, and items poe2db has no chances for say so
+  { const roll = (cls, base, mods) => PCK.canRoll({ ...PCK.parseItem(`Item Class: ${cls}\nRarity: Rare\nTest Name\n${base}\n--------\nItem Level: 80\n--------\n${mods}`), base });
+    const sum = r => [...r.P.list, ...r.S.list].reduce((n, m) => n + (m.chance || 0), 0), life = '{ Prefix Modifier "Rotund" (Tier: 3) — Life }\n+80(70-84) to maximum Life';
+    const helm = roll('Helmets', 'Rusted Greathelm', life);
+    assert(helm.odds === 'exact' && Math.abs(sum(helm) - 100) < 1e-6 && helm.S.list.every(m => m.chance > 0 && Math.abs(m.tiers.reduce((n, t) => n + (t[2] || 0), 0) - m.chance) < 1e-6), 'chances add up to 100%: ' + helm.odds + ' ' + sum(helm));
+    const full = roll('Helmets', 'Rusted Greathelm', [1, 2, 3].map(n => `{ Prefix Modifier "None ${n}" (Tier: 3) }\n(dummy ${n})`).join('\n'));
+    assert(full.P.list.every(m => m.chance == null) && Math.abs(sum(full) - 100) < 1e-6, 'a full side has no chances');
+    const ring = roll('Rings', 'Ruby Ring', life), sword = roll('Jewels', 'Ruby', '{ Prefix Modifier "None" (Tier: 1) }\n(dummy)');
+    assert(ring.odds === 'about' && sum(ring) > 80 && sum(ring) < 100 && sword.odds === 'unknown' && sum(sword) === 0, 'unknown chances: ' + [ring.odds, sum(ring), sword.odds]); }
+  // the gear check names a modifier the same way on the item (any roll, also fractured) as in the list of what can roll
+  { const head = 'Item Class: Rings\nRarity: Rare\nTest Band\nRuby Ring\n--------\nItem Level: 80\n--------\n', roll = t => PCK.canRoll({ ...PCK.parseItem(head + t), base: 'Ruby Ring' });
+    const [own] = roll('{ Fractured Prefix Modifier "Rotund" (Tier: 3) — Life }\n+80(70-84) to maximum Life (fractured)').own, listed = roll('{ Suffix Modifier "None" (Tier: 1) }\n(dummy)').P.list.find(m => /^\+\S+ to maximum Life$/.test(m.text));
+    assert(own.key === listed.key && own.tier === 3 && own.of === listed.tiers.length, 'gear check key: ' + JSON.stringify([own, listed.key])); }
+  // a downloaded modifier list is only used when it is whole
+  { const good = () => JSON.parse(fs.readFileSync(__dirname + '/mod-pools.json', 'utf8')), bad = f => { const p = good(); f(p); return PCK.goodPools(p); };
+    assert(PCK.goodPools(good()) && !PCK.goodPools(null) && !bad(p => { p.format = 2; }) && !bad(p => { p.weights.pop(); }) && !bad(p => { p.pools[0].push(99999); p.weights[0].push(1); }) && !bad(p => { p.bases = {}; }) && !bad(p => { p.mods[5] = null; }), 'a broken modifier list is refused'); }
+  { const M = require('./tools/build-mod-pools.js'), w = M.pageWeights('x "normal":[{"Name":"of [the] \\"Fox\\"","Level":"5","ModGenerationTypeID":"2","ModFamilyList":["Dexterity"],"DropChance":"250"},{"Name":"A","Level":"1","ModGenerationTypeID":"1","ModFamilyList":["B"],"DropChance":1}],"z":[]');
+    assert(w[M.modKey('S', 'of [the] "Fox"', 5, ['Dexterity'])] === 250 && w[M.modKey('P', 'A', 1, ['B'])] === 0, 'poe2db page weights: ' + JSON.stringify(w)); }
   // every shield type, talismans and traps: their own trade category, and local stats matched as local
   for (const [cls, cat] of [['Tower Shields', 'armour.towershield'], ['Targes', 'armour.targe'], ['Crest Shields', 'armour.crestshield'], ['Bucklers', 'armour.buckler'], ['Shields', 'armour.shield'], ['Talismans', 'weapon.talisman'], ['Traps', 'weapon.trap']]) {
     const q = PCK.buildQuery({ cls, rarity: 'Rare', base: 'X', mods: [{ id: 'explicit.a', type: 'explicit', value: 5 }] }, [0]).query;
@@ -688,6 +754,8 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
       const post = body => new Promise((ok, no) => http.request({ host: '127.0.0.1', port: server.address().port, path: '/api/settings', method: 'POST', headers: { host, 'x-lootsmith-token': token } }, r => { let b = ''; r.on('data', c => b += c); r.on('end', () => ok([r.statusCode, JSON.parse(b)])); }).on('error', no).end(JSON.stringify(body)));
       const on = await post({ zoom: 1.25, hotkey: { key: 'F6' }, afkScreen: false }); assert.deepStrictEqual([on[0], on[1].zoom, on[1].hotkey.key, on[1].afkScreen], [200, 1.25, 'F6', false], 'settings saved');
       for (const bad of [{ zoom: 9 }, { hotkey: { key: 'F' } }, { league: 5 }]) assert.strictEqual((await post(bad))[0], 400, 'refused: ' + JSON.stringify(bad));
+      assert.strictEqual(on[1].gearHotkey.key, 'F7', 'the gear check key follows the price check key'); assert.strictEqual((await post({ gearHotkey: { key: 'F6' } }))[0], 400, 'both checks can\'t share a key');
+      assert.strictEqual((await post({ gearHotkey: { key: 'F9' } }))[1].gearHotkey.key, 'F9'); assert.strictEqual((await post({ hotkey: { key: 'F9' } }))[0], 400); assert.strictEqual((await post({ gearHotkey: null }))[1].gearHotkey.key, 'F7');
       const kept = JSON.parse(fs.readFileSync(require('path').join(TEST_DATA, 'cache', 'settings.json'), 'utf8')); assert.deepStrictEqual([kept.zoom, kept.hotkey.key, kept.league], [1.25, 'F6', null], 'a refused change leaves the file alone');
       // the saved profile is put into the page as it is: "$&" and "$'" mean something to String.replace
       fs.writeFileSync(require('path').join(TEST_DATA, 'profile.json'), JSON.stringify({ name: "a$&b$'c$`d</script>" }));
@@ -698,6 +766,8 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     assert.strictEqual(fs.readFileSync('web/index.html', 'utf8').split(require('./tools/build-web.js').EXE_MARK).length - 1, 2, 'both website download buttons get the direct installer link');
     assert(page.includes('<!--TOKEN-->'), 'index.html keeps the marker the app and the website both fill in');
     for (const src of [...page.matchAll(/<script src="([^"]+)"/g)].map(m => m[1])) assert(APP_FILES.includes(src) || FILES[src], 'website ships ' + src);
+    // every picture the guide shows is served by the app and shipped to the website
+    for (const [, n] of fs.readFileSync('help.js', 'utf8').matchAll(/fig\('(\w+)'\)/g)) { const f = `help/${n}.jpg`; assert(fs.existsSync(f) && APP_FILES.includes(f) && fs.readFileSync('server.js', 'utf8').includes(`'/${f}': '${f}'`), 'guide picture ' + f); }
     const web = JSON.parse(/const WEB_FILES = (\{[^}]+\})/.exec(page)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"'));
     for (const f of Object.values(web)) assert(FILES[f], 'the hourly job writes ' + f);
     assert(!/['"]\/sounds\//.test(page), 'sound paths are relative, so they work in a sub-folder on the website'); }
@@ -706,6 +776,13 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     const ctx = { document: { querySelector: () => ({ content: 't' }), head: { insertAdjacentHTML() {} }, createElement: () => ({ remove() {} }), addEventListener() {} }, addEventListener() {}, localStorage: { getItem: () => null, setItem() {} },
       fetch: () => new Promise(r => { answer = r; }), window: {} };
     require('vm').runInNewContext(fs.readFileSync('pc-ui.js', 'utf8'), ctx);
+    // gear check: a tier that is too low doesn't count, and it is scored against what one item can hold
+    { const c = { P: { max: 3 }, S: { max: 3 }, own: [{ key: 'P|life', tier: 3 }, { key: 'S|fire', tier: 5 }] }, g = w => { const r = ctx.window.PC.gearScore(c, w); return [r.word, r.hits, r.most].join(); };
+      assert(g({ 'P|life': [3, 8], 'S|fire': [0, 8] }) === 'Perfect,2,2' && g({ 'P|life': [2, 8], 'S|fire': [0, 8] }) === 'Good,1,2' && g({ 'P|mana': [0, 8] }) === 'Not for you,0,1', 'gear check verdicts');
+      assert(g(Object.fromEntries(['P|life', 'P|a', 'P|b', 'P|c', 'P|d'].map(k => [k, [0, 8]]))) === 'Weak,1,3', 'gear check counts what an item can hold'); }
+    // the chance of a wanted modifier follows the tier you accept, and only counts tiers the item can roll
+    { const m = { tier: 2, chance: 9, tiers: [[80, '', null], [60, '', 2], [40, '', 3], [1, '', 4]] }, at = t => ctx.window.PC.chanceAt(m, t);
+      assert.deepStrictEqual([0, 2, 3, 4, 1].map(at), [9, 2, 5, 9, null], 'a better tier has a lower chance'); }
     const PC = ctx.window.PC || ctx.PC, fail = msg => answer({ ok: false, json: async () => ({ error: msg }) });
     el.innerHTML = '<div class="pc-val">item A</div>'; el._pcItem = 'A';
     const b = PC.check(el, { text: 'B' }); assert(!el.innerHTML.includes('item A'), 'a new item clears the last one at once');

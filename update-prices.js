@@ -435,6 +435,18 @@ const refreshAnoints = (gameTime, log) => refreshPage('Anoint recipes', ANOINTS_
 const refreshEssences = (gameTime, names, log) => refreshPage('Essences', ESSENCES_FILE, './essence-data.js',
   async (E, page) => { const r = E.build(page, names); return [E.toJs(r, 'fetched by Lootsmith'), r.length]; }, gameTime, log);
 
+// The price check's modifier list, made by the website's job (tools/build-mod-pools.js) daily and after a game patch.
+async function refreshMods(log) {
+  const { MODS_FILE, goodPools } = require('./pricecheck.js');
+  try { if (Date.now() - fs.statSync(MODS_FILE).mtimeMs < 3 * 3600 * 1000) return; } catch {}
+  try {
+    const res = await fetch('https://lootsmith.app/app/data/mods.json', { signal: AbortSignal.timeout(30000), headers: { 'user-agent': 'Lootsmith/1.0 (loot filter and price check tool)' } });
+    if (!res.ok) throw new Error(res.status + ' from lootsmith.app');
+    const text = await res.text(), p = JSON.parse(text); if (!goodPools(p)) throw new Error('looks wrong');
+    exchange.writeSafe(MODS_FILE, text); log(`  Modifiers: ${p.mods.length}, made ${p.built.slice(0, 10)}`);
+  } catch (e) { log(`  Modifiers: kept old (${e.message})`); }
+}
+
 // gameTime: when the game's files last changed on this PC (a patch); the trade item list must be newer than that.
 async function refresh(league, log = console.log, gameTime = 0) {
   const old = parseData() || {}; // its own copy: it is changed below
@@ -459,7 +471,7 @@ async function refresh(league, log = console.log, gameTime = 0) {
   catch (e) { log('Exchange prices: kept market prices (' + e.message + ')'); }
   let names = []; try { names = Object.values(JSON.parse(fs.readFileSync(IDS_FILE, 'utf8'))); } catch {} // every item name the game knows
   db.gameNames = await liveNames(names, Math.max(0, Math.min(3 * 3600 * 1000, gameTime ? Date.now() - gameTime : Infinity)), log);
-  await refreshAnoints(gameTime, log); await refreshEssences(gameTime, db.gameNames || [], log);
+  await refreshAnoints(gameTime, log); await refreshEssences(gameTime, db.gameNames || [], log); await refreshMods(log);
   try { const nr = JSON.parse(fs.readFileSync(INFO_FILE, 'utf8')).__uniques || {}; for (const u of db.uniques || []) if (nr[u.name]?.nr) u.nr = 1; } catch {} // can't be chanced
   // Item pictures: the game's own art (RePoE export) wherever it exists, rather than the market site's copies.
   if (art) for (const c of db.categories || []) for (const it of c.items) if (art[it.name]) it.icon = 'https://repoe-fork.github.io/poe2/' + art[it.name];
@@ -473,5 +485,5 @@ async function refresh(league, log = console.log, gameTime = 0) {
 // Leagues with market data, current one first (documented endpoint).
 async function leagueList() { return (await get(`${API}/economy/leagues`)).map(l => l.id); }
 
-module.exports = { keywords, liveNames, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, INFO_VERSION, infoStale, leagueList, useExchange, curatedTiers, toExalted, refresh, parseNeverSink, strictnessData, readOld, dataFile, readHistory, recordHistory };
+module.exports = { refreshMods, keywords, liveNames, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, INFO_VERSION, infoStale, leagueList, useExchange, curatedTiers, toExalted, refresh, parseNeverSink, strictnessData, readOld, dataFile, readHistory, recordHistory };
 if (require.main === module) refresh(process.argv[2]).catch(e => console.log('Could not update, keeping the old data: ' + e.message));

@@ -39,6 +39,7 @@ async function run(out) {
       fs.writeFileSync(path.join(out, file), body);
       console.log('wrote', file, (body.length / 1024).toFixed(0) + ' KB');
     }
+    await require('./build-mod-pools.js').forSite(path.join(out, 'data/mods.json'), work); // the modifier list the app downloads
   } finally {
     srv.kill(); await gone;
     if (!kept) try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 5 }); } catch (e) { console.log('temp folder left behind:', e.message); }

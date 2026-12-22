@@ -109,12 +109,50 @@
     /* what can still roll: closed until asked for, then a list that scrolls inside its own box */
     .pc-can { margin:4px 2px 0; border:1px solid #6a5232; border-radius:6px; background:#16120e; overflow:hidden; font:12px var(--text); }
     .pc-can input { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid #3a2e1c; padding:5px 8px; background:#0e0b08; color:#f0e6d8; font:500 12px var(--text); outline:none; }
-    .pc-can > div { max-height:230px; overflow-y:auto; }
+    .pc-can > div { max-height:300px; overflow-y:auto; }
     .pc-can h4 { position:sticky; top:0; display:flex; justify-content:space-between; margin:0; padding:4px 8px; background:#1d1610; font:700 12.5px var(--display); letter-spacing:.04em; }
-    .pc-can h4.P { color:#f0d270; } .pc-can h4.S { color:#93bdf2; } .pc-can h4 small { font:400 11px var(--text); letter-spacing:0; color:#a8987a; }
+    .pc-can h4.P { color:#f0d270; } .pc-can h4.S { color:#8fd68c; } .pc-can h4 small { font:400 11px var(--text); letter-spacing:0; color:#a8987a; }
     .pc-can ul { list-style:none; margin:0; padding:0; }
     .pc-can li { display:flex; justify-content:space-between; gap:10px; padding:3px 8px; color:#d8d4dc; } .pc-can li:hover { background:#2a1f14; }
     .pc-can li b { flex:none; color:#e8dcc0; } .pc-can li i { font-style:normal; font-weight:400; color:#8f8474; }
+    .pc-can li em { display:inline-block; min-width:52px; margin-left:8px; text-align:right; font-style:normal; font-weight:500; color:#c9b27c; }
+    .pc-can > small { display:block; padding:4px 8px; border-bottom:1px solid #3a2e1c; color:#a8987a; font:11px/1.35 var(--text); }
+    .pc-star { flex:none; width:22px; height:20px; padding:0; border-radius:5px; border:1px solid var(--line); background:#ffffff08; color:#8f8474; font-size:13px; line-height:1; cursor:pointer; }
+    .pc-star:hover { color:#f0d270; border-color:#8a6a36; } .pc-star.on { color:#f0d270; border-color:#8a6a36; background:#3a2a10; }
+    .pc-verdict { display:flex; align-items:baseline; gap:10px; color:#cfc4ae; font:13px/1.35 var(--text); } .pc-verdict b { flex:none; font:700 21px var(--display); letter-spacing:.03em; color:#e6c98d; }
+    .pc-verdict.great b { color:#9fd07a; } .pc-verdict.good b { color:#f0d270; } .pc-verdict.weak b { color:#d8937f; }
+    .pc-sec .room { margin-left:auto; font:500 12px var(--text); font-style:normal; letter-spacing:0; color:#c9b27c; }
+    .pc-gear { font:12.5px var(--text); border:1px solid #6a5232; border-radius:6px; background:#16120e; overflow:hidden; }
+    .pc-hint { margin:4px 2px; font:12px/1.4 var(--text); color:#a8987a; }
+    .pc-worn { margin-top:6px; border:1px solid #6a5232; border-radius:6px; background:#16120e; overflow:hidden; font:12.5px var(--text); } .pc-worn > div { display:grid; grid-template-columns:1fr 62px 16px 62px 60px; gap:2px; align-items:center; padding:3px 10px; color:#d8d4dc; border-top:1px solid #2a2118; }
+    .pc-worn span { text-align:right; min-width:0; } .pc-worn span:first-child { text-align:left; } .pc-worn i { font-style:normal; text-align:center; color:#7d7060; } .pc-worn .hd { border:0; background:#1e1410; color:#a8987a; font-size:11.5px; } .pc-worn .tot { font-weight:700; } .pc-worn .up { color:#9fd07a; font-weight:700; } .pc-worn .dn { color:#e88672; font-weight:700; }
+    .mg-top { display:flex; align-items:center; gap:11px; min-height:52px; padding:7px 12px; border:1px solid #8a6a36; border-radius:6px; background:#1c140c; font:12.5px/1.4 var(--text); color:#cfc4ae; } .mg-top img { height:36px; max-width:60px; object-fit:contain; } .mg-top > div { flex:1; min-width:0; } .mg-top div > b { display:block; font:700 15px var(--display); }
+    .mg-top b.r, .mg-card.r h4 { color:#ffff77; } .mg-top b.m, .mg-card.m h4 { color:#8f8fff; } .mg-top b.u, .mg-card.u h4 { color:#e08a4a; } .mg-who { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 2px; font:12.5px var(--text); color:#a8987a; } .mg-who b { color:#e8dcc0; }
+    .mg-sets { display:flex; align-items:center; gap:7px; margin:0 0 8px; font:500 12.5px var(--text); color:#a8987a; } .mg-sets button { padding:2px 13px; border-radius:999px; border:1px solid #6a5232; background:#16120e; color:#e8dcc0; font-weight:600; cursor:pointer; } .mg-sets button.on { background:linear-gradient(#a85a28,#6e3414); border-color:#e0a13f; color:#fff; }
+    .mg { display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(5,56px); gap:8px; grid-template-areas:"w w . h h . o o" "w w . h h . o o" "w w a b b r2 o o" "g g r1 b b bo bo bo" "g g be b b bo bo bo"; }
+    .mg-box { position:relative; display:grid; place-items:center; min-width:0; min-height:0; padding:0; border:1px solid #6a5232; border-radius:4px; background:radial-gradient(circle at 50% 40%,#241c14,#0c0a08); box-shadow:inset 0 0 14px #000,0 0 0 1px #000; overflow:hidden; color:#a8987a; cursor:default; } .mg-box:hover { border-color:#c29a55; }
+    .mg-box img { position:absolute; inset:5% 8% 12%; width:84%; height:83%; object-fit:contain; } .mg-box.two img { opacity:.25; } .mg-box span { padding:4px 4px 14px; font:600 11px var(--text); color:#e8dcc0; } .mg-box i { position:absolute; left:0; right:0; bottom:1px; text-align:center; font:500 10.5px var(--text); font-style:normal; text-shadow:0 0 3px #000,0 0 3px #000; } .mg-box.e i { top:0; bottom:0; display:grid; place-items:center; color:#8a7d6b; }
+    .mg-box .mg-so { position:absolute; inset:0 0 12px; padding:0; display:flex; flex-flow:column wrap; align-content:center; align-items:center; justify-content:center; gap:4px; pointer-events:none; } .mg-so b { position:relative; display:grid; place-items:center; width:27px; height:27px; border-radius:50%; background:radial-gradient(circle,#241a12 45%,#0a0705); box-shadow:0 0 0 1.5px #9a7a45,0 0 0 2.5px #000,0 2px 6px #000; } .mg-box .mg-so img { position:static; width:23px; height:23px; }
+    .mg-so b.j { border-radius:6px; transform:rotate(45deg); width:22px; height:22px; margin:5px; background:conic-gradient(from 45deg,#d9e6f2,#7f9ab5,#4a6079,#a9c0d6,#d9e6f2); }
+    .mg-box em { position:absolute; top:4px; right:4px; width:8px; height:8px; border-radius:50%; background:#d8937f; box-shadow:0 0 0 1px #000; } .mg-box em.good { background:#f0d270; } .mg-box em.great { background:#9fd07a; } .mg-box.sel { border-color:#f6e2a8; box-shadow:0 0 0 1px #f6e2a8; }
+    .mg-box.lit { border:2px solid #f0a04a; box-shadow:0 0 16px #e0832f99,inset 0 0 18px #e0832f55; cursor:pointer; } .mg-box.lit i { color:#f6e2a8; } .mg-box.lit:hover { border-color:#ffd08a; } .mg-low { display:flex; gap:6px; justify-content:center; margin-top:9px; } .mg-low .mg-box { width:50px; height:50px; } .mg-low u { width:18px; }
+    .mg-pop { position:fixed; z-index:9998; width:290px; pointer-events:none; } .mg-pop .mg-card { box-shadow:0 10px 28px #000e; }
+    .mg-card { padding:9px 12px; border:1px solid #8a6a36; border-radius:4px; background:#120e0b; font:12.5px/1.45 var(--text); color:#d8d4dc; } .mg-card h4 { margin:0; font:700 16px var(--display); color:#e8e0d0; } .mg-card p { margin:2px 0 0; color:#a8987a; font-size:12px; } .mg-card p.bad { color:#e88672; font-weight:700; } .mg-card p.great { color:#9fd07a; } .mg-card p.good { color:#f0d270; } .mg-card p.weak { color:#d8937f; } .mg-card p.at { margin-top:6px; }
+    .mg-card dl, .mg-tot dl { margin:7px 0 0; padding-top:6px; border-top:1px solid #3a2e1c; } .mg-card dl div, .mg-tot dl div { display:flex; justify-content:space-between; gap:10px; } .mg-card dt, .mg-tot dt { color:#b8ab95; } .mg-card dd, .mg-tot dd { margin:0; font-weight:700; color:#f0e6d8; }
+    .mg-card ul { list-style:none; margin:7px 0; padding:6px 0; border:solid #3a2e1c; border-width:1px 0; } .mg-card li { display:flex; align-items:baseline; gap:7px; padding:1px 0; } .mg-card li b { flex:none; min-width:24px; padding:0 4px; border-radius:3px; background:#ffffff12; color:#a8987a; font:700 10.5px/16px var(--text); text-align:center; } .mg-card li span { flex:1; min-width:0; } .mg-card li small { color:#8a7d6b; } .mg-card li em { font-style:normal; color:#c9b27c; }
+    .mg-card li.P { color:#f0d270; } .mg-card li.S { color:#8fd68c; } .mg-card li.R { color:#93bdf2; } .mg-card li.P b { background:#dcc05e; color:#0f0d10; } .mg-card li.S b { background:#86bd7c; color:#0f0d10; } .mg-card li.R b { background:#86a9cf; color:#0f0d10; }
+    .mg-page { display:grid; grid-template-columns:minmax(0,430px) minmax(260px,1fr) minmax(210px,280px); gap:22px; align-items:start; } .mg-page .mg-box { cursor:pointer; } .mg-page [data-drop] { margin-top:10px; } .mg-page .mg-card { font-size:14px; } .mg-tot h4 { margin:0; font:700 15px var(--display); color:#fff4e0; } .mg-tot { font:14px/1.6 var(--text); } @media (max-width:1250px) { .mg-page { grid-template-columns:minmax(0,430px) 1fr; } }
+    .pc-add { position:relative; } .pc-add input { width:100%; box-sizing:border-box; padding:6px 9px; border:1px solid #8a6a36; border-radius:6px; background:#0e0b08; color:#f0e6d8; font:500 12.5px var(--text); outline:none; } .pc-add input:focus { border-color:#e0832f; }
+    .pc-add ul { position:absolute; z-index:5; left:0; right:0; top:calc(100% + 2px); max-height:240px; overflow-y:auto; margin:0; padding:0; list-style:none; border:1px solid #8a6a36; border-radius:6px; background:#16120e; box-shadow:0 8px 20px #000c; font:12px var(--text); }
+    .pc-add ul[hidden] { display:none; } .pc-add li { display:flex; align-items:center; gap:8px; padding:3px 8px; color:#d8d4dc; cursor:pointer; } .pc-add li:hover { background:#2a1f14; } .pc-add li > span { flex:1; min-width:0; }
+    .pc-add li i { flex:none; width:12px; font:700 12px var(--text); } .pc-add li i.P { color:#f0d270; } .pc-add li i.S { color:#8fd68c; } .pc-add ul p { margin:0; padding:5px 8px; color:#9a8f80; }
+    .pc-gear h4 { margin:0; padding:4px 8px; background:#1d1610; font:700 12.5px var(--display); letter-spacing:.04em; color:#e0c48a; }
+    .pc-gear ul { list-style:none; margin:0; padding:0; } .pc-gear li { display:flex; align-items:center; gap:8px; padding:3px 8px; color:#d8d4dc; } .pc-gear li > span:nth-child(2) { flex:1; min-width:0; }
+    .pc-gear li small { color:#a8987a; font-size:11px; } .pc-gear li.ok { color:#9fd07a; } .pc-gear li.low small { color:#e59a84; } .pc-gear li.miss { color:#a8987a; }
+    .pc-gear .gt { flex:none; display:flex; align-items:center; gap:4px; color:#c9b27c; } .pc-gear .gt i { min-width:74px; text-align:center; font-style:normal; }
+    .pc-gear .gt button { width:18px; height:18px; padding:0; border-radius:4px; border:1px solid var(--line); background:#ffffff08; color:#e8dcc0; line-height:1; cursor:pointer; } .pc-gear .gt button:disabled { opacity:.35; cursor:default; }
+    .pc-gear p { margin:0; padding:5px 8px; color:#a8987a; font-size:11px; line-height:1.35; }
+    .pc-can li { align-items:center; } .pc-can li > span { flex:1; min-width:0; }
     .pc-can p { margin:0; padding:5px 8px; color:#9a8f80; }
     .pc-more:disabled { cursor:default; color:#a8987a; border-color:#3a2e1c; background:#16120e; }
     .pc-seg button.on { background:linear-gradient(#74401c, #4a260e); color:#f8eee4; box-shadow:inset 0 0 0 1px #e8985877; }
@@ -132,7 +170,7 @@
     .pc-r.na { cursor:default; opacity:.5; }
     .pc-r .tx { flex:1; min-width:0; line-height:1.25; }
     .pc-r .tg { flex:none; min-width:24px; padding:0 4px; text-align:center; font:700 10.5px/16px var(--text); border-radius:4px; color:#0f0d10; background:#5d5866; }
-    .pc-r .tg.P { background:#d08770; } .pc-r .tg.S { background:#86a9cf; } .pc-r .tg.t1 { box-shadow:0 0 0 1.5px var(--gold-hi); } .pc-r .tg.x { background:#ffffff12; color:var(--ash); }
+    .pc-r .tg.P { background:#dcc05e; } .pc-r .tg.S { background:#86bd7c; } .pc-r .tg.R { background:#86a9cf; } .pc-r .tg.t1 { box-shadow:0 0 0 1px #14110e, 0 0 0 2.5px var(--gold-hi); } .pc-r .tg.x { background:#ffffff12; color:var(--ash); }
     .pc-r .roll { position:absolute; left:42px; right:110px; bottom:1px; height:2px; border-radius:2px; background:#ffffff08; overflow:hidden; }
     .pc-r .roll b { display:block; height:100%; background:linear-gradient(90deg, #5a4a2c, var(--gold-hi)); }
     .pc-rg { flex:none; display:flex; border-radius:6px; overflow:hidden; box-shadow:inset 0 0 0 1px #ffffff14; }
@@ -164,7 +202,7 @@
     .pc-r .pv.aug { color:var(--mod); }
     .pc-r.on .pv { color:#fff; } .pc-r.on .pv.aug { color:#fff; }
     /* selected text by modifier type: prefix yellow, suffix blue, rune green (the ember fill shows it is on) */
-    .pc-r.on.af-P { color:#f0d270; } .pc-r.on.af-S { color:#93bdf2; } .pc-r.on.af-R { color:#8fd68c; }
+    .pc-r.on.af-P { color:#f0d270; } .pc-r.on.af-S { color:#8fd68c; } .pc-r.on.af-R { color:#93bdf2; }
     .pc-lf { display:flex; flex-wrap:wrap; align-items:center; gap:4px 7px; color:var(--ash); font-size:11px; }
     .pc-lf .pc-seg button { padding:1px 6px; }
     /* waystone: its bonuses, and its modifiers with the ones you avoid marked */
@@ -187,12 +225,13 @@
     .pc-r[hidden] + .pc-split, .pc-split:has(+ .pc-r[hidden]) { display:none; } /* no divider while its rune line is hidden */
     /* 4. the hidden-lines switch: a solid gilt-edged pill so it is easy to spot */
     .pc-more { align-self:flex-start; padding:2px 11px; border-radius:999px; border:1px solid #8a6a36; background:#16120e; color:#e8dcc0; font-size:12px; font-weight:600; cursor:pointer; box-shadow:0 0 0 1px #000; }
+    .pc-mores { display:flex; gap:8px; } .pc-mores:empty { display:none; }
     .pc-more:hover { color:#fff; border-color:#e0832f; background:linear-gradient(90deg, #3a1e0c, #16120e); }
     /* 3. pop-ups: a small framed stone plaque like the panel */
     .pc-tip { position:fixed; z-index:9999; pointer-events:none; max-width:240px; padding:5px 11px 6px; border:1px solid #8a6a36; border-radius:2px; background:linear-gradient(#1d1610, #0e0b08);
       box-shadow:0 0 0 1px #000, 0 0 0 3px #1a140d, 0 0 0 4px #c29a5566, 0 8px 18px #000d; color:#e8dcc0; font-size:12px; line-height:1.3; }
     .pc-tip b { display:block; font:700 13.5px var(--display, serif); letter-spacing:.04em; color:#f6e2a8; }
-    .pc-tip b.P { color:#e6a088; } .pc-tip b.S { color:#9cc0e6; }
+    .pc-tip b.P { color:#f0d270; } .pc-tip b.S { color:#8fd68c; } .pc-tip b.R { color:#93bdf2; }
     .pc-tip small { white-space:pre-line; display:block; margin-top:1px; color:#a8987a; font-size:11px; }
 
     /* actions */
@@ -246,11 +285,11 @@
   });
 
   // the mouse leaving, another window, a scroll or a redraw: the pop-up's owner is no longer under the mouse
-  const dropTip = () => tip.remove();
+  const dropTip = () => { tip.remove(); pop.remove(); };
   document.addEventListener('mouseleave', dropTip); document.addEventListener('scroll', dropTip, true); addEventListener('blur', dropTip);
 
-  async function post(body) {
-    const r = await fetch('/api/price', { method: 'POST', headers: { 'x-lootsmith-token': TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  async function post(body, url = '/api/price') {
+    const r = await fetch(url, { method: 'POST', headers: { 'x-lootsmith-token': TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Lootsmith is not running. Start it with Launch.bat.'); return j;
   }
 
@@ -258,7 +297,7 @@
   // back once no box has it; moving from one box to another keeps it. A redraw removes the boxes, so it lets go at once.
   let hold = 0; const typing = on => Promise.resolve(window.lootsmith?.typing?.(on));
   const takeKeys = box => { hold++; return typing(true).then(() => { if (box.isConnected) box.focus(); else typing(false); }); };
-  const freeKeys = () => { const h = hold; setTimeout(() => { if (h === hold && !(document.hasFocus() && document.activeElement?.matches('.pc-bx, .pc-pick input, .pc-can input'))) typing(false); }); };
+  const freeKeys = () => { const h = hold; setTimeout(() => { if (h === hold && !(document.hasFocus() && document.activeElement?.matches('.pc-bx, .pc-pick input, .pc-can input, .pc-add input'))) typing(false); }); };
   const dropKeys = () => { hold++; typing(false); dropTip(); };
 
   async function check(el, body, opts = {}) {
@@ -266,7 +305,7 @@
     // Only a new search of the item already shown keeps its panel; a different item never shows the last one's result.
     const key = body.text || body.name + '|' + body.type, seq = el._pcSeq = (el._pcSeq || 0) + 1;
     const old = el._pcItem === key && el.querySelector('.pc-val');
-    if (el._pcItem !== key) swapMode = canOpen = false; // Swap starts off and "Can still roll" closed for every new item
+    if (el._pcItem !== key) swapMode = false; // Swap starts off for every new item
     el._pcItem = key; el._pcBusy = true;
     const goBtn = () => el.querySelector('[data-go]');
     if (old) { old.classList.add('dim'); if (goBtn()) goBtn().disabled = true; } else dropKeys(), el.innerHTML = `<div class="pc"><p class="pc-msg">Asking the trade site…</p></div>`;
@@ -333,19 +372,182 @@
       ${mods.some(m => !BONUS.test(m.text)) ? '<div class="wn">Click ⚠ to mark a modifier you avoid. Lootsmith warns you whenever a waystone has one.</div>' : ''}
     </div>`;
   }
-  // runes, then implicits and enchants, then everything else, with a line between each group
-  // What can still roll (r.roll, worked out on this PC: no trade site search). Hover a line for its tiers.
-  let canOpen = false;
-  function canBlock(it, c) {
-    const free = s => Math.max(0, c[s].max - c[s].used), say = (n, w) => n ? `${n} ${w}${n > 1 ? 'es' : ''}` : '';
-    const room = [say(free('P'), 'prefix'), say(free('S'), 'suffix')].filter(Boolean).join(', '), sum = room ? room + (c.asRare ? ' once Rare' : ' free') : 'no free slots';
-    if (c.locked) return `<button class="pc-more" disabled>Can still roll: nothing, ${esc(c.locked.toLowerCase())} items can’t be changed</button>`;
-    const range = t => (t.match(/\(-?[\d.]+--?[\d.]+\)%?|\d[\d.]*%?/g) || [t]).join(', ');
-    const side = (s, name) => `<section><h4 class="${s}">${name}<small>${c[s].used} of ${c[s].max} used, best tier at item level ${it.ilvl}</small></h4><ul>${c[s].list.map(m =>
-      `<li data-tip="${esc(`${s}|${m.text.replace(/\n/g, ' / ')}|${m.tiers.map(([lvl, t], i) => `T${i + 1}: ${range(t)}, needs item level ${lvl}`).join('\n')}`)}"><span>${esc(m.text.replace(/\n/g, ' / '))}</span><b>T${m.tier} <i>of ${m.tiers.length}</i></b></li>`).join('')}</ul></section>`;
-    return `<button class="pc-more" data-can aria-expanded="${canOpen}"><span>${canOpen ? '▴' : '▾'}</span> Can still roll: ${sum}</button>
-      <div class="pc-can" ${canOpen ? '' : 'hidden'}><input placeholder="Search what can roll…" aria-label="Search what can roll" spellcheck="false" maxlength="60"><div>${side('P', 'Prefixes')}${side('S', 'Suffixes')}<p hidden>No modifier matches.</p></div></div>`;
+  // ---- gear check window: how good an item is for you, and what it can still roll ----
+  // The modifiers you want on each kind of item, kept with the app's other choices.
+  // { 'Rings': { key: [the tier it must be or better (0 = any), how many tiers it has, its text] } }
+  const wants = () => { try { const w = JSON.parse(localStorage.getItem('lootsmith.wants')); if (w && typeof w === 'object' && !Array.isArray(w)) return w; } catch {} return {}; };
+  // How good the item is for you: what it has of the most it could have (a Rare can't hold ten modifiers you marked)
+  function gearScore(c, want) {
+    const own = new Map(c.own.map(o => [o.key, o])), met = k => own.has(k) && (!want[k][0] || (own.get(k).tier || 99) <= want[k][0]);
+    const keys = Object.keys(want), most = ['P', 'S'].reduce((n, s) => n + Math.min(c[s].max, keys.filter(k => k[0] === s).length), 0), hits = keys.filter(met).length, part = hits / most;
+    return { met, most, hits, word: hits >= most ? 'Perfect' : part >= 0.75 ? 'Great' : part >= 0.5 ? 'Good' : hits ? 'Weak' : 'Not for you', cls: part >= 0.75 ? 'great' : part >= 0.5 ? 'good' : 'weak' };
   }
+  const flat = t => t.replace(/\n/g, ' / '), noNumbers = t => t.replace(/\(-?[\d.]+--?[\d.]+\)|\d+(\.\d+)?/g, '#');
+  const starTip = on => on ? 'You want this one. Click to unmark it' : 'Mark this as a modifier you want';
+  const starBtn = (on, key, of, text) => `<button class="pc-star${on ? ' on' : ''}" data-want="${esc(key)}" data-of="${of}" data-text="${esc(noNumbers(text))}" aria-pressed="${on}" title="${starTip(on)}">${on ? '★' : '☆'}</button>`;
+  const free = (c, s) => c.locked ? 0 : Math.max(0, c[s].max - c[s].used);
+  const pct = (c, v) => v == null ? '' : (c.odds === 'about' ? '≈ ' : '') + (v < 0.1 ? 'under 0.1' : v < 10 ? v.toFixed(1) : Math.round(v)) + '%';
+  function verdict(it, c, want) {
+    const n = Object.keys(want).length, g = n && gearScore(c, want);
+    return `<div class="pc-val pc-verdict ${n && c.own.length ? g.cls : ''}" data-verdict>${!n ? `<b>No list yet</b><span>Mark the modifiers you want on ${esc(it.cls)}. Every one you check is then rated by them.</span>`
+      : !c.own.length ? `<b>Nothing on it yet</b><span>You want ${n} modifier${n > 1 ? 's' : ''} on ${esc(it.cls)}.</span>`
+      : `<b>${g.word}</b><span>${g.hits} of ${g.most} you want${n > g.most ? `, the most it can hold of the ${n} you marked` : ''}</span>`}</div>`;
+  }
+  // the chance of getting it at the tier you accept (0 = any) or better; null when it isn't known
+  function chanceAt(m, t) {
+    if (!t) return m.chance;
+    const p = m.tiers.slice(m.tier - 1, t).map(x => x[2]); return p.length && p.every(x => x != null) ? p.reduce((a, b) => a + b, 0) : null;
+  }
+  function wantList(it, c, want) {
+    const g = gearScore(c, want), have = new Set(c.own.map(o => o.key)), next = new Map(['P', 'S'].filter(s => free(c, s)).flatMap(s => c[s].list.map(m => [m.key, m])));
+    const tier = k => { const [t, of] = want[k]; return of > 1 ? `<span class="gt"><button data-tier="1" data-key="${esc(k)}" title="Accept a lower tier" ${t ? '' : 'disabled'}>−</button><i>${t === 1 ? 'T1 only' : t ? `T${t} or better` : 'any tier'}</i><button data-tier="-1" data-key="${esc(k)}" title="Ask for a better tier" ${t === 1 ? 'disabled' : ''}>+</button></span>` : ''; };
+    const row = o => { const on = o.key in want, ok = on && g.met(o.key);
+      return `<li class="${ok ? 'ok' : on ? 'low' : ''}">${starBtn(on, o.key, o.of, o.text)}<span>${ok ? '✓ ' : ''}${esc(flat(o.text))}${o.tier ? ` <small>T${o.tier}${on && !ok ? ', too low' : ''}</small>` : ''}</span>${on ? tier(o.key) : ''}</li>`; };
+    const missing = Object.entries(want).filter(([k]) => !have.has(k)).map(([k, [t, of, text]]) => { const m = next.get(k), low = m && t && m.tier > t, p = m && !low ? chanceAt(m, t) : null; // low: its item level doesn't reach that tier
+      return `<li class="miss">${starBtn(true, k, of, text)}<span>${esc(flat(text))} <small>missing${low ? `, T${t} needs item level ${m.tiers[t - 1][0]}` : m ? `, can still roll${p != null ? ' (' + pct(c, p) + ')' : ''}` : ''}</small></span>${tier(k)}</li>`; });
+    const mine = [...c.own.filter(o => o.key in want).map(row), ...missing], rest = c.own.filter(o => !(o.key in want)).map(row);
+    return `<div class="pc-gear" data-wants>${mine.length ? `<ul>${mine.join('')}</ul>` : ''}${rest.length ? `<h4>${mine.length ? 'Also on this item' : 'On this item'}</h4><ul>${rest.join('')}</ul>` : ''}${mine.length || rest.length ? '' : '<p>Nothing marked yet. Add the modifiers you want below.</p>'}</div>`;
+  }
+  function canBlock(it, c, want) {
+    if (c.locked) return `<div class="pc-sec"><span>Can still roll</span></div><p class="pc-note">Nothing: ${esc(c.locked.toLowerCase())} items can’t be changed.</p>`;
+    const say = (n, w) => n ? `${n} ${w}${n > 1 ? 'es' : ''}` : '', room = [say(free(c, 'P'), 'prefix'), say(free(c, 'S'), 'suffix')].filter(Boolean).join(', ');
+    const range = t => (t.match(/\(-?[\d.]+--?[\d.]+\)%?|\d[\d.]*%?/g) || [t]).join(', ');
+    const odds = { exact: '% is the chance that the next random modifier is this one, at any tier.', about: '≈ is roughly the chance that the next random modifier is this one, at any tier. A few chances (?) aren’t known yet.', unknown: 'The chances aren’t known for this item yet.' }[c.odds];
+    const side = (s, name) => `<section><h4 class="${s}">${name}<small>${c[s].used} of ${c[s].max} used, best tier at item level ${it.ilvl}</small></h4><ul>${c[s].list.map(m =>
+      `<li data-tip="${esc(`${s}|${flat(m.text)}|${m.tiers.map(([lvl, t, p], i) => `T${i + 1}: ${range(t)}, needs item level ${lvl}${p == null ? '' : ', ' + pct(c, p)}`).join('\n')}`)}"><span>${esc(flat(m.text))}</span><b>T${m.tier} <i>of ${m.tiers.length}</i>${/exact|about/.test(c.odds) && free(c, s) ? `<em>${pct(c, m.chance) || '?'}</em>` : ''}</b>${starBtn(m.key in want, m.key, m.tiers.length, m.tiers[0][1])}</li>`).join('')}</ul></section>`;
+    return `<div class="pc-sec"><span>Can still roll</span><em class="room">${room ? room + (c.asRare ? ' once Rare' : ' free') : 'no free slots'}</em></div>
+      <div class="pc-can"><input placeholder="Search what can roll…" aria-label="Search what can roll" spellcheck="false" maxlength="60">${odds ? `<small>${odds}</small>` : ''}<div>${side('P', 'Prefixes')}${side('S', 'Suffixes')}<p hidden>No modifier matches.</p></div></div>`;
+  }
+  // ---- compared with what you wear (r.worn: one entry for each saved item of its kind) ----
+  function wornBlock(r, want) {
+    if (!r.worn?.length) return r.wearable ? `<p class="pc-hint">To compare it with yours, hover the one you’re wearing and press ${esc(r.mineKey)}.</p>` : '';
+    const at = Math.min(r.at || 0, r.worn.length - 1), w = r.worn[at], n = Object.keys(want).length, score = c => c && n ? gearScore(c, want) : null, a = score(w.roll), b = score(r.roll);
+    const rows = [...w.rows, ...(a && b ? [{ label: 'Modifiers you want', a: `${a.hits} of ${a.most}`, b: `${b.hits} of ${b.most}`, d: b.hits === a.hits ? 'same' : (b.hits > a.hits ? '+' : '−') + Math.abs(b.hits - a.hits), good: b.hits === a.hits ? null : b.hits > a.hits, total: true }] : [])];
+    return `<div class="pc-sec"><span>Compared with ${esc(w.slot)}</span>${r.worn.length > 1 ? `<span class="pc-seg">${r.worn.map((x, i) => `<button data-wornat="${i}" class="${i === at ? 'on' : ''}" title="${esc(x.name)}">${esc(x.slot)}</button>`).join('')}</span>` : ''}</div>
+      ${w.same ? '<p class="pc-hint">This is the one you saved.</p>' : `<div class="pc-worn"><div class="hd"><span>${esc(w.name)}</span><span>yours</span><i></i><span>this one</span><span></span></div>${rows.map(x =>
+        `<div class="${x.total ? 'tot' : ''}"><span>${esc(flat(x.label))}</span><span>${esc(x.a)}</span><i>→</i><span>${esc(x.b)}</span><span class="${x.good == null ? '' : x.good ? 'up' : 'dn'}">${esc(x.d)}</span></div>`).join('')}</div>${w.note ? `<p class="pc-hint">${esc(w.note)}</p>` : ''}`}`;
+  }
+  // ---- My gear: the items you say you wear, laid out like the inventory ----
+  let mineSet = 1, mineSel = null; // the weapon set on show; the box picked on the Character page
+  const ROMAN = ['', 'I', 'II', 'III'], NAMES = { h: 'Helmet', b: 'Body armour', a: 'Amulet', r1: 'Ring 1', r2: 'Ring 2', g: 'Gloves', be: 'Belt', bo: 'Boots', w: 'Weapon', o: 'Offhand' }, IDS = { h: 'helmet', b: 'body', a: 'amulet', r1: 'ring1', r2: 'ring2', g: 'gloves', be: 'belt', bo: 'boots' };
+  const LOW = [['life', 'Life flask'], ['mana', 'Mana flask'], null, ['charm1', 'Charm 1'], ['charm2', 'Charm 2'], ['charm3', 'Charm 3']], slotName = id => /^[wo]\d$/.test(id) ? `${id[0] === 'w' ? 'Weapon' : 'Offhand'}, set ${ROMAN[id[1]]}` : NAMES[Object.keys(IDS).find(k => IDS[k] === id)] || LOW.find(x => x && x[0] === id)?.[1];
+  const scoreOf = v => { const w = wants()[v.cls]; return v.roll && w && Object.keys(w).length ? gearScore(v.roll, w) : null; };
+  const post2 = body => post(body, '/api/mygear'), who = s => s.char ? `<b>${esc(s.char)}</b>${s.cls ? `, level ${s.level} ${esc(s.cls)}` : ''}` : '<b>Your character</b>';
+  const sockets = v => v.sockets.in.length ? `<span class="mg-so">${v.sockets.in.map(x => x.jewel ? '<b class="j"></b>' : `<b>${x.icon ? `<img src="${esc(x.icon)}" alt="">` : ''}</b>`).join('')}</span>` : '';
+  // the same in words, for the item card
+  const socketLine = v => { const all = v.sockets.in, names = all.filter(x => x.name).map(x => x.name), count = n => names.filter(x => x === n).length, unknown = all.filter(x => x.rune).length, jewels = all.filter(x => x.jewel).length;
+    return [names.length && [...new Set(names)].map(n => (count(n) > 1 ? count(n) + ' × ' : '') + esc(n)).join(', ') + (v.sockets.sure ? '' : ' (most likely)'), unknown && `${unknown} rune socket${unknown > 1 ? 's' : ''}`, jewels && 'Jewel socket (the game’s copy doesn’t say which jewel)'].filter(Boolean).join('<br>'); };
+  function doll(s, lit = []) {
+    if (mineSet > s.sets) mineSet = 1;
+    const box = (id, name, area) => { const v = s.slots[id], on = lit.includes(id), two = !v && id[0] === 'o' && s.slots['w' + id[1]]?.two && s.slots['w' + id[1]], g = v && scoreOf(v);
+      return `<button class="mg-box${v ? '' : ' e'}${two ? ' two' : ''}${on ? ' lit' : ''}" data-slot="${id}" ${area ? `style="grid-area:${area}"` : ''} aria-label="${esc(slotName(id) + (v ? ': ' + v.name : ': empty') + (on ? '. Click to save the item here' : ''))}">${(v || two)?.icon ? `<img src="${esc((v || two).icon)}" alt="">` : v ? `<span>${esc(v.name)}</span>` : ''}${v ? sockets(v) : ''}${g ? `<em class="${g.cls}"></em>` : ''}<i>${name}</i></button>`; };
+    const sets = Array.from({ length: s.sets }, (_, i) => i + 1);
+    return `<div class="mg-sets"><span>Weapons</span>${sets.map(n => `<button data-set="${n}" class="${n === mineSet ? 'on' : ''}" aria-pressed="${n === mineSet}" title="Weapon set ${ROMAN[n]}">${ROMAN[n]}</button>`).join('')}</div>
+      <div class="mg">${box('w' + mineSet, NAMES.w, 'w')}${box('o' + mineSet, NAMES.o, 'o')}${Object.entries(IDS).map(([a, id]) => box(id, NAMES[a], a)).join('')}</div>
+      <div class="mg-low">${LOW.map(x => x ? box(x[0], x[1].replace(/ (flask|\d)$/, '')) : '<u></u>').join('')}</div>`;
+  }
+  function itemCard(v, slot) {
+    const g = scoreOf(v), tag = m => m.affix ? [m.affix, m.affix + (m.tier ?? '')] : m.type === 'rune' ? ['R', 'R'] : ['x', (m.type || '?')[0].toUpperCase()], group = m => m.type === 'rune' ? 0 : /implicit|enchant/.test(m.type) ? 1 : 2;
+    const mods = [...v.mods].sort((a, b) => group(a) - group(b));
+    return `<div class="mg-card ${RARITY[v.rarity] || 'n'}"><h4>${esc(v.name)}</h4><p>${[v.base && esc(v.base), v.ilvl && `item level ${v.ilvl}`, v.quality && `quality ${v.quality}%`, v.req && `needs level ${v.req}`].filter(Boolean).join(' · ')}</p>
+      ${v.props.length ? `<dl>${v.props.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : ''}
+      ${mods.length ? `<ul>${mods.map(m => { const [c, t] = tag(m); return `<li class="${c}"><b>${esc(t)}</b><span>${esc(m.text)}${/fractured|crafted|desecrated/.test(m.type) ? ` <em>${esc(m.type[0].toUpperCase() + m.type.slice(1))}</em>` : ''}</span>${m.range ? `<small>${esc(m.range)}</small>` : ''}</li>`; }).join('')}</ul>` : ''}
+      ${v.sockets.in.length ? `<p>${socketLine(v)}</p>` : ''}${v.corrupted ? '<p class="bad">Corrupted</p>' : ''}${g ? `<p class="${g.cls}"><b>${g.word}</b>, ${g.hits} of ${g.most} you want</p>` : ''}<p class="at">${esc(slotName(slot))}, saved ${new Date(v.at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>`;
+  }
+  const pop = document.createElement('div'); pop.className = 'mg-pop';
+  // hovering (or tabbing to) a box shows the item beside it
+  function hoverCards(root, s) {
+    const show = e => { const b = e.target.closest('[data-slot]'), id = b?.dataset.slot, v = id && s().slots[id]; if (!v) return pop.remove();
+      pop.innerHTML = itemCard(v, id); document.body.append(pop); const r = b.getBoundingClientRect(), left = r.left + r.width / 2 < innerWidth / 2 ? r.right + 8 : r.left - pop.offsetWidth - 8;
+      pop.style.left = Math.max(4, Math.min(innerWidth - pop.offsetWidth - 4, left)) + 'px'; pop.style.top = Math.max(4, Math.min(innerHeight - pop.offsetHeight - 4, r.top)) + 'px'; };
+    root.addEventListener('mouseover', show); root.addEventListener('focusin', show); root.addEventListener('mouseleave', () => pop.remove()); root.addEventListener('focusout', () => pop.remove());
+  }
+  // The pop-up over the game. text: the item just copied, or '' to only look.
+  async function mine(el, text) {
+    const seq = el._pcSeq = (el._pcSeq || 0) + 1; el._pcItem = 'mine|' + text; el._pcBusy = false; let s, said = '', undo = null;
+    dropKeys(); pop.remove(); if (!el.querySelector('.pc')) el.innerHTML = '<div class="pc"><p class="pc-msg">Opening your gear…</p></div>';
+    const paint = () => { if (seq !== el._pcSeq) return; pop.remove(); const it = s.item, lit = it ? it.slots : [], near = lit.filter(x => !/^[wo]\d$/.test(x) || +x[1] === mineSet);
+      el.innerHTML = `<div class="pc"><div class="mg-top">${it ? `${it.icon ? `<img src="${esc(it.icon)}" alt="">` : ''}<div><b class="${RARITY[it.rarity] || 'n'}">${esc(it.name)}</b><span>${near.length > 1 ? 'Where do you wear it? Click a lit box to save it.' : 'Click the lit box to save it.'}</span></div>`
+          : `<div><span>${said || `Hover something you’re wearing and press ${esc(s.key)} to save it.`}</span></div>${undo ? '<button class="pc-chip" data-undo>Undo</button>' : ''}`}</div>
+        <div class="mg-who"><span>${it ? 'Saving for' : 'Worn by'} ${who(s)}</span>${s.chars.length > 1 ? '<button class="pc-chip" data-who title="The game only tells Lootsmith who you’re playing when you level up or die">Change character</button>' : ''}</div>
+        ${doll(s, near)}</div>`; };
+    const act = async f => { try { const r = await f(); if (seq !== el._pcSeq) return; s = r; paint(); } catch (e) { if (seq !== el._pcSeq) return; if (s) { said = esc(e.message); undo = null; delete s.item; paint(); } else el.innerHTML = `<div class="pc"><p class="pc-note">${esc(e.message)}</p></div>`; } };
+    el.onclick = e => { if (seq !== el._pcSeq) return;
+      const set = e.target.closest('[data-set]'); if (set) { mineSet = +set.dataset.set; return paint(); }
+      if (e.target.closest('[data-who]')) { const next = s.chars[(s.chars.indexOf(s.char) + 1) % s.chars.length]; undo = null; return act(async () => { const r = await post2({ pick: next }); return s.item ? post2({ look: text }) : r; }); }
+      if (e.target.closest('[data-undo]')) { const u = undo; undo = null; said = 'Put back as it was.'; return act(() => post2({ slot: u.slot, text: u.was, char: u.char })); }
+      const b = e.target.closest('[data-slot].lit'); if (!b || !s.item) return;
+      const slot = b.dataset.slot, was = s.slots[slot], name = s.item.name, char = s.char;
+      act(async () => { const r = await post2({ slot, text, char }); said = `Saved <b>${esc(name)}</b> as ${esc(slotName(slot))}.${was ? ` It replaced ${esc(was.name)}.` : ''}`; undo = { slot, was: r.was, char }; text = ''; return r; }); };
+    if (!el._mg) { el._mg = true; hoverCards(el, () => el._mineState?.() || { slots: {} }); }
+    el._mineState = () => String(el._pcItem).startsWith('mine|') && s;
+    await act(() => text ? post2({ look: text }) : getMine());
+  }
+  async function getMine(char) { const r = await fetch('/api/mygear' + (char == null ? '' : '?char=' + encodeURIComponent(char)), { headers: { 'x-lootsmith-token': TOKEN } }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Lootsmith is not running.'); return j; }
+  // The card on the Character page: the same boxes, the picked item in full, and your gear added up
+  async function minePage(el, char) {
+    const seq = el._mgSeq = (el._mgSeq || 0) + 1; // a slow answer for the character you looked at before is dropped
+    let s; try { s = await getMine(char); } catch (e) { if (seq === el._mgSeq) el.innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
+    const paint = () => { if (seq !== el._mgSeq) return; if (!s.slots[mineSel]) mineSel = Object.keys(s.slots)[0] || null; pop.remove(); const v = s.slots[mineSel], tot = s.totals[mineSet - 1];
+      const held = document.activeElement?.closest?.('[data-slot], [data-set]')?.dataset;
+      el.innerHTML = `<div class="mg-page"><div>${doll(s)}</div><div>${v ? itemCard(v, mineSel) + '<button data-drop>Remove from My gear</button>' : `<p class="hint">Nothing saved yet. In game, hover something you’re wearing, press <b>${esc(s.key)}</b> and click its box. New items are then compared with it in the gear check.</p>`}</div>
+        <div class="mg-tot">${tot.length ? `<h4>Written on your gear, weapon set ${ROMAN[mineSet]}</h4><dl>${tot.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl><p class="hint">Only what the items say, without passives or skills, so it won’t match your character sheet.</p>` : ''}</div></div>`;
+      if (mineSel) el.querySelector(`[data-slot="${mineSel}"]`)?.classList.add('sel');
+      if (held) el.querySelector(held.slot ? `[data-slot="${held.slot}"]` : `[data-set="${held.set}"]`)?.focus(); };
+    paint();
+    el.onclick = async e => { const set = e.target.closest('[data-set]'), b = e.target.closest('[data-slot]');
+      if (set) { mineSet = +set.dataset.set; paint(); } else if (b && s.slots[b.dataset.slot]) { mineSel = b.dataset.slot; paint(); }
+      else if (e.target.closest('[data-drop]') && confirm(`Remove ${s.slots[mineSel].name} from My gear? This only affects Lootsmith, not the game.`)) try { s = await post2({ slot: mineSel, char: s.char }); paint(); } catch (x) { alert(x.message); } };
+  }
+  // opts.price(text): the button back to the price check
+  async function gear(el, text, opts = {}) {
+    const seq = el._pcSeq = (el._pcSeq || 0) + 1; el._pcItem = 'gear|' + text; el._pcBusy = false;
+    dropKeys();
+    if (!text) { el.innerHTML = '<div class="pc"><p class="pc-note">The game didn’t copy an item. Point at an item in the game itself, not at a picture in this window, and press the key again.</p></div>'; return; }
+    if (!el.querySelector('.pc')) el.innerHTML = '<div class="pc"><p class="pc-msg">Reading the item…</p></div>'; // else what's there stays until the answer, so the window doesn't blink
+    try { const r = await post({ text }, '/api/gear'); if (seq === el._pcSeq) drawGear(el, r, text, opts); }
+    catch (e) { if (seq === el._pcSeq) el.innerHTML = `<div class="pc"><p class="pc-note">${esc(e.message)}</p></div>`; }
+  }
+  function drawGear(el, r, text, opts) {
+    const it = r.item, c = r.roll, mine = () => wants()[it.cls] || {}, w0 = mine();
+    el.innerHTML = `<div class="pc">
+      <div class="pc-plate ${RARITY[it.rarity] || 'n'}"><i class="pc-gem" title="${esc(it.rarity)}"></i>${r.icon ? `<span class="pc-art"><img src="${esc(r.icon)}" alt=""></span>` : ''}
+        <div class="pc-name"><h3 title="${esc(it.name)}">${esc(it.name)}</h3><div class="base">${[it.name === it.base ? '' : esc(it.base), it.ilvl && `ilvl <b>${it.ilvl}</b>`, it.corrupted && '<span class="bad">Corrupted</span>'].filter(Boolean).join(' · ')}</div></div>
+        ${opts.price ? '<div class="pc-links"><button class="pc-chip" data-price title="Check this item’s price">Price check</button></div>' : ''}</div>
+      ${c ? verdict(it, c, w0) : `<p class="pc-note">${esc(r.note)}</p>`}
+      <div data-worn>${wornBlock(r, w0)}</div>${c ? `
+      <div class="pc-sec"><span>What you want on ${esc(it.cls)}</span></div>
+      ${wantList(it, c, w0)}
+      <div class="pc-add"><input placeholder="Add a modifier you want…" aria-label="Add a modifier you want" spellcheck="false" maxlength="60"><ul hidden></ul></div>
+      ${canBlock(it, c, w0)}` : ''}</div>`;
+    const root = el.firstElementChild, $ = s => root.querySelector(s);
+    // changing the list redraws only the verdict and the list, so what you were searching or scrolled to stays put
+    const change = (key, next) => {
+      const all = wants(), w = all[it.cls] = all[it.cls] || {}, v = next(w[key]); if (v) w[key] = v; else delete w[key];
+      const now = { ...w }; if (!Object.keys(w).length) delete all[it.cls];
+      localStorage.setItem('lootsmith.wants', JSON.stringify(all)); dropTip();
+      $('[data-verdict]').outerHTML = verdict(it, c, now); $('[data-wants]').outerHTML = wantList(it, c, now); $('[data-worn]').innerHTML = wornBlock(r, now);
+      root.querySelectorAll('.pc-can [data-want], .pc-add [data-want]').forEach(b => { if (b.dataset.want !== key) return; b.classList.toggle('on', !!v); b.textContent = v ? '★' : '☆'; b.setAttribute('aria-pressed', !!v); b.title = starTip(!!v); });
+    };
+    root.addEventListener('click', e => {
+      if (e.target.closest('[data-price]')) return opts.price(text);
+      const wb = e.target.closest('[data-wornat]'); if (wb) { r.at = +wb.dataset.wornat; $('[data-worn]').innerHTML = wornBlock(r, mine()); return; }
+      const t = e.target.closest('[data-tier]'); if (t) return change(t.dataset.key, ([at, of, tx]) => { const n = (at || of) + +t.dataset.tier; return [n >= of ? 0 : Math.max(1, n), of, tx]; });
+      const b = e.target.closest('[data-want]') || e.target.closest('.pc-add li')?.querySelector('[data-want]'); if (b) change(b.dataset.want, had => had ? null : [0, +b.dataset.of, b.dataset.text]);
+    });
+    if (!c) return; // a unique: nothing to mark or roll
+    // both boxes ask for the keyboard only when clicked, and give it back when left; Esc leaves the box, it doesn't close the panel
+    const box = (q, show) => { q.addEventListener('mousedown', e => { if (document.activeElement !== q && e.button === 0) { e.preventDefault(); takeKeys(q); } }); q.addEventListener('blur', freeKeys);
+      q.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') q.blur(); }); q.addEventListener('input', show); };
+    const hits = (q, t) => q.value.toLowerCase().split(/\s+/).filter(Boolean).every(x => t.toLowerCase().includes(x));
+    const add = $('.pc-add input'), ul = $('.pc-add ul');
+    const list = () => { const want = mine(), hit = r.all.filter(m => hits(add, m.text)); ul.hidden = false;
+      ul.innerHTML = hit.length ? hit.map(m => `<li><i class="${m.slot}">${m.slot}</i><span>${esc(flat(m.text))}</span>${starBtn(m.key in want, m.key, m.of, m.text)}</li>`).join('') : '<p>No modifier matches.</p>'; };
+    box(add, list); add.addEventListener('focus', list); add.addEventListener('blur', () => { ul.hidden = true; }); ul.addEventListener('mousedown', e => e.preventDefault()); // picking one keeps the box open for the next
+    const cq = $('.pc-can input'); if (cq) box(cq, () => { let any = false;
+      root.querySelectorAll('.pc-can section').forEach(s => { let n = 0; s.querySelectorAll('li').forEach(li => { li.hidden = !hits(cq, li.firstChild.textContent); n += !li.hidden; }); s.hidden = !n; any = any || n > 0; }); $('.pc-can p').hidden = any; });
+  }
+  // runes, then implicits and enchants, then everything else, with a line between each group
   const grp = x => x.m.type === 'rune' ? 0 : ['implicit', 'enchant'].includes(x.m.type) ? 1 : 2;
   let swapMode = false; const statLists = {}; // Swap: click a modifier to replace it with another from the trade site's list
   function draw(el, r, body, opts) {
@@ -360,7 +562,7 @@
     const val = (o, i, d) => Number.isFinite(o[i]) ? o[i] : d;
     const nice = v => v == null ? '' : String(+(+v).toFixed(1));
     const tag = m => m.affix ? `<span class="tg ${m.affix}${m.tier === 1 ? ' t1' : ''}" data-tip="${m.affix}|${m.affix === 'P' ? 'Prefix' : 'Suffix'}${m.swapped ? '|Swapped in' : ` · Tier ${m.tier ?? '?'}|Tier 1 is the best`}">${m.affix}${m.tier ?? ''}</span>`
-      : m.pseudo ? '<span class="tg x" data-tip="|Total|Several lines added together">Σ</span>' : `<span class="tg x" data-tip="|${esc((m.type || '')[0]?.toUpperCase() + (m.type || '').slice(1))} modifier">${esc((m.type || '?')[0].toUpperCase())}</span>`;
+      : m.pseudo ? '<span class="tg x" data-tip="|Total|Several lines added together">Σ</span>' : `<span class="tg ${m.type === 'rune' ? 'R' : 'x'}" data-tip="${m.type === 'rune' ? 'R' : ''}|${esc((m.type || '')[0]?.toUpperCase() + (m.type || '').slice(1))} modifier">${esc((m.type || '?')[0].toUpperCase())}</span>`;
     // min and max boxes: scroll to change, right-click to reset (min) or clear (max)
     const boxes = x => { const m = x.m; if (!m.id || (m.min == null && !m.atMost && !m.swapped)) return '';
       const lo = val(mins, x.i, m.min), hi = val(maxes, x.i, m.max);
@@ -412,8 +614,8 @@
       ${mainRows.length && !r.market ? `
         <div class="pc-sec"><span>Modifiers</span><span class="pc-seg"><button data-swap class="${swapMode ? 'on' : ''}" title="When on, click a modifier to replace it with another one in the search">Swap</button></span><span class="seg pc-seg"><button data-mode="close" class="${broad ? '' : 'on'}" title="Rolls at least 90% as good as yours">Close</button><button data-mode="broad" class="${broad ? 'on' : ''}" title="Rolls at least 80% as good as yours, and one of your modifiers may be missing">Broad</button></span></div>
         <div class="pc-rows">${mainRows.map((x, k) => (k && grp(mainRows[k - 1]) !== grp(x) ? '<i class="pc-split"></i>' : '') + row(x)).join('')}</div>
-        ${hiddenCount ? `<button class="pc-more" data-more>▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}</button>` : ''}` : ''}
-      ${r.roll && !r.market ? canBlock(it, r.roll) : ''}
+        ` : ''}
+      ${r.market ? '' : `<div class="pc-mores">${hiddenCount && mainRows.length ? `<button class="pc-more" data-more>▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}</button>` : ''}${opts.gear && body.text && !way && it.ilvl && ['Normal', 'Magic', 'Rare'].includes(it.rarity) ? '<button class="pc-more" data-gear title="How good this item is for you, and what it can still roll">Gear check ›</button>' : ''}</div>`}
       ${itemRows.length && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}</div>` : ''}
       <p class="pc-note" data-dirty ${dirty ? '' : 'hidden'}>Changed. Press Search for an updated price.</p>
       <div class="pc-act">${r.market ? '' : `<button class="pc-go" data-go${el._pcBusy ? ' disabled' : ''}>Search</button>`}
@@ -485,15 +687,7 @@
     }
     el.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { broad = b.dataset.mode === 'broad'; el.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); changed(); }));
     el.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => { setPriceIn(b.dataset.unit); draw(el, { ...r, broad }, { ...body, picked: [...on], mins, maxes, status, listed, sameBase, swaps }, { ...opts, showListings: !$('[data-list]')?.hidden, dirty }); }));
-    $('[data-can]')?.addEventListener('click', e => { const b = e.currentTarget; canOpen = !canOpen; $('.pc-can').hidden = !canOpen; b.setAttribute('aria-expanded', canOpen); b.firstChild.textContent = canOpen ? '▴' : '▾'; if (!canOpen) freeKeys(); });
-    const cq = $('.pc-can input');
-    if (cq) {
-      cq.addEventListener('mousedown', e => { if (document.activeElement !== cq && e.button === 0) { e.preventDefault(); takeKeys(cq); } }); cq.addEventListener('blur', freeKeys);
-      cq.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') cq.blur(); }); // Esc leaves the box, it doesn't close the panel
-      cq.addEventListener('input', () => { const w = cq.value.toLowerCase().split(/\s+/).filter(Boolean); let any = false;
-        el.querySelectorAll('.pc-can section').forEach(s => { let n = 0; s.querySelectorAll('li').forEach(li => { const ok = w.every(x => li.firstChild.textContent.toLowerCase().includes(x)); li.hidden = !ok; n += ok; }); s.hidden = !n; any = any || n > 0; });
-        $('.pc-can p').hidden = any; });
-    }
+    $('[data-gear]')?.addEventListener('click', () => opts.gear(body.text));
     $('[data-more]')?.addEventListener('click', e => { showHidden = !showHidden; el.querySelectorAll('.pc-r').forEach(rw => { if (it.mods[+rw.dataset.i]?.hidden) rw.hidden = !showHidden; }); e.target.textContent = showHidden ? '▴ Hide them again' : `▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}`; });
     el.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click', () => { sameBase = b.dataset.base === '1'; el.querySelectorAll('[data-base]').forEach(x => x.classList.toggle('on', x === b)); changed(); }));
     const seg = (attr, set) => el.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
@@ -525,5 +719,5 @@
     el.querySelectorAll('[data-ext]').forEach(a => a.addEventListener('click', e => { if (opts.open) { e.preventDefault(); opts.open(a.href); } }));
   }
 
-  window.PC = { check, fmt, html, listAt, esc, CURRENCIES, setCurrencies, setPriceIn, get priceIn() { return priceIn; } };
+  window.PC = { check, gear, mine, minePage, gearScore, chanceAt, fmt, html, listAt, esc, CURRENCIES, setCurrencies, setPriceIn, get priceIn() { return priceIn; } };
 })();
