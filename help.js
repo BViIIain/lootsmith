@@ -4,17 +4,19 @@
   // [x, y] of the spot in the picture (CSS pixels of the screenshot), the side the label sits on, the label
   const FIGS = {
     filter: { w: 1400, h: 640, notes: [
-      [214, 104, 'Your character and zone, read from the game. Auto follows them.'],
-      [108, 175, 'Strictness: how much gets hidden. Auto gets stricter from the campaign into maps.'],
-      [766, 176, 'How quickly Auto gets strict: Relaxed, Balanced or Tough.'],
-      [973, 118, 'Keep filter updated: saves by itself after every change and price update.'],
-      [1116, 119, 'More: download the filter, share it with a code, back up or restore your settings.'],
-      [1201, 119, 'Save to Path of Exile 2. Reload the filter in game after each save.'],
-      [251, 247, 'Style your loot: colours, sounds, beams and icons for each tier.'],
-      [14, 300, 'Lists of items. Pick one to see its items below the preview.'],
-      [422, 309, 'The zone the preview is for.'],
-      [287, 341, 'How drops will look in game. Crossed out means hidden at this strictness.'],
-      [1153, 618, 'Put this list’s items back in their recommended tiers.'],
+      [170, 80, 'Style your loot: colours, sounds, beams and icons for each tier.'],
+      [944, 93, 'Keep filter updated: saves by itself after every change and price update.'],
+      [1102, 80, 'More: download the filter, share it with a code, back up or restore your settings.'],
+      [1187, 78, 'Save to Path of Exile 2. Reload the filter in game after each save.'],
+      [92, 128, 'Strictness: how much gets hidden. Auto gets stricter from the campaign into maps.'],
+      [609, 130, 'How quickly Auto gets strict: Relaxed, Balanced or Tough.'],
+      [24, 186, 'Your character and zone, read from the game. Auto follows them.'],
+      [1224, 173, 'The filter’s name, the game mode and Your gear. Click to open them.'],
+      [422, 236, 'The zone the preview is for.'],
+      [12, 254, 'Lists of items. Pick one to see its items below the preview.'],
+      [287, 281, 'How drops will look in game. Crossed out means hidden at this strictness.'],
+      [1152, 543, 'Put this list’s items back in their recommended tiers.'],
+      [274, 586, 'Find any item in the game, even one that isn’t in a list.'],
     ] },
     looks: { w: 666, h: 348, notes: [
       [203, 75, 'How a drop of this tier looks in game.'],
@@ -28,22 +30,44 @@
     market: { w: 1400, h: 560, notes: [
       [100, 27, 'Show prices in exalted, divine, chaos or annulment orbs. Auto picks what reads best.'],
       [1224, 27, 'Get the newest prices now. They also refresh every 15 minutes.'],
-      [12, 84, 'Find any item.'],
-      [12, 130, 'Lists of items, then uniques. “All uniques” checks live listings.'],
-      [813, 168, 'Price alert: click the bell to get a Windows notification when the price goes above or below your mark.'],
-      [939, 175, 'The price over the last week, and how much was traded.'],
-      [837, 467, 'A gold bell means an alert is set. Click it to change or remove the alert.'],
+      [12, 74, 'Find any item.'],
+      [12, 137, 'Lists of items, then uniques. “All uniques” checks live listings.'],
+      [796, 160, 'Price alert: click the bell to get a Windows notification when the price goes above or below your mark.'],
+      [924, 160, 'The price over the last week, and how much was traded in the last 24 hours.'],
+      [819, 502, 'A gold bell means an alert is set. Click it to change or remove the alert.'],
     ] },
     guides: { w: 1400, h: 800, notes: [
-      [22, 25, 'Pick a guide: Orb of Chance, Anoints, Socket finder, Budget uniques or Crafting.'],
-      [101, 110, 'Where to anoint and how, in three steps.'],
+      [14, 12, 'Pick a guide: Orb of Chance, Anoints, Socket finder, Budget uniques, Crafting or Crafting simulator.'],
+      [101, 82, 'Where to anoint and how, in three steps.'],
       [101, 320, 'Every emotion and its price now. Click one to show only the recipes that use it.'],
-      [101, 449, 'Find a notable by its name or by what it does, like “cast speed”.'],
-      [533, 448, 'Sort by what the three emotions cost together, or A to Z.'],
-      [737, 448, 'Anoint only: passives that aren’t on the passive tree.'],
-      [228, 547, 'The notable. Click it to open its page on poe2db.'],
-      [435, 746, 'What its three emotions cost together right now.'],
-      [118, 686, 'Its three emotions, in the order you put them in.'],
+      [101, 462, 'Find a notable by its name or by what it does, like “cast speed”.'],
+      [533, 462, 'Sort by what the three emotions cost together, or A to Z.'],
+      [737, 462, 'Anoint only: passives that aren’t on the passive tree.'],
+      [222, 573, 'The notable. Click it to open its page on poe2db.'],
+      [428, 772, 'What its three emotions cost together right now.'],
+      [170, 684, 'Its three emotions, in the order you put them in.'],
+    ] },
+    guideme: { w: 1400, h: 640, notes: [
+      [1180, 25, 'Switch between Guide me and Craft it yourself. Your item stays the same.'],
+      [154, 79, 'What you’re after: a cheap upgrade, the best you can afford, or an item you already have.'],
+      [176, 154, 'The omens that are switched on.'],
+      [168, 288, 'Your item’s modifiers. ✓ means most builds want it, ✗ means it depends on your build. Click the mark to change it.'],
+      [1039, 104, 'The next step: what to use, and what it does.'],
+      [1036, 248, 'Use it for me does the step. Or drag the glowing currency onto the item yourself.'],
+      [1210, 248, 'Why this one? What it does, what it doesn’t, and when to use it.'],
+      [1030, 292, 'The whole path. A tick marks each step that’s done.'],
+      [330, 476, 'The currency for this step glows. Everything else is here too, sorted by what it does.'],
+    ] },
+    sim: { w: 1400, h: 720, notes: [
+      [14, 76, 'Every kind of crafting currency, one tab each.'],
+      [236, 304, 'Drag a currency onto the item to use it. Faded ones can’t be used on this item; point at one to see why.'],
+      [414, 98, 'Omens go in these boxes. They change what the next orb does, then they’re used up.'],
+      [408, 248, 'The item. P is a prefix, S a suffix, and the number is its tier (1 is best). On the right is the range it can roll.'],
+      [408, 330, 'Free slots: how many modifiers it can still get.'],
+      [564, 454, 'Undo the last step, start again, or pick another item.'],
+      [1049, 57, 'The currency you’re pointing at, and its price today.'],
+      [1042, 204, 'What it could add, with the chance of each. Click Highest first to turn the list around.'],
+      [1042, 481, 'So far: every step you took, and what it all costs at today’s prices.'],
     ] },
     pricecheck: { w: 470, h: 951, notes: [
       [22, 146, 'What it’s worth: the typical price of items like it.'],
@@ -61,14 +85,15 @@
       [180, 407, 'This divider keeps rune lines apart from the item’s own modifiers.'],
       [21, 548, 'A switched-on modifier: yellow text for a prefix, green for a suffix, blue for a rune.'],
       [21, 649, 'Show or hide the lines that hardly change the price.'],
-      [231, 649, 'Gear check: how good the item is for you, and what it can still roll. See the next section.'],
+      [146, 649, 'Gear check: how good the item is for you, and what it can still roll. See the next section.'],
       [113, 678, 'Fractured: only on items with a locked modifier. On at first, so the item is compared with other fractured items.'],
       [21, 716, 'Search again with your changes. Trade site opens the same search on the official site.'],
       [21, 749, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
       [21, 790, 'The cheapest listings. Whisper copies the trade message for in-person sellers. Travel opens the search on the trade site, where you can travel to an instant seller’s hideout.'],
     ] },
     gearcheck: { w: 470, h: 1028, notes: [
-      [362, 87, 'Back to the price of the same item.'],
+      [347, 76, 'Back to the price of the same item.'],
+      [347, 98, 'Opens a copy of the item in the crafting simulator, so you can try a craft first.'],
       [22, 143, 'The verdict: how many of the modifiers you want are on it.'],
       [345, 186, 'Which of your saved items to compare with.'],
       [22, 233, 'What changes if you wear this one instead of yours: green is a gain, red is a loss.'],
@@ -89,15 +114,15 @@
       [129, 391, 'Lit boxes are where this item can go. One click saves it, replacing what was there.'],
       [183, 207, 'Hover a saved item to see all of it, as it was when you saved it.'],
     ] },
-    waystone: { w: 470, h: 399, notes: [
+    waystone: { w: 470, h: 444, notes: [
       [22, 146, 'Waystones are priced by tier.'],
-      [24, 219, 'Red: how many modifiers you avoid are on it. Green: none.'],
-      [24, 244, 'Grey ⚠: click to be warned about this modifier on every waystone.'],
-      [24, 270, 'Red ⚠: a modifier you avoid. Click to stop the warning.'],
-      [24, 347, 'Bonus modifiers have no ⚠: they only make the map more rewarding.'],
+      [24, 264, 'Red: how many modifiers you avoid are on it. Green: none.'],
+      [24, 289, 'Grey ⚠: click to be warned about this modifier on every waystone.'],
+      [24, 315, 'Red ⚠: a modifier you avoid. Click to stop the warning.'],
+      [24, 392, 'Bonus modifiers have no ⚠: they only make the map more rewarding.'],
     ] },
   };
-  const ALT = { filter: 'The Loot filter page', looks: 'A tier card on the Style your loot page', market: 'The Market page', guides: 'The Anoints guide on the Guides page', pricecheck: 'The price check panel, checking a fractured rare body armour with a rune in one of its two sockets', gearcheck: 'The gear check panel for a rare Ruby Ring, with two of the four modifiers the player wants, compared with the ring they wear', mygear: 'The My gear window: the saved items in boxes laid out like the inventory, with both ring boxes lit', waystone: 'The price check panel, checking a Tier 15 waystone with two modifiers the player avoids' };
+  const ALT = { filter: 'The Loot filter page', looks: 'A tier card on the Style your loot page', market: 'The Market page', guides: 'The Anoints guide on the Guides page', guideme: 'Guide me in the crafting simulator, with a Magic Sapphire Ring and the next step on the right', sim: 'Craft it yourself in the crafting simulator, with a Rare Sapphire Ring and the chances of an Exalted Orb', pricecheck: 'The price check panel, checking a fractured rare body armour with a rune in one of its two sockets', gearcheck: 'The gear check panel for a rare Ruby Ring, with two of the four modifiers the player wants, compared with the ring they wear', mygear: 'The My gear window: the saved items in boxes laid out like the inventory, with both ring boxes lit', waystone: 'The price check panel, checking a Tier 15 waystone with two modifiers the player avoids' };
   // a different colour for each number, so neighbouring markers are easy to tell apart
   const INKS = ['#e25d5d', '#e0a13f', '#4db6a8', '#9d80e6', '#5aa2e6', '#d4699d', '#8fbf5a'];
   // the picture with numbered markers on it (placed in % so they stay put at any size), and the notes in the same order
@@ -119,6 +144,7 @@
     ['filter', 'Loot filter', `
       <p>Every item sits in a <b>tier</b>, from Personal and Chase down to Low. The tier decides how the drop looks, and the strictness decides which tiers are hidden.</p>
       ${fig('filter')}
+      <p><b>Rank your loot</b> (which drops show) and <b>Style your loot</b> (how they look and sound) are on the same line as Save. The filter’s name, the game mode and <b>Your gear</b> sit behind one button at the right that shows what’s set, like “Softcore, your gear on”. Click it to open or close them.</p>
       <ul><li><b>Move an item</b>: drag it into another tier, or click it and pick one.</li>
         <li><b>Personal</b> is your own tier: anything you put there always shows, at every strictness.</li>
         <li><b>Hidden</b> never shows. Hold <b>Alt</b> in game to see hidden drops anyway.</li>
@@ -126,7 +152,7 @@
         <li><b>Game mode</b>: <b>Softcore</b> and <b>Hardcore</b> use that league’s prices. <b>Solo Self-Found</b> keeps crafting currency visible up to Very Strict and hides rare gear your build can’t use in maps.</li>
         <li><b>Your gear</b> reads your class from the game log and picks your weapon and armour types. In the campaign they show bigger and other weapon types hide from Semi-Strict up. Press <b>Change…</b> to pick your own, or switch it off.</li></ul>`],
     ['looks', 'Style your loot', `
-      <p>Step II sets how each tier looks and sounds. Start from a theme (Classic, Vivid or Subtle), then change anything you like. Your changes are saved as you go.</p>
+      <p><b>Style your loot</b>, on the same line as Save, sets how each tier looks and sounds. Start from a theme (Classic, Vivid or Subtle), then change anything you like. Your changes are saved as you go.</p>
       ${fig('looks')}
       <ul><li><b>Sounds</b>: the game’s 16 alert sounds play here exactly as in game (read from your Path of Exile 2 install), or pick one of Lootsmith’s own. Saving the filter puts Lootsmith’s sounds where the game finds them.</li>
         <li><b>Your own sound</b>: pick <b>＋ Record or upload your own sound…</b> at the bottom of a sound list.
@@ -141,18 +167,37 @@
       <p>Live prices for the current league, refreshed every 15 minutes.</p>
       ${fig('market')}
       <p>Click a row in <b>All uniques</b> to see its cheapest listings right now.</p>
+      <p>A <b>~</b> before a price means few people traded that item in the last 24 hours, so it’s a rough guide.</p>
       <p><b>Price alerts</b> fire once when a market refresh finds the price past your mark, then again only after it has crossed back. They only work while Lootsmith is open.</p>`],
     ['guides', 'Guides', `
       <p>Guides for making money, crafting and building your character, priced with the market’s live prices.</p>
       <ul><li><b>Orb of Chance</b>: every white base an Orb of Chance can turn into a unique, and what those uniques sell for. Click a base to add it to your loot filter, so white copies of it show when they drop.</li>
         <li><b>Anoints</b>: every notable you can put on an amulet, with its three liquid emotions in order and what they cost.</li>
-        <li><b>Socket finder</b>: every rune, soul core and idol, with what it does in each kind of gear and its price. Search for an effect, like “fire resistance”, and pick Armour, Attack weapons or Caster weapons.</li>
+        <li><b>Socket finder</b>: every rune, soul core and idol, with what it does in each kind of gear, its limit if it has one, and its price. Search for an effect, like “fire resistance”, and pick Armour, Attack weapons or Caster weapons.</li>
         <li><b>Budget uniques</b>: every priced unique by what it does. Search for an effect, set the most you want to pay and the level you can use it at, then press <b>Cheapest listings</b> to see who sells it.</li>
-        <li><b>Crafting</b>: what each crafting orb does with the omens that change it, and what every essence adds to each kind of gear.</li></ul>
-      <p><b>Keywords:</b> words the game explains, like <i>Ignite</i> or <i>Presence</i>, are underlined on item cards. Hover one on a guide card to read what it means.</p>
+        <li><b>Crafting</b>: what every crafting currency does and costs. <b>Orbs &amp; omens</b> lists each orb with the omens that change it, <b>Essences &amp; alloys</b> what they add to each kind of gear, <b>Desecration</b> the bones and their omens, and <b>League &amp; more</b> the Forgemark materials, Bloodvials, fluxes, infusers, catalysts and liquid emotions. A search looks through all four.</li>
+        <li><b>Crafting simulator</b>: try a craft before you pay for it. Nothing real is spent. See <b>Crafting simulator</b> below.</li></ul>
+      <p><b>Keywords:</b> words the game explains, like <i>Ignite</i> or <i>Presence</i>, are underlined on item cards. Hover one on a guide card to read what it means, and press <b>Shift</b> to keep the explanation open.</p>
       <p><b>Item cards:</b> hover a picture on the Loot filter, Market or Guides page to open its card. Press <b>Shift</b> to keep the card open, so you can move the mouse over it and hover its keywords. Close it with the <b>×</b> in its corner, or <b>Esc</b>.</p>
       ${fig('guides')}
       <p>To anoint, go to the <b>Withered Willow</b> on the Atlas (the Delirium hub) and use the <b>Decanter of Madness</b>. Put in your amulet and the three emotions in the order shown: another order gives a different notable.</p>`],
+    ['sim', 'Crafting simulator', `
+      <p>Try a craft before you pay for it. It’s the last guide on the <b>Guides</b> page, and nothing real is spent. Pick a kind of item, a base and an item level to start.</p>
+      <h3>Guide me</h3>
+      <p>New to crafting? <b>Guide me</b> shows one step at a time and tells you why. There are no prices here, so you can learn what each currency does first.</p>
+      ${fig('guideme')}
+      <ol><li>Pick what you’re after at the top: <b>A better item, cheaply</b>, <b>The best I can afford</b> or <b>Fix an item I have</b> (Windows app).</li>
+        <li>Read the step on the right. Press <b>Use it for me</b>, or drag the glowing currency onto the item.</li>
+        <li>Do the next step it shows. It looks at what you got each time, so the advice fits your item. It also tells you when to stop.</li></ol>
+      <h3>Craft it yourself</h3>
+      <p>Use any currency in any order, and see the chances and the cost.</p>
+      ${fig('sim')}
+      <ul><li><b>Omens</b>: put one in a box, then use the orb it belongs to. Point at an omen to read what it does.</li>
+        <li><b>Desecration</b>: a bone adds a hidden modifier. Click <b>Reveal it at the Well of Souls</b> and choose one of three.</li>
+        <li><b>Your own item</b> (Windows app): in the gear check, click <b>Try crafting this</b>. Or hover it in game, press <b>Ctrl + Alt + C</b>, then click <b>Change item</b> and paste it.</li>
+        <li><b>The chances</b> are the same ones the gear check uses. Where the real ones aren’t known, it says they’re a guess.</li>
+        <li><b>Sound</b>: the button under the item switches the crafting sounds on or off.</li>
+        <li>Your craft is still there when you come back.</li></ul>`],
     ['pricecheck', 'Price check', `
       <p>In game, hover over any item and press your price check key (<b>Ctrl + D</b> unless you changed it in Settings). This panel opens over the game with the item’s price.</p>
       ${fig('pricecheck')}
@@ -180,6 +225,7 @@
         <li>Rings, boots and every other kind have their own list, and Lootsmith remembers them. The lists don’t change your loot filter or the price check, and Lootsmith can’t see an item until you check it.</li>
         <li>An unidentified item has no known modifiers yet, so identify it first.</li>
         <li><b>Can still roll</b>: how many prefix and suffix slots are free, and every modifier the item can still get. Each line shows the best tier its item level allows; hover one for all its tiers and the item level each needs. A Normal or Magic item counts the slots it has once it’s Rare. When a side is full, its list shows what could take a modifier’s place. Kinds the item already has are left out, because it can’t hold the same kind twice. The % is the chance that the next random modifier is that one, at any tier; hover for the chance of each tier. A ≈ means a few chances aren’t known yet, so it’s roughly right, and some items have no known chances at all. It lists what ordinary crafting orbs can add, not special modifiers from essences or desecration, and new modifiers appear by themselves after a game patch. </li>
+        <li><b>Try crafting this</b> opens a copy of the item in the crafting simulator.</li>
         <li>It never searches the trade site, so it opens straight away and you can use it as often as you like.</li></ul>`],
     ['mygear', 'My gear', `
       <p>Tell Lootsmith what you’re wearing, and the gear check compares every new item with it. Lootsmith can’t see your gear by itself, so you save each piece once.</p>
@@ -208,18 +254,18 @@
       <p>Loading a code replaces their strictness, tiers and looks, so Lootsmith asks first; their filter name, characters and auto-save stay theirs. To keep their old setup, they can click <b>Back up my settings</b> first.</p>`],
     ['character', 'Character', `
       <p>Lootsmith reads the game’s own log on your PC (nothing is sent anywhere) to show, for each character:</p>
-      <ul><li>play time, sessions and where your time went,</li><li>campaign progress and time spent on each level,</li><li>maps run, deaths and the deadliest zones,</li><li>how long you’ve been AFK, in total and each session (it doesn’t count as play time),</li><li>the gear you’ve saved in <b>My gear</b>, added up for each weapon set.</li></ul>
+      <ul><li>play time, sessions and where your time went,</li><li>campaign progress and time spent on each level,</li><li>maps run, deaths (with how many per hour) and the deadliest zones,</li><li>how long you’ve been AFK, in total and each session (it doesn’t count as play time),</li><li>the gear you’ve saved in <b>My gear</b>, added up for each weapon set.</li></ul>
       <p><b>AFK screen</b>: when the game puts you AFK, Lootsmith shows your session so far over the game (play time, levels, maps, deaths, where your time went) with a Path of Exile 2 tip. Move the mouse or press any key and it goes. Switch it off in Settings.</p>
       <p>Pick a character at the top of the page. If nothing shows, play for a moment with Lootsmith open.</p>`],
     ['settings', 'Settings & updates', `
-      <p>Settings opens as a panel on the right. Click anywhere outside it, press Esc or click ✕ to close it.</p>
+      <p>Click <b>⚙ Settings</b> at the top right. In a small window, Settings, Feedback and Buy me a coffee show only their pictures. Settings opens as a panel on the right. Click anywhere outside it, press Esc or click ✕ to close it.</p>
       <ul><li><b>Display size</b>: make everything bigger or smaller.</li>
         <li><b>Price check key</b>, <b>Gear check key</b> and <b>My gear key</b>: the keys that open them in game. The last two follow your price check key until you pick your own.</li>
         <li><b>Pop-up place</b>: drag the pop-up by its title and it opens there from then on. Reset puts it back on the side away from your mouse.</li>
         <li><b>A filter for each character</b>: each character keeps its own strictness, tier moves and Personal items, while the looks stay the same for all. Lootsmith notices from the game’s log when you log in to another character and switches by itself. A character it hasn’t seen yet starts from the last one’s settings. With <b>Keep filter updated</b> on it re-saves the filter too, so just press reload in game.</li>
         <li><b>Personal tier name</b>: rename the P tier, e.g. “Build items”.</li>
         <li><b>League</b>: which league’s prices to use. Left on the current league, it moves to each new league by itself.</li>
-        <li><b>Updates</b>: the light under Settings is green when you’re up to date. It turns red with <b>Update available</b> when there’s a new version, and once that has downloaded it says <b>Update now</b>: click it to install. Lootsmith closes and opens again by itself.</li></ul>`],
+        <li><b>Updates</b>: an update found when Lootsmith starts installs by itself. One found later asks before restarting. The light beside Settings is green when you’re up to date. It turns red with <b>Update available</b> when there’s a new version, and once that has downloaded it says <b>Update now</b>: click it to install. Lootsmith closes and opens again by itself.</li></ul>`],
   ];
 
   function open() {

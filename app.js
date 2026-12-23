@@ -266,6 +266,7 @@ function createWindows() {
 }
 
 ipcMain.on('overlay:hide', hideOverlay);
+ipcMain.on('main:show', showMain); // Try crafting this, in the gear check
 // The panel reports how tall its contents are (CSS pixels); the window fits them, centred, never taller than the screen.
 ipcMain.on('overlay:size', (e, cssHeight) => {
   if (!overlay || overlay.isDestroyed() || !Number.isFinite(cssHeight)) return;

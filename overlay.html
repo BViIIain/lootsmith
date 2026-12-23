@@ -66,7 +66,7 @@
   // the price check and the gear check share this panel, so only one is ever over the game
   const FOOT = document.getElementById('foot').textContent, mode = (title, foot) => { document.getElementById('title').textContent = title; document.getElementById('foot').textContent = foot; document.getElementById('out').scrollTop = 0; };
   const link = { open: url => window.lootsmith?.open(url), gear: text => window.lsGear(text) };
-  window.lsGear = text => { ++checks; mode('Lootsmith gear check', 'Click ☆ to mark what you want · hover a line for its tiers · Esc closes'); PC.gear(document.getElementById('out'), text, { price: t => window.lsCheck(t) }); };
+  window.lsGear = text => { ++checks; mode('Lootsmith gear check', 'Click ☆ to mark what you want · hover a line for its tiers · Esc closes'); PC.gear(document.getElementById('out'), text, { price: t => window.lsCheck(t), craft: t => { localStorage.setItem('craftsim.from', JSON.stringify({ text: t, at: Date.now() })); window.lootsmith?.hideOverlay(); window.lootsmith?.showMain(); } }); };
   window.lsMine = text => { ++checks; mode('Lootsmith my gear', 'Click a lit box to save the item · hover a box to see it · Esc closes'); PC.mine(document.getElementById('out'), text); };
   window.lsCheck = async text => { const n = ++checks; mode('Lootsmith price check', FOOT); await rates(); if (n === checks) PC.check(document.getElementById('out'), { text }, link); };
   document.getElementById('close').onclick = () => window.lootsmith?.hideOverlay();

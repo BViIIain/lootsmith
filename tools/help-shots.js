@@ -1,14 +1,15 @@
 // Retakes the help guide pictures: writes <outDir>/*.jpg (copy them to help/) and the marker spots in shots.json.
-// Pass 'waystone', 'pricecheck' or 'gear' (gear check, My gear and waystone) as a second argument to retake only that, or 'market' for the Market and Guides pictures.
-// Needs a test server on port 47811 with prices loaded. Run: electron tools/help-shots.js <outDir>
+// Pass 'waystone', 'pricecheck' or 'gear' (gear check, My gear and waystone) as a second argument to retake only that, 'market' for the Market and
+// Guides pictures, 'sim' for the crafting simulator, or 'web' for the website's pictures (copy those to web/).
+// Needs a test server on port 47811 with prices loaded, best with the made-up player of tools/demo-log.js. Run: electron tools/help-shots.js <outDir>
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
 const OUT = process.argv[2], ONLY = process.argv[3], URL = 'http://127.0.0.1:47811/';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 process.on('uncaughtException', e => { console.error('ERR', e); app.exit(1); });
 
-// in-page: replace any character/account name with a placeholder, wherever it shows
-const SCRUB = `(() => {
+// in-page: replace any character/account name with a placeholder, wherever it shows (Exile is the made-up one)
+const SCRUB = `(() => { if (typeof player !== 'undefined' && player?.name === 'Exile') return true;
   const names = new Set([typeof player !== 'undefined' && player && player.name].filter(Boolean));
   document.querySelectorAll('.who').forEach(e => { if (/, level/.test(e.textContent)) e.textContent = 'Your_Character, level 47'; });
   document.querySelectorAll('.mg-who').forEach(e => { const s = e.querySelector('span'); s.innerHTML = s.textContent.split(' ').slice(0, 2).join(' ') + ' <b>Your_Character</b>, level 47'; });
@@ -34,12 +35,14 @@ app.whenReady().then(async () => {
   if (ONLY === 'waystone') return waystone(meta);
   if (ONLY === 'gear') return gearcheck(meta);
   if (ONLY === 'pricecheck') return pricecheck(meta);
+  if (ONLY === 'web') return web();
   const w = new BrowserWindow({ width: 2100, height: 1350, show: false, webPreferences: { zoomFactor: 1.5, offscreen: true } }); w.webContents.setFrameRate(30);
   // one price alert set, so the Market shows a gold bell (this window's own storage, then reload to pick it up)
   await w.loadURL(URL); await w.webContents.executeJavaScript(`localStorage.setItem('lootsmith.watch', JSON.stringify([{ name: 'Divine Orb', dir: 'above', ex: 99999, fired: false }])); localStorage.setItem('lootsmith.reloadNote', 'off'); true`);
   await w.loadURL(URL); w.webContents.setZoomFactor(1.5); await wait(3000);
   const js = s => w.webContents.executeJavaScript(s);
   await js(`document.getElementById('dlgWelcome')?.close(); true`); // first-run setup: a new window counts as a new user
+  if (ONLY === 'sim') { await simPics(js, (n, sel) => shot(w, n, { x: 0, y: 64, width: 1400, height: n === 'sim' ? 720 : 640 }, sel).then(m => meta.push(m))); return done(meta); }
   // pictures show a new user's look, whatever the test profile was left with (in memory only, never saved)
   await js(`for (const t of Core.STYLED) profile.styles[t] = Core.normStyle(null, Core.THEMES.Classic[t]); true`);
   await js(`localStorage.setItem('lootsmith.sceneMin','0'); document.querySelector('nav.sub [data-view=board]').click(); $('#previewAt').value='early'; document.querySelector('#seg button').click(); ${SCRUB}`); await wait(1200);
@@ -62,11 +65,12 @@ app.whenReady().then(async () => {
   meta.push(await shot(w, 'market', { x: 0, y: my, width: 1400, height: 560 }, {
     priceIn: '#priceIn', refresh: '#mRefresh', msearch: '#msearch', mcats: '#mcatlist', table: '#mhead', bellOn: '.bell.on', bell: '.bell:not(.on)' }));
   // guides: the top of the anoint guide
-  await js(`document.querySelector('[data-area=guides]').click(); document.querySelector('[data-guide=anoint]').click(); ${SCRUB}`); await wait(1500); await js(`document.querySelector('.gview').scrollTop = 150`); await wait(500);
+  await js(`document.querySelector('[data-area=guides]').click(); document.querySelector('[data-guide=anoint]').click(); ${SCRUB}`); await wait(1500); await js(`document.querySelector('.gview').scrollTop = 200`); await wait(500);
   const gy = await js(`Math.round(document.querySelector('#area-guides').getBoundingClientRect().top)`);
   meta.push(await shot(w, 'guides', { x: 0, y: gy, width: 1400, height: 800 }, {
     tabs: '#area-guides .gtabs', chance: '[data-guide=chance]', steps: '.asteps', emo: '#aEmo button', search: '#aSearch', sort: '#aSort', only: '[data-aonly]', card: '#aBody .ar', name: '#aBody .ar .ah a', price: '#aBody .ar .af .px', order: '#aBody .ar .ae' }));
-  if (ONLY === 'market') { fs.writeFileSync(path.join(OUT, 'shots.json'), JSON.stringify(meta, null, 1)); console.log(JSON.stringify(meta.map(m => [m.name, m.w, m.h, JSON.stringify(m.rects)]))); return app.exit(0); }
+  if (ONLY === 'market') return done(meta);
+  await simPics(js, (n, sel) => shot(w, n, { x: 0, y: 64, width: 1400, height: n === 'sim' ? 720 : 640 }, sel).then(m => meta.push(m)));
   await pricecheck(meta);
 });
 
@@ -97,10 +101,13 @@ async function pricecheck(meta) {
 
 // what the player in the pictures wears; saved on the test server only
 const WORN = (() => { const it = (cls, base, name, props, ...mods) => [`Item Class: ${cls}`, 'Rarity: Rare', name, base, '--------', ...props, '--------', 'Item Level: 80', '--------', ...mods].join('\n'), P = (t, x) => `{ Prefix Modifier "A" (Tier: ${t}) }\n${x}`, S = (t, x) => `{ Suffix Modifier "B" (Tier: ${t}) }\n${x}`;
-  return { w1: it('Bows', 'Warmonger Bow', 'Gale Song', ['Physical Damage: 90-150 (augmented)', 'Critical Hit Chance: 5.00%', 'Attacks per Second: 1.20'], P(4, '80(75-94)% increased Physical Damage')), o1: it('Quivers', 'Visceral Quiver', 'Storm Rest', [], P(3, '+60(50-64) to maximum Life')),
+  return { w1: it('Bows', 'Warmonger Bow', 'Gale Song', ['Physical Damage: 90-150 (augmented)', 'Critical Hit Chance: 5.00%', 'Attacks per Second: 1.20'], P(4, '80(75-94)% increased Physical Damage'), P(5, 'Adds 12(10-14) to 21(18-22) Physical Damage'), S(3, '16(14-16)% increased Attack Speed'), S(4, '+3 to Level of all Projectile Skills')), o1: it('Quivers', 'Visceral Quiver', 'Storm Rest', [], P(3, '+60(50-64) to maximum Life')),
     helmet: it('Helmets', 'Hooded Mask', 'Doom Veil', ['Evasion Rating: 210'], P(3, '+75(70-84) to maximum Life')), body: it('Body Armours', 'Exquisite Vest', 'Grim Shell', ['Evasion Rating: 892 (augmented)'], P(3, '+86(85-99) to maximum Life')), gloves: it('Gloves', 'Intricate Gloves', 'Oath Grip', ['Evasion Rating: 96'], S(4, '+29(26-30)% to Lightning Resistance')),
-    boots: it('Boots', 'Cinched Boots', 'Dusk Trail', ['Evasion Rating: 120'], P(2, '30% increased Movement Speed')), belt: it('Belts', 'Fine Belt', 'Bramble Cord', [], P(3, '+80(70-84) to maximum Life')), amulet: it('Amulets', 'Dusk Amulet', 'Rune Locket', [], S(5, '+21(21-24) to Dexterity')), life: it('Life Flasks', 'Ultimate Life Flask', 'Red Vial', [], S(1, '20% increased Recovery rate')), charm1: it('Charms', 'Golden Charm', 'Gold Token', [], S(1, '20% increased Duration')),
+    boots: it('Boots', 'Cinched Boots', 'Dusk Trail', ['Evasion Rating: 120'], P(2, '30% increased Movement Speed')), belt: it('Belts', 'Fine Belt', 'Bramble Cord', [], P(3, '+80(70-84) to maximum Life')), amulet: it('Amulets', 'Dusk Amulet', 'Rune Locket', [], S(5, '+21(21-24) to Dexterity')), life: it('Life Flasks', 'Ultimate Life Flask', 'Red Vial', [], S(1, '20% increased Recovery rate')), charm1: it('Charms', 'Golden Charm', 'Gold Token', [], S(1, '20% increased Duration')), charm2: it('Charms', 'Ruby Charm', 'Ember Token', [], S(1, '20% increased Duration')), charm3: it('Charms', 'Sapphire Charm', 'Frost Token', [], S(1, '20% increased Duration')), mana: it('Mana Flasks', 'Ultimate Mana Flask', 'Blue Vial', [], S(1, '20% increased Recovery rate')),
     ring1: it('Rings', 'Ruby Ring', 'Brood Loop', [], P(5, '+58(55-64) to maximum Life'), S(4, '+28(26-30)% to Fire Resistance')), ring2: it('Rings', 'Sapphire Ring', 'Vortex Coil', [], S(3, '+38(36-40)% to Cold Resistance')) }; })();
+// a ring to check, and the four modifiers the player marked
+const RING = ['Item Class: Rings', 'Rarity: Rare', 'Dread Band', 'Ruby Ring', '--------', 'Item Level: 80', '--------', '{ Prefix Modifier "Rotund" (Tier: 3) — Life }', '+80(70-84) to maximum Life', '{ Suffix Modifier "of the Drake" (Tier: 5) — Fire }', '+22(21-25)% to Fire Resistance', '{ Suffix Modifier "of the Ice" (Tier: 3) — Cold }', '+36(36-40)% to Cold Resistance', '{ Suffix Modifier "of the Fox" (Tier: 5) — Attribute }', '+21(21-24) to Dexterity'].join('\n');
+const WANTS = { Rings: { 'P|# to maximum life': [4, 8, '+# to maximum Life'], 'S|#% to fire resistance': [3, 8, '+#% to Fire Resistance'], 'S|#% to cold resistance': [0, 8, '+#% to Cold Resistance'], 'P|# to maximum mana': [0, 12, '+# to maximum Mana'] } };
 // My gear with a ring waiting to be saved
 async function mygear(meta, ring) {
   const o = new BrowserWindow({ width: 470, height: 900, show: false, transparent: true, frame: false });
@@ -120,8 +127,8 @@ async function gearcheck(meta) {
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1500);
   const js = s => o.webContents.executeJavaScript(s);
   for (const [slot, text] of Object.entries(WORN)) await js(`fetch('/api/mygear', { method: 'POST', headers: { 'content-type': 'application/json', 'x-lootsmith-token': document.querySelector('meta[name=lootsmith-token]').content }, body: ${JSON.stringify(JSON.stringify({ slot, text }))} }).then(async r => { if (!r.ok) throw new Error(await r.text()); })`);
-  await js(`localStorage.setItem('lootsmith.wants', JSON.stringify({ Rings: { 'P|# to maximum life': [4, 8, '+# to maximum Life'], 'S|#% to fire resistance': [3, 8, '+#% to Fire Resistance'], 'S|#% to cold resistance': [0, 8, '+#% to Cold Resistance'], 'P|# to maximum mana': [0, 12, '+# to maximum Mana'] } }));
-    lsGear(${JSON.stringify(['Item Class: Rings', 'Rarity: Rare', 'Dread Band', 'Ruby Ring', '--------', 'Item Level: 80', '--------', '{ Prefix Modifier "Rotund" (Tier: 3) — Life }', '+80(70-84) to maximum Life', '{ Suffix Modifier "of the Drake" (Tier: 5) — Fire }', '+22(21-25)% to Fire Resistance', '{ Suffix Modifier "of the Ice" (Tier: 3) — Cold }', '+36(36-40)% to Cold Resistance', '{ Suffix Modifier "of the Fox" (Tier: 5) — Attribute }', '+21(21-24) to Dexterity'].join('\n'))})`);
+  await js(`localStorage.setItem('lootsmith.wants', JSON.stringify(${JSON.stringify(WANTS)}));
+    lsGear(${JSON.stringify(RING)})`);
   for (let i = 0; i < 40 && !(await js(`!!document.querySelector('[data-verdict]')`)); i++) await wait(500);
   for (let i = 0; i < 20 && !(await js(`[...document.images].every(i => i.complete && i.naturalWidth)`)); i++) await wait(500); // icons
   await wait(1000);
@@ -138,14 +145,84 @@ async function waystone(meta) {
   const o = new BrowserWindow({ width: 470, height: 900, show: false, transparent: true, frame: false });
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1500);
   const js = s => o.webContents.executeJavaScript(s);
-  await js(`localStorage.removeItem('lootsmith.avoid'); lsCheck('Item Class: Waystones\\nRarity: Rare\\nDoom Haven\\nWaystone (Tier 15)\\n--------\\nWaystone Tier: 15\\nMonster Pack Size: +24% (augmented)\\nItem Rarity: +32% (augmented)\\nWaystone Drop Chance: +60% (augmented)\\n--------\\nItem Level: 79\\n--------\\nMonsters deal 22% of Damage as Extra Cold\\n-10% maximum Player Resistances\\nMonsters fire 2 additional Projectiles\\nMonsters are Armoured\\n23% more Pack size')`);
+  await js(`localStorage.removeItem('lootsmith.avoid'); lsCheck(${JSON.stringify(WAYSTONE)})`);
   for (let i = 0; i < 40 && !(await js(`!!document.querySelector('[data-way]')`)); i++) await wait(500);
   for (let i = 0; i < 20 && !(await js(`[...document.images].every(i => i.complete && i.naturalWidth)`)); i++) await wait(500); // icons
   await wait(1000);
   const h = await js(`Math.ceil(document.querySelector('[data-way]').getBoundingClientRect().bottom + 12)`);
+  await o.webContents.executeJavaScript('Promise.all([...document.fonts].map(f => f.load())).then(() => true)'); await o.webContents.capturePage(); await wait(800); // the bold font only loads once it is painted
   meta.push(await shot(o, 'waystone', { x: 0, y: 0, width: 470, height: h }, {
     head: '.pc-way .wh', bonus: '.pc-way .wb', avoided: '.pc-wm.bad button', other: '.pc-wm:not(.bad) button', bonusMod: '.pc-wm:not(:has(button))', value: '.vt' }));
-  fs.writeFileSync(path.join(OUT, 'shots.json'), JSON.stringify(meta, null, 1));
-  console.log(JSON.stringify(meta.map(m => [m.name, m.w, m.h, JSON.stringify(m.rects)])));
-  app.exit(0);
+  done(meta);
+}
+function done(meta) { fs.writeFileSync(path.join(OUT, 'shots.json'), JSON.stringify(meta, null, 1)); console.log(meta.map(m => JSON.stringify([m.name, m.w, m.h, m.rects])).join('\n')); app.exit(0); }
+
+// The crafting simulator, both ways. The dice are fixed, so the pictures come out the same every time.
+async function simPics(js, take) {
+  await js(`document.querySelector('[data-area=guides]').click(); document.querySelector('[data-guide=sim]').click(); true`); await wait(1200);
+  const craft = (base, steps, mode, cur, tab) => js(`(async () => { let s = 5; const was = Math.random; Math.random = () => (s = s * 48271 % 2147483647) / 2147483647;
+    const p = await modList(); p.info = await itemInfo(); simStart(Craft.start(p, '${base}', 82, simImps(p.info['${base}'])[0]));
+    for (const [name, omens = []] of ${JSON.stringify(steps)}) { sim.omens = omens; const r = Craft.use(p, sim.item, name, omens); simStep(p, name, r); sim.item = r.item; sim.omens = []; }
+    Math.random = was; gdMode = ${mode === 'guide'}; gdSet('best'); simCur = '${cur}'; simTab = '${tab || 'orbs'}'; await renderSim(); return sim.item.mods.map(m => m.text).join(' | '); })()`).then(x => console.log(base, x));
+  await craft('Sapphire Ring', [['Orb of Transmutation'], ['Orb of Augmentation'], ['Regal Orb'], ['Exalted Orb']], 'free', 'Exalted Orb');
+  await js(`sim.omens = ['Omen of Dextral Exaltation']; renderSim()`); await wait(1500);
+  await take('sim', { modes: '#simMode', tabs: '#simBody .cs-tabs', orb: '#simBody .st [data-cur="Exalted Orb"]', omens: '#simBody .cs-obs', art: '#simBody .cs-mid', mods: '#simBody .cs-it ul', undo: '#simBody [data-sim=undo]', change: '#simBody [data-sim=pick]', odds: '#simOdds', use: '#simOdds [data-sim=use]', list: '#simOdds .cs-odds', log: '#simBody .cs-log' });
+  await craft('Sapphire Ring', [['Orb of Transmutation'], ['Orb of Augmentation']], 'guide', ''); await wait(1500);
+  await take('guideme', { modes: '#simMode', item: '#simBody .cs-it', art: '#simBody .cs-mid', mods: '#simBody .cs-it ul', glow: '#simBody .gd-b .glow', panel: '#simBody .cs-r', goals: '#simBody [data-goal]', ok: '#simBody [data-ok]', undo: '#simBody [data-sim=undo]' });
+}
+
+// The price check over a photo of the game (tools/scene.jpg), the gear check beside My gear, and the picture shown when the site is shared
+async function scenes(board) {
+  const uri = i => 'data:image/png;base64,' + i.toPNG().toString('base64'), file = f => 'data:image/' + (/svg/.test(f) ? 'svg+xml' : 'jpeg') + ';base64,' + fs.readFileSync(path.join(__dirname, '..', f)).toString('base64');
+  const page = async (name, width, height, html, q = 84) => { const w = new BrowserWindow({ width: width + 20, height: height + 20, show: false, webPreferences: { offscreen: true, zoomFactor: 1 } }); const t = path.join(app.getPath('temp'), 'lootsmith-scene.html');
+    fs.writeFileSync(t, `<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;700&display=swap"><style>*{box-sizing:border-box}body{margin:0;width:${width}px;height:${height}px;overflow:hidden;position:relative;background:#0d0907;color:#f1e6cf;font-family:"Alegreya Sans"}</style>${html}`);
+    await w.loadFile(t); await w.webContents.executeJavaScript('document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode()))).then(() => true)'); await wait(700);
+    fs.writeFileSync(path.join(OUT, name + '.jpg'), (await w.webContents.capturePage({ x: 0, y: 0, width, height })).toJPEG(q)); fs.unlinkSync(t); };
+  const panel = async (open, ready, more) => { const o = new BrowserWindow({ width: 470, height: 900, show: false, transparent: true, frame: false }), js = s => o.webContents.executeJavaScript(s);
+    await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1000); await js(open + '; true'); for (let i = 0; i < 40 && !(await js(ready)); i++) await wait(400); await wait(1200); if (more) { await js(more); await wait(4500); await js(`[...document.querySelectorAll('.pc-list > *')].slice(4).forEach(e => e.remove()); true`); }
+    const h = await js(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40); })()`); o.setSize(470, h); await wait(600); await js(SELLERS);
+    return { h, img: await o.webContents.capturePage(), js, o }; };
+  const sword = await panel(`lsCheck(${JSON.stringify(SWORD)})`, `!!document.querySelector('.pc-val, .pc-note')`, `document.querySelector('[data-go]').click(); true`);
+  const gear = await panel(`localStorage.setItem('lootsmith.wants', JSON.stringify(${JSON.stringify(WANTS)})); lsGear(${JSON.stringify(RING)})`, `!!document.querySelector('[data-verdict]') && [...document.images].every(i => i.complete)`);
+  const mine = await panel(`lsMine(${JSON.stringify(RING)})`, `!!document.querySelector('.mg') && [...document.images].every(i => i.complete)`);
+  const way = await panel(`localStorage.removeItem('lootsmith.avoid'); lsCheck(${JSON.stringify(WAYSTONE)})`, `!!document.querySelector('[data-way]') && [...document.images].every(i => i.complete && i.naturalWidth)`);
+  const bg = file('tools/scene.jpg');
+  await page('shot-price', 1600, 1091, `<img src="${bg}" style="position:absolute;inset:0"><div style="position:absolute;left:627px;top:0;width:563px;height:1091px;overflow:hidden"><img src="${bg}" style="position:absolute;left:-1010px;top:0;height:1300px;width:1600px;transform:scaleX(-1)"></div><img src="${uri(sword.img)}" style="position:absolute;left:619px;top:${Math.round((1076 - sword.h * 1.238) / 2)}px;width:582px">`);
+  await page('shot-gear', 1000, 1080, `<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%, #2c1b0e, #0d0907 75%)"></div><img src="${uri(gear.img)}" style="position:absolute;left:16px;top:16px;width:480px"><img src="${uri(mine.img)}" style="position:absolute;left:504px;top:16px;width:480px"><div style="position:absolute;left:504px;top:660px;width:480px;height:396px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 78%,transparent 96%)"><img src="${uri(way.img)}" style="width:480px"></div>`);
+  const li = t => `<li style="display:flex;gap:14px;align-items:center;margin:0 0 11px"><i style="width:10px;height:10px;transform:rotate(45deg);background:#e8894a"></i>${t}</li>`;
+  await page('og', 1200, 630, `<div style="position:absolute;inset:0;background:radial-gradient(ellipse 80% 90% at 0 100%, #4a2010, transparent 70%),#0d0907"></div><img src="${uri(board)}" style="position:absolute;left:590px;top:84px;width:860px;border:1px solid #6b4f2c;border-radius:8px;box-shadow:0 20px 60px #000">
+    <div style="position:absolute;left:588px;top:80px;width:200px;height:492px;background:linear-gradient(90deg,#0d0907,#0d090700)"></div><img src="${file('build/icon.svg')}" style="position:absolute;left:48px;top:62px;width:96px"><b style="position:absolute;left:168px;top:66px;font:700 72px 'Alegreya SC';color:#e9c27a">Lootsmith</b>
+    <div style="position:absolute;left:48px;top:182px;font-size:29px;width:520px">Your free Path of Exile 2 companion</div><ul style="position:absolute;left:52px;top:244px;list-style:none;margin:0;padding:0;font-size:25px;width:530px">${['A loot filter that follows the market', 'Price check and gear check in game', 'A crafting simulator that guides you', 'Orb of Chance, anoint and socket guides', 'Live prices and seven-day trends'].map(li).join('')}</ul>
+    <div style="position:absolute;left:48px;top:540px;font-size:22px;color:#b9ab93"><b style="color:#e9c27a">lootsmith.app</b>&ensp;Free, no account needed</div>`);
+}
+const WAYSTONE = 'Item Class: Waystones\nRarity: Rare\nDoom Haven\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nMonster Pack Size: +24% (augmented)\nItem Rarity: +32% (augmented)\nWaystone Drop Chance: +60% (augmented)\n--------\nItem Level: 79\n--------\nMonsters deal 22% of Damage as Extra Cold\n-10% maximum Player Resistances\nMonsters fire 2 additional Projectiles\nMonsters are Armoured\n23% more Pack size';
+// the sword in tools/scene.jpg
+const SWORD = ['Item Class: Two Hand Swords', 'Rarity: Rare', 'Vortex Scalpel', 'Arming Longsword', '--------', 'Quality: +20% (augmented)', 'Physical Damage: 218-363 (augmented)', 'Critical Hit Chance: 6.25% (augmented)', 'Attacks per Second: 1.20', '--------', 'Requires: Level 45, 50 Str, 50 Dex', '--------', 'Sockets: S S ', '--------', 'Item Level: 46', '--------', '36% increased Physical Damage (rune)', '--------',
+  '{ Prefix Modifier "Glinting" (Tier: 6) — Physical, Attack }', '28(25-34)% increased Physical Damage', '+64(47-72) to Accuracy Rating', '{ Prefix Modifier "Cruel" (Tier: 4) — Physical, Attack }', '124(110-134)% increased Physical Damage', '{ Suffix Modifier "of Triumph" (Tier: 4) — Life }', 'Gain 39(27-40) Life per enemy killed', '{ Suffix Modifier "of the Lion" (Tier: 5) — Attribute }', '+19(17-20) to Strength', '{ Suffix Modifier "of Puncturing" (Tier: 5) — Attack, Critical }', '25(20-26)% increased Critical Hit Chance'].join('\n');
+
+// The website's pictures, 1600 wide
+async function web() {
+  if (process.argv[4] === 'scenes') { await scenes(require('electron').nativeImage.createFromPath(path.join(OUT, 'shot-filter-board.jpg'))); return app.exit(0); }
+  const w = new BrowserWindow({ width: 2400, height: 1350, show: false, webPreferences: { zoomFactor: 1.5, offscreen: true } }); w.webContents.setFrameRate(30);
+  await w.loadURL(URL); await w.webContents.executeJavaScript(`localStorage.setItem('lootsmith.watch', JSON.stringify([{ name: 'Divine Orb', dir: 'above', ex: 99999, fired: false }])); localStorage.setItem('lootsmith.reloadNote', 'off'); true`);
+  await w.loadURL(URL); w.webContents.setZoomFactor(1.5); await wait(3000);
+  const js = s => w.webContents.executeJavaScript(s);
+  await js(`document.getElementById('dlgWelcome')?.close(); for (const t of Core.STYLED) profile.styles[t] = Core.normStyle(null, Core.THEMES.Classic[t]); document.hasFocus = () => true; embers.start(); true`); await wait(3500);
+  const save = async (name, height = 900) => { await js(`document.querySelectorAll('#toast').forEach(t => t.style.display = 'none'); true`); await wait(400);
+    const i = (await w.webContents.capturePage()).resize({ width: 1600, quality: 'best' }).crop({ x: 0, y: 0, width: 1600, height }); fs.writeFileSync(path.join(OUT, name + '.jpg'), i.toJPEG(82)); return i; };
+  await js(`document.querySelector('nav.sub [data-view=board]').click(); document.querySelector('#seg button').click(); true`); await wait(1000); await save('shot-filter');
+  await js(`document.querySelector('#sceneToggle').click(); true`); await wait(600); const board = await save('shot-filter-board'); await js(`document.querySelector('#sceneToggle').click(); true`);
+  await js(`document.querySelector('[data-area=market]').click(); true`); await wait(2000); await save('shot-market');
+  await js(`document.querySelector('[data-area=guides]').click(); true`); await wait(1500);
+  const point = async q => { const [x, y] = await js(`(r => [r.left + r.width / 2, r.top + r.height / 2])(document.querySelector('${q}').getBoundingClientRect())`); for (const d of [3, 0]) { w.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(x * 1.5) + d, y: Math.round(y * 1.5) }); await wait(150); } await wait(1500); };
+  await js(`document.querySelector('.gview').scrollTop = 150; true`); await wait(800); await point('#gBody [data-tipu="Headhunter"]'); await save('shot-chance');
+  w.webContents.sendInputEvent({ type: 'mouseMove', x: 2390, y: 5 }); await wait(500);
+  for (const [g, name, top, first] of [['anoint', 'shot-anoints', 380, ''], ['socket', 'shot-sockets', 150, "const s=document.querySelector('#sSearch');s.value='fire resistance';s.dispatchEvent(new Event('input',{bubbles:true}))"], ['uniques', 'shot-uniques', 60, "const u=document.querySelector('#uSearch');u.value='movement speed';u.dispatchEvent(new Event('input',{bubbles:true}))"], ['craft', 'shot-crafting', 60, '']]) {
+    await js(`document.querySelector('[data-guide=${g}]').click(); true`); await wait(1200); if (first) await js(`{${first}} true`); await wait(900); await js(`document.querySelector('.gview').scrollTop = ${top}; true`); await wait(900); await save(name); }
+  await simPics(js, name => name === 'sim' ? save('shot-simulator', 780) : save('shot-guide-me', 700));
+  const o = new BrowserWindow({ width: 470, height: 970, show: false, transparent: true, frame: false }), oj = s => o.webContents.executeJavaScript(s);
+  await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1200);
+  for (const [slot, text] of Object.entries(WORN)) await oj(`fetch('/api/mygear', { method: 'POST', headers: { 'content-type': 'application/json', 'x-lootsmith-token': document.querySelector('meta[name=lootsmith-token]').content }, body: ${JSON.stringify(JSON.stringify({ slot, text }))} }).then(r => r.ok)`);
+  await js(`document.querySelector('[data-area=character]').click(); true`); w.webContents.setZoomFactor(1.5); await wait(3500); await save('shot-character');
+  await scenes(board); app.exit(0);
 }

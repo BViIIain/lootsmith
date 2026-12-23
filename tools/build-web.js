@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'web-dist'), APP = path.join(OUT, 'app');
 // The app page and what it loads. test.js checks every <script src> in index.html is here or made by web-data.js.
-const APP_FILES = ['core.js', 'pc-ui.js', 'help.js', 'help/filter.jpg', 'help/looks.jpg', 'help/market.jpg', 'help/guides.jpg', 'help/pricecheck.jpg', 'help/gearcheck.jpg', 'help/mygear.jpg', 'help/waystone.jpg'];
+const APP_FILES = ['core.js', 'craft.js', 'pc-ui.js', 'help.js', 'help/filter.jpg', 'help/looks.jpg', 'help/market.jpg', 'help/guides.jpg', 'help/pricecheck.jpg', 'help/gearcheck.jpg', 'help/mygear.jpg', 'help/waystone.jpg', 'help/sim.jpg', 'help/guideme.jpg'];
 
 const RELEASES = 'BViIIain/lootsmith-releases', EXE_MARK = `href="https://github.com/${RELEASES}/releases/latest" data-exe`;
 // The newest installer's direct link. Its name has the version in it, so it is looked up on every build (hourly).
@@ -16,7 +16,7 @@ async function latestExe() {
   return a.browser_download_url;
 }
 
-const APP_OG = "<meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"Lootsmith\"><meta property=\"og:url\" content=\"https://lootsmith.app/app/\">\n<meta property=\"og:title\" content=\"Lootsmith: build a Path of Exile 2 loot filter in your browser\"><meta property=\"og:description\" content=\"Rank every drop by live market price, style how it looks and sounds, then download your filter. Free, no account.\">\n<meta property=\"og:image\" content=\"https://lootsmith.app/og.jpg\"><meta property=\"og:image:width\" content=\"1200\"><meta property=\"og:image:height\" content=\"630\"><meta property=\"og:image:alt\" content=\"Lootsmith: a loot filter that follows the market, in-game price check, live prices and character stats\">\n<meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"theme-color\" content=\"#c9a86a\">";
+const APP_OG = "<meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"Lootsmith\"><meta property=\"og:url\" content=\"https://lootsmith.app/app/\">\n<meta property=\"og:title\" content=\"Lootsmith: build a Path of Exile 2 loot filter in your browser\"><meta property=\"og:description\" content=\"Rank every drop by live market price, try a craft in the simulator, and look up prices, anoints and runes. Free, no account.\">\n<meta property=\"og:image\" content=\"https://lootsmith.app/og.jpg\"><meta property=\"og:image:width\" content=\"1200\"><meta property=\"og:image:height\" content=\"630\"><meta property=\"og:image:alt\" content=\"Lootsmith: a loot filter that follows the market, price check and gear check in game, a crafting simulator and guides\">\n<meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"theme-color\" content=\"#c9a86a\">";
 
 function build() {
   fs.mkdirSync(APP, { recursive: true });

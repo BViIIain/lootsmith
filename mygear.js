@@ -8,10 +8,10 @@ const pc = require('./pricecheck.js');
 const FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'my-gear.json');
 const SETS = [1, 2, 3]; // weapon sets; the third is the Master at Arms'
 const OFFHAND = /^(Shields|Bucklers|Targes|Tower Shields|Crest Shields|Foci|Quivers)$/;
-const TWO = /^(Two Hand|Quarterstaves|Staves|Bows|Crossbows|Talismans)/, WEAPON = /^(Two Hand|One Hand|Quarterstaves|Staves|Bows|Crossbows|Talismans|Spears|Claws|Daggers|Flails|Wands|Sceptres|Traps)/;
-const FIXED = { Helmets: ['helmet'], 'Body Armours': ['body'], Gloves: ['gloves'], Boots: ['boots'], Belts: ['belt'], Amulets: ['amulet'], Rings: ['ring1', 'ring2'], 'Life Flasks': ['life'], 'Mana Flasks': ['mana'], Charms: ['charm1', 'charm2', 'charm3'] };
+const TWO = /^(Two Hand|Quarterstaves|Staves|Bows|Crossbows|Talismans|Traps)/, WEAPON = /^(Two Hand|One Hand|Quarterstaves|Staves|Bows|Crossbows|Talismans|Spears|Claws|Daggers|Flails|Wands|Sceptres|Traps)/;
+const FIXED = { Helmets: ['helmet'], 'Body Armours': ['body'], Gloves: ['gloves'], Boots: ['boots'], Belts: ['belt'], Amulets: ['amulet'], Rings: ['ring1', 'ring2'], 'Life Flasks': ['life'], 'Mana Flasks': ['mana'], Charms: ['charm1', 'charm2', 'charm3', 'charm4', 'charm5', 'charm6'] };
 const SLOTS = [...new Set(Object.values(FIXED).flat()), ...SETS.flatMap(n => ['w' + n, 'o' + n])];
-const SLOT_NAMES = { helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', belt: 'Belt', amulet: 'Amulet', ring1: 'Ring 1', ring2: 'Ring 2', life: 'Life flask', mana: 'Mana flask', charm1: 'Charm 1', charm2: 'Charm 2', charm3: 'Charm 3',
+const SLOT_NAMES = { helmet: 'Helmet', body: 'Body armour', gloves: 'Gloves', boots: 'Boots', belt: 'Belt', amulet: 'Amulet', ring1: 'Ring 1', ring2: 'Ring 2', life: 'Life flask', mana: 'Mana flask', charm1: 'Charm 1', charm2: 'Charm 2', charm3: 'Charm 3', charm4: 'Charm 4', charm5: 'Charm 5', charm6: 'Charm 6',
   w1: 'Set I', w2: 'Set II', w3: 'Set III', o1: 'Set I offhand', o2: 'Set II offhand', o3: 'Set III offhand' };
 // The boxes an item can go in. Two-handed swords, axes and maces can go in the offhand too (some characters hold two).
 function slotsFor(cls) {
@@ -36,21 +36,23 @@ function statsOf(text) {
     const kinds = m[1] === 'all Elemental' ? RES : m[1].split(' and '); if (kinds.every(k => [...RES, 'Chaos'].includes(k))) return kinds.map(k => [k + ' Resistance', k + ' Resistance', v, '%']); }
   if ((m = text.match(/^[+-][\d.]+ to (all Attributes|[\w, ]+)$/))) {
     const kinds = m[1] === 'all Attributes' ? ATT : m[1].split(/ and |, /); if (kinds.every(k => ATT.includes(k))) return kinds.map(k => [k, k, v, '']); }
-  if ((m = text.match(/^[+-][\d.]+ to (maximum Life|maximum Mana|Spirit|maximum Energy Shield|Armour|Evasion Rating)$/))) { const n = m[1].replace(/^maximum /, '').replace(' Rating', ''); return [[n, n === 'Life' || n === 'Mana' ? 'Maximum ' + n : n, v, '']]; }
+  if ((m = text.match(/^[+-][\d.]+ to (maximum Life|maximum Mana|Spirit|maximum Energy Shield|maximum Runic Ward|Armour|Evasion Rating)$/))) { const n = m[1].replace(/^maximum /, '').replace(' Rating', ''); return [[n, n === 'Life' || n === 'Mana' ? 'Maximum ' + n : n, v, '']]; }
   const label = text.replace(/[+-]?\d+(?:\.\d+)?/g, '#').replace(/^#%? (?:to )?/, '').replace(/^Adds # to # /, 'Added ');
   // "reduced", "less" and "taken" can be good or bad, so those changes get no colour
   return [[text.replace(/[+-]?\d+(?:\.\d+)?/g, '#').toLowerCase(), label.charAt(0).toUpperCase() + label.slice(1), nums, /^[+-]?[\d.]+%/.test(text) ? '%' : '', /\b(reduced|less|taken|fewer)\b/i.test(text)]];
 }
 // Lines already counted in the item's own numbers (its DPS or its armour, evasion and energy shield)
 const isLocal = (item, t) => item.props.aps ? /^(\d+% increased (Physical Damage|Attack Speed|Critical Hit Chance)|Adds \d+ to \d+ \w+ Damage|\+[\d.]+% to Critical Hit Chance)$/i.test(t)
-  : !!(item.props.ar || item.props.ev || item.props.es) && /^(\+\d+ to|\d+% increased) (maximum )?(Armour|Evasion( Rating)?|Energy Shield)((,| and|, and) (maximum )?(Armour|Evasion( Rating)?|Energy Shield))*$/i.test(t);
+  : !!(item.props.ar || item.props.ev || item.props.es || item.props.ward) && /^(\+\d+ to maximum|\d+% increased) Runic Ward$|^(\+\d+ to|\d+% increased) (maximum )?(Armour|Evasion( Rating)?|Energy Shield)((,| and|, and) (maximum )?(Armour|Evasion( Rating)?|Energy Shield))*$/i.test(t);
+// Catalyst quality: the game copies the bare roll and "40% Increased" beside it, decimals cut off. shortcut: raises every number in the line, look closer if one with "per 10 …" turns up
+const boosted = m => !m.incr ? m.text : m.text.replace(/\d+(?:\.(\d+))?/g, (x, d) => { const by = 10 ** (d || '').length; return String(Math.floor(Math.round(x * by) * (100 + m.incr) / 100) / by); });
 const r1 = n => Math.round(n * 100) / 100;
 function numbers(item) { // Map: key -> { label, nums, unit, plain }
   const p = item.props, out = new Map(), add = ([k, label, nums, unit, plain]) => { const o = out.get(k); if (o) o.nums = o.nums.map((x, i) => r1(x + (nums[i] || 0))); else out.set(k, { label, nums: [...nums], unit, plain: !!plain }); };
   const dps = (p.pdmg + p.edmg + p.cdmg) * (p.aps || 0);
-  for (const [k, label, n, unit = ''] of [['dps', 'Damage per second', dps], ['pdps', 'Physical damage per second', p.pdmg * (p.aps || 0)], ['crit', 'Critical hit chance', p.crit, '%'], ['aps', 'Attacks per second', p.aps], ['Armour', 'Armour', p.ar], ['Evasion', 'Evasion', p.ev], ['Energy Shield', 'Energy Shield', p.es], ['block', 'Block chance', p.block, '%'], ['Spirit', 'Spirit', p.spirit]])
+  for (const [k, label, n, unit = ''] of [['dps', 'Damage per second', dps], ['pdps', 'Physical damage per second', p.pdmg * (p.aps || 0)], ['crit', 'Critical hit chance', p.crit, '%'], ['aps', 'Attacks per second', p.aps], ['Armour', 'Armour', p.ar], ['Evasion', 'Evasion', p.ev], ['Energy Shield', 'Energy Shield', p.es], ['Runic Ward', 'Runic Ward', p.ward], ['block', 'Block chance', p.block, '%'], ['Spirit', 'Spirit', p.spirit]])
     if (n > 0) add([k, label, [k === 'dps' || k === 'pdps' ? Math.round(n * 10) / 10 : n], unit]);
-  for (const m of item.mods) if (!isLocal(item, m.text) && !(p.spirit && /^(\d+% increased|\+\d+ to) Spirit$/.test(m.text))) statsOf(m.text).forEach(add);
+  for (const m of item.mods) if (!isLocal(item, m.text) && !(p.spirit && /^(\d+% increased|\+\d+ to) Spirit$/.test(m.text))) statsOf(boosted(m)).forEach(add);
   return out;
 }
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
@@ -61,7 +63,7 @@ function changes(a, b) {
   const ele = M => ELE.reduce((n, k) => n + (M.get(k)?.nums[0] || 0), 0), any = ELE.filter(k => A.has(k) || B.has(k));
   if (any.length > 1) for (const M of [A, B]) if (ele(M)) M.set('ele', { label: 'All elemental resistances', nums: [ele(M)], unit: '%', total: true });
   if ([A, B].every(M => !M.has('dps') || M.get('pdps')?.nums[0] === M.get('dps').nums[0])) for (const M of [A, B]) M.delete('pdps'); // physical only: the same number twice
-  const order = ['dps', 'pdps', 'aps', 'crit', 'Armour', 'Evasion', 'Energy Shield', 'block', 'Life', 'Mana', 'Spirit', ...ELE, 'ele', 'Chaos Resistance', ...ATT], rank = k => { const i = order.indexOf(k); return i < 0 ? order.length : i; };
+  const order = ['dps', 'pdps', 'aps', 'crit', 'Armour', 'Evasion', 'Energy Shield', 'Runic Ward', 'block', 'Life', 'Mana', 'Spirit', ...ELE, 'ele', 'Chaos Resistance', ...ATT], rank = k => { const i = order.indexOf(k); return i < 0 ? order.length : i; };
   for (const k of [...new Set([...A.keys(), ...B.keys()])].sort((x, y) => rank(x) - rank(y))) {
     const x = A.get(k), y = B.get(k), s = x || y, d = s.nums.length ? r1((y ? mean(y.nums) : 0) - (x ? mean(x.nums) : 0)) : y ? x ? 0 : 1 : -1;
     rows.push({ label: s.label, a: shown(x), b: shown(y), d: !d ? 'same' : !s.nums.length ? (d > 0 ? 'gained' : 'lost') : (d > 0 ? '+' : '−') + Math.abs(d) + s.unit, good: !d || s.plain ? null : d > 0, ...(s.total ? { total: true } : {}) });
@@ -70,7 +72,7 @@ function changes(a, b) {
 }
 // Quality and runes can still be added to the new item, so it may end up better than it looks now
 function unfinished(a, b) {
-  const runes = i => i.mods.some(m => m.type === 'rune'), miss = [b.quality < a.quality && !b.corrupted && 'quality', runes(a) && !runes(b) && 'runes'].filter(Boolean);
+  const runes = i => i.mods.some(m => m.type === 'rune'), miss = [b.quality < a.quality && !pc.lockedBy(b) && 'quality', runes(a) && !runes(b) && 'runes'].filter(Boolean);
   return miss.length ? `Yours has ${miss.map(x => x === 'quality' ? a.quality + '% quality' : x).join(' and ')} that this one doesn’t have yet.` : '';
 }
 
@@ -136,16 +138,16 @@ function save(name, slot, text) {
 // Everything a window needs to draw an item
 function view(item, icon, augs = {}) {
   const p = numbers(item), roll = pc.canRoll(item);
-  return { name: item.name || item.base, base: item.name && item.name !== item.base ? item.base : '', cls: item.cls, rarity: item.rarity, ilvl: item.ilvl || null, req: item.req || null, quality: item.quality, sockets: socketsOf(item, icon, augs), corrupted: !!item.corrupted, fractured: !!item.fractured, two: TWO.test(item.cls),
-    props: ['dps', 'pdps', 'aps', 'crit', 'Armour', 'Evasion', 'Energy Shield', 'block', 'Spirit'].filter(k => p.has(k) && (/^[a-z]/.test(k) || item.props[{ Armour: 'ar', Evasion: 'ev', 'Energy Shield': 'es', Spirit: 'spirit' }[k]])).map(k => [p.get(k).label, shown(p.get(k))]),
-    mods: item.mods.map(m => ({ text: m.text, type: m.type, affix: m.affix, tier: m.tier, range: m.range })), icon: icon(item), roll: roll && { own: roll.own, P: { max: roll.P.max }, S: { max: roll.S.max } } };
+  return { name: item.name || item.base, base: item.name && item.name !== item.base ? item.base : '', cls: item.cls, rarity: item.rarity, ilvl: item.ilvl || null, req: item.req || null, quality: item.quality, sockets: socketsOf(item, icon, augs), corrupted: !!item.corrupted, locked: item.twice ? 'Twice Corrupted' : pc.lockedBy(item), fractured: !!item.fractured, two: TWO.test(item.cls),
+    props: ['dps', 'pdps', 'aps', 'crit', 'Armour', 'Evasion', 'Energy Shield', 'Runic Ward', 'block', 'Spirit'].filter(k => p.has(k) && (/^[a-z]/.test(k) || item.props[{ Armour: 'ar', Evasion: 'ev', 'Energy Shield': 'es', 'Runic Ward': 'ward', Spirit: 'spirit' }[k]])).map(k => [p.get(k).label, shown(p.get(k))]),
+    mods: item.mods.map(m => ({ text: m.text, type: m.type, affix: m.affix, tier: m.tier, range: m.range, incr: m.incr })), icon: icon(item), roll: roll && { own: roll.own, P: { max: roll.P.max }, S: { max: roll.S.max } } };
 }
 const safe = (text, f) => { try { return f(read(text)); } catch { return null; } };
 function state(name, icon, augs) {
   const slots = {}, gear = wornBy(name);
   for (const [k, g] of Object.entries(gear)) { const v = SLOTS.includes(k) && safe(g.text, i => view(i, icon, augs)); if (v) slots[k] = { ...v, at: g.at }; }
   // what is written on your gear, added up, once for each weapon set
-  const WANT = ['Life', 'Mana', 'Energy Shield', 'Armour', 'Evasion', 'Spirit', ...RES.map(r => r + ' Resistance'), 'Chaos Resistance', ...ATT, '#% increased movement speed'];
+  const WANT = ['Life', 'Mana', 'Energy Shield', 'Runic Ward', 'Armour', 'Evasion', 'Spirit', ...RES.map(r => r + ' Resistance'), 'Chaos Resistance', ...ATT, '#% increased movement speed'];
   const totals = SETS.map(n => { const sum = {};
     for (const k of Object.keys(slots)) { if (/^(life|mana|charm)/.test(k) || (/^[wo]\d$/.test(k) && k[1] !== String(n))) continue;
       for (const [key, s] of numbers(read(gear[k].text))) if (WANT.includes(key)) (sum[key] = sum[key] || { label: s.label, unit: s.unit, n: 0 }).n += s.nums[0]; }

@@ -17,7 +17,7 @@ const { gameSounds } = require('./game-sounds.js');
 
 const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
 const TOKEN = crypto.randomBytes(16).toString('hex');
-const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/icon.svg': 'build/icon.svg' };
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/icon.svg': 'build/icon.svg' };
 const REFRESH_MS = 15 * 60 * 1000; // market refresh; unchanged data costs almost nothing (see update-prices.js)
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -358,6 +358,9 @@ const server = http.createServer(async (req, res) => {
       let worn = []; try { worn = mygear.compare(mygear.current((await whoAmI()).who), b.text); } catch {} // not something you wear
       let r; try { r = pc.gearInfo(b.text); } catch (e) { if (!worn.length) throw e; const i = pc.parseItem(b.text); r = { item: { name: i.name || i.base, base: i.base, cls: i.cls, rarity: i.rarity, ilvl: i.ilvl, corrupted: !!i.corrupted }, note: 'This item gets no verdict, but you can compare it with yours.' }; } // a unique can still be compared
       return send(res, 200, { ...r, worn, mineKey: keyText(mineKey(settings)), wearable: mygear.slotsFor(r.item.cls).length > 0, icon: artOf(r.item) }); }
+    // the crafting simulator: the modifier list, and a copied item to start from
+    if (url.pathname === '/api/mods' && req.method === 'GET') return send(res, 200, pc.modPools());
+    if (url.pathname === '/api/craft' && req.method === 'POST') { const b = JSON.parse(await readBody(req, 200000)); if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.'); return send(res, 200, { built: pc.modPools().built, item: pc.craftItem(b.text) }); }
     // My gear: what you wear. GET shows it, POST saves an item in a box, removes one, or picks the character
     if (url.pathname === '/api/mygear' && req.method === 'GET') return send(res, 200, await myGear(url.searchParams.has('char') ? str(url.searchParams.get('char'), 64) : undefined));
     if (url.pathname === '/api/mygear' && req.method === 'POST') {

@@ -14,7 +14,7 @@
   const RARITIES = ['Normal', 'Magic', 'Rare', 'Unique'];
   const COLORS = ['Red', 'Yellow', 'Blue', 'Green', 'White', 'Pink', 'Orange', 'Purple', 'Brown', 'Cyan', 'Grey'];
   const BEAM_COLORS = COLORS.filter(c => c !== 'Grey');
-  const SHAPES = ['Circle', 'Diamond', 'Star', 'Square', 'Pentagon', 'Hexagon', 'Triangle', 'Kite', 'Cross', 'UpsideDownHouse'];
+  const SHAPES = ['Circle', 'Diamond', 'Star', 'Square', 'Pentagon', 'Hexagon', 'Triangle', 'Kite', 'Cross', 'Moon', 'Raindrop', 'UpsideDownHouse'];
   const GEAR = ['Body Armours', 'Boots', 'Gloves', 'Helmets', 'Bows', 'Crossbows', 'Daggers', 'One Hand Maces', 'One Hand Swords', 'Quarterstaves', 'Sceptres', 'Spears', 'Staves', 'Two Hand Maces', 'Two Hand Swords', 'Wands', 'Foci', 'Bucklers', 'Targes', 'Tower Shields', 'Crest Shields', 'Quivers', 'Talismans', 'Traps'];
   const JEWELLERY = ['Rings', 'Amulets', 'Belts'];
   const FLASKS = ['Life Flasks', 'Mana Flasks', 'Charms'];
@@ -34,7 +34,7 @@
     Warrior: [['One Hand Maces', 'Two Hand Maces', 'Tower Shields'], ['ar']], Mercenary: [['Crossbows'], ['ar', 'ev', 'arev']],
     Ranger: [['Bows', 'Quivers'], ['ev']], Huntress: [['Spears', 'Bucklers'], ['ev', 'arev']], Monk: [['Quarterstaves'], ['ev', 'es', 'eves']],
     Witch: [['Wands', 'Staves', 'Sceptres', 'Foci'], ['es']], Sorceress: [['Wands', 'Staves', 'Foci'], ['es']], Druid: [['Talismans', 'Staves'], ['ar', 'es', 'ares']],
-    Duelist: [['One Hand Swords', 'Two Hand Swords'], ['ar', 'ev', 'arev']], Shadow: [['Daggers'], ['ev', 'es', 'eves']],
+    Duelist: [['One Hand Swords', 'Two Hand Swords'], ['ar', 'ev', 'arev']], Shadow: [['Daggers', 'Traps'], ['ev', 'es', 'eves']],
   };
   const ASCENDANCY = { Titan: 'Warrior', Warbringer: 'Warrior', 'Smith of Kitava': 'Warrior', Witchhunter: 'Mercenary', 'Gemling Legionnaire': 'Mercenary', Tactician: 'Mercenary',
     Deadeye: 'Ranger', Pathfinder: 'Ranger', Amazon: 'Huntress', Ritualist: 'Huntress', 'Spirit Walker': 'Huntress', Invoker: 'Monk', 'Acolyte of Chayula': 'Monk', 'Martial Artist': 'Monk',
@@ -43,7 +43,9 @@
   // shortcut: an unknown class or a new ascendancy gives no picks (the filter stays as without "Your gear"); add it above.
   const gearFor = cls => { const c = CLASS_GEAR[cls] ? cls : ASCENDANCY[cls]; return c ? { cls: c, weapons: [...CLASS_GEAR[c][0]], armour: [...CLASS_GEAR[c][1]] } : null; };
   const normGear = g => { g = g && typeof g === 'object' ? g : {}; const has = (l, x) => Array.isArray(l) && l.includes(x);
-    return { on: g.on !== false, follow: g.follow !== false, cls: clean(g.cls).slice(0, 30), weapons: WEAPONS.filter(w => has(g.weapons, w)), armour: Object.keys(ARMOUR_KINDS).filter(k => has(g.armour, k)),
+    // v: 2 = the Shadow's picks include Traps. Older saves get them once; after that your own picks stay as they are.
+    if (!g.v && g.follow !== false && g.cls === 'Shadow' && String(g.weapons) === 'Daggers') g = { ...g, weapons: CLASS_GEAR.Shadow[0] };
+    return { v: 2, on: g.on !== false, follow: g.follow !== false, cls: clean(g.cls).slice(0, 30), weapons: WEAPONS.filter(w => has(g.weapons, w)), armour: Object.keys(ARMOUR_KINDS).filter(k => has(g.armour, k)),
       camp: g.camp !== false, maps: typeof g.maps === 'boolean' ? g.maps : null }; };
   // "Hide rare bases I can't use" in maps: your choice, or on by itself in Solo Self-Found
   const gearMaps = p => !!p.gear && p.gear.on && (p.gear.maps ?? p.mode === 'ssf');
@@ -165,7 +167,7 @@
 
   // Items in NeverSink's PoE2 filter (December 2026, after 1.0) that the price lists don't carry, with NeverSink's tier:
   // new runes, soul cores, idols, lineage gems, catalysts, Wombgifts and the new league's materials.
-  for (const [cat, list] of Object.entries({"Runes":[["Carved Cunning","S"], ["Perfect Adept Rune","S"], ["Perfect Mind Rune","S"], ["Perfect Rebirth Rune","S"], ["Perfect Stone Rune","S"], ["Raven-Touched Shard","S"], ["Carved Mischief","A"], ["Carved Tenacity","A"], ["Emergent Vigour","A"], ["Perfect Body Rune","A"], ["Perfect Charging Rune","A"], ["Perfect Desert Rune","A"], ["Perfect Glacial Rune","A"], ["Perfect Inspiration Rune","A"], ["Perfect Iron Rune","A"], ["Perfect Resolve Rune","A"], ["Perfect Robust Rune","A"], ["Perfect Storm Rune","A"], ["Perfect Ward Rune","A"], ["Warding Rune of Glancing","C"], ["Warding Rune of Stability","C"], ["Ancient Rune of Animosity","D"], ["Ancient Rune of Control","D"], ["Rune of Confrontation","D"], ["Warding Rune of Courage","D"], ["Warding Rune of Desperation","D"], ["Lesser Charging Rune","D"], ["Lesser Stone Rune","D"]],"Soul Cores":[["Atziri's Soul Core of Devotion","S"], ["Guatelitzi's Thesis","S"], ["Jiquani's Thesis","S"], ["Quipolatl's Thesis","S"], ["Citaqualotl's Thesis","A"], ["Jiquani's Soul Core of Automation","A"], ["Jiquani's Soul Core of Munitions","A"], ["Soul Core of Vizoma","A"]],"Idols":[["Fox Idol","A"], ["Idol of Eramir","A"]],"Abyss Bones":[["Kurgal's Gaze","S"], ["Tecrod's Gaze","S"]],"Liquid Emotions":[["Ancient Potent Liquid Contempt","A"], ["Ancient Concentrated Liquid Isolation","B"], ["Ancient Concentrated Liquid Suffering","C"], ["Ancient Potent Liquid Ferocity","C"], ["Ancient Liquid Despair","D"], ["Ancient Liquid Paranoia","D"]],"Breach":[["Refined Adaptive Catalyst","B"], ["Refined Carapace Catalyst","B"], ["Refined Chayula's Catalyst","B"], ["Refined Neural Catalyst","B"], ["Refined Skittering Catalyst","B"], ["Refined Uul-Netol's Catalyst","B"]],"Omens":[["Omen of Reinforcements","B"], ["Omen of Secret Compartments","B"]],"Fragments":[["Breachlord Sac","A"], ["Idol of Estazunti","A"], ["Raven's Reflection","A"], ["Sacred Bloom","B"]],"Essences":[["Lesser Essence of Battle","C"]],"Expedition":[["Thaumaturgic Flux (Level 8)","B"], ["Thaumaturgic Flux (Level 9)","B"], ["Thaumaturgic Flux (Level 10)","B"], ["Thaumaturgic Flux (Level 11)","B"], ["Thaumaturgic Flux (Level 14)","B"], ["Thaumaturgic Flux (Level 1)","C"], ["Thaumaturgic Flux (Level 2)","C"], ["Thaumaturgic Flux (Level 3)","C"], ["Thaumaturgic Flux (Level 4)","C"], ["Thaumaturgic Flux (Level 5)","C"], ["Thaumaturgic Flux (Level 6)","C"], ["Thaumaturgic Flux (Level 7)","C"], ["Thaumaturgic Flux (Level 12)","D"]],"Lineage Gems":[["Atziri's Communion","S"], ["Breachlord's Amalgam","S"], ["Breachlord's Rift","S"], ["Esh's Radiance","S"], ["Garukhan's Resolve","S"], ["Tul's Stillness","S"], ["Uul-Netol's Embrace","S"], ["Xoph's Pyre","S"], ["Atziri's Call","A"], ["Dreamer's Knell","A"], ["Esh's Prowess","A"], ["Greatwolf's Bane","A"], ["Innocence's Ambition","A"], ["Sevira's Devotion","A"], ["Sevira's Malice","A"], ["Silas' Hunger","A"], ["Sin's Lament","A"], ["Viridi's Lead","A"], ["Tangmazu's Thurible","B"], ["Tul's Avalanche","B"]],"Wombgifts":[["Revelatory Wombgift","A"], ["Banded Wombgift","C"], ["Lavish Wombgift","C"], ["Ornate Wombgift","C"], ["Signet Wombgift","C"]],"New league items":[["Bloodvial of Eldra","A"], ["Bloodvial of Komaki","A"], ["Bloodvial of Rithva","A"], ["Bloodvial of Sevira","A"], ["Eternal Gold","A"], ["Mark of Silas","A"], ["Sovereign Iron","A"], ["Undying Hide","A"], ["Auric Gold","B"], ["Incurable Hide","B"], ["Raw Bloodstone","B"], ["Sanguine Iron","B"], ["Vermilion Gold","B"], ["Crimson Iron","C"], ["Sanguar Oil","C"], ["Sanguar Resin","C"], ["Sanguar Thread","C"], ["Scarlet Hide","C"]]})) EXTRAS[cat] = (EXTRAS[cat] || []).concat(list);
+  for (const [cat, list] of Object.entries({"Runes":[["Carved Cunning","S"], ["Perfect Adept Rune","S"], ["Perfect Mind Rune","S"], ["Perfect Rebirth Rune","S"], ["Perfect Stone Rune","S"], ["Raven-Touched Shard","S"], ["Carved Mischief","A"], ["Carved Tenacity","A"], ["Emergent Vigour","A"], ["Perfect Body Rune","A"], ["Perfect Charging Rune","A"], ["Perfect Desert Rune","A"], ["Perfect Glacial Rune","A"], ["Perfect Inspiration Rune","A"], ["Perfect Iron Rune","A"], ["Perfect Resolve Rune","A"], ["Perfect Robust Rune","A"], ["Perfect Storm Rune","A"], ["Perfect Ward Rune","A"], ["Warding Rune of Glancing","C"], ["Warding Rune of Stability","C"], ["Ancient Rune of Animosity","D"], ["Ancient Rune of Control","D"], ["Rune of Confrontation","D"], ["Warding Rune of Courage","D"], ["Warding Rune of Desperation","D"], ["Lesser Charging Rune","D"], ["Lesser Stone Rune","D"]],"Soul Cores":[["Atziri's Soul Core of Devotion","S"], ["Guatelitzi's Thesis","S"], ["Jiquani's Thesis","S"], ["Quipolatl's Thesis","S"], ["Citaqualotl's Thesis","A"], ["Jiquani's Soul Core of Automation","A"], ["Jiquani's Soul Core of Munitions","A"], ["Soul Core of Vizoma","A"]],"Idols":[["Fox Idol","A"], ["Idol of Eramir","A"]],"Abyss Bones":[["Kurgal's Gaze","S"], ["Tecrod's Gaze","S"]],"Liquid Emotions":[["Ancient Potent Liquid Contempt","A"], ["Ancient Concentrated Liquid Isolation","B"], ["Ancient Concentrated Liquid Suffering","C"], ["Ancient Potent Liquid Ferocity","C"], ["Ancient Liquid Despair","D"], ["Ancient Liquid Paranoia","D"]],"Breach":[["Refined Adaptive Catalyst","B"], ["Refined Carapace Catalyst","B"], ["Refined Chayula's Catalyst","B"], ["Refined Neural Catalyst","B"], ["Refined Skittering Catalyst","B"], ["Refined Uul-Netol's Catalyst","B"]],"Omens":[["Omen of Reinforcements","B"], ["Omen of Secret Compartments","B"]],"Fragments":[["Breachlord Sac","A"], ["Idol of Estazunti","A"], ["Raven's Reflection","A"], ["Sacred Bloom","B"]],"Essences":[["Lesser Essence of Battle","C"]],"Expedition":[["Thaumaturgic Flux (Level 8)","B"], ["Thaumaturgic Flux (Level 9)","B"], ["Thaumaturgic Flux (Level 10)","B"], ["Thaumaturgic Flux (Level 11)","B"], ["Thaumaturgic Flux (Level 14)","B"], ["Thaumaturgic Flux (Level 1)","C"], ["Thaumaturgic Flux (Level 2)","C"], ["Thaumaturgic Flux (Level 3)","C"], ["Thaumaturgic Flux (Level 4)","C"], ["Thaumaturgic Flux (Level 5)","C"], ["Thaumaturgic Flux (Level 6)","C"], ["Thaumaturgic Flux (Level 7)","C"], ["Thaumaturgic Flux (Level 12)","D"]],"Lineage Gems":[["Atziri's Communion","S"], ["Breachlord's Amalgam","S"], ["Breachlord's Rift","S"], ["Esh's Radiance","S"], ["Garukhan's Resolve","S"], ["Tul's Stillness","S"], ["Uul-Netol's Embrace","S"], ["Xoph's Pyre","S"], ["Atziri's Call","A"], ["Dreamer's Knell","A"], ["Esh's Prowess","A"], ["Greatwolf's Bane","A"], ["Innocence's Ambition","A"], ["Sevira's Devotion","A"], ["Sevira's Malice","A"], ["Silas' Hunger","A"], ["Sin's Lament","A"], ["Viridi's Lead","A"], ["Tangmazu's Thurible","B"], ["Tul's Avalanche","B"]],"Wombgifts":[["Revelatory Wombgift","A"], ["Banded Wombgift","C"], ["Lavish Wombgift","C"], ["Ornate Wombgift","C"], ["Signet Wombgift","C"]],"New league items":[["Mark of Silas","A"]],"Forgemarks":[["Bloodvial of Eldra","A"], ["Bloodvial of Komaki","A"], ["Bloodvial of Rithva","A"], ["Bloodvial of Sevira","A"], ["Eternal Gold","A"], ["Sovereign Iron","A"], ["Undying Hide","A"], ["Auric Gold","B"], ["Incurable Hide","B"], ["Raw Bloodstone","B"], ["Sanguine Iron","B"], ["Vermilion Gold","B"], ["Crimson Iron","C"], ["Sanguar Oil","C"], ["Sanguar Resin","C"], ["Sanguar Thread","C"], ["Scarlet Hide","C"]]})) EXTRAS[cat] = (EXTRAS[cat] || []).concat(list);
 
   // Gear tiers come from NeverSink's live filter lists. [category, kind, glyph, source type, [[NeverSink tier, our tier], ...] in priority order]
   const GEAR_CATS = [
@@ -187,12 +189,14 @@
   const RULE_ART = { 'r:way15': 'Waystone (Tier 15)', 'r:way11': 'Waystone (Tier 11)', 'r:way14': 'Waystone (Tier 14)', 'r:goldhuge': 'Gold', 'r:way': 'Waystone (Tier 1)', 'r:tablet': 'Breach Tablet', 'r:keys': 'Simulacrum',
     'r:trial': 'Breachstone', 'r:ult80': 'Inscribed Ultimatum', 'r:ult75': 'Inscribed Ultimatum', 'r:goldbig': 'Gold', 'r:gold': 'Gold', 'r:omen': 'Omen of Light', 'r:augment': 'Iron Rune', 'r:uncut': 'Uncut Skill Gem', 'r:currency': 'Exalted Orb',
     'r:jewel': 'Sapphire', 'r:rarejew': 'Gold Ring', 'r:rare82': 'Full Plate', 'r:ut5': 'Full Plate', 'r:ut3': 'Full Plate', 'r:ut2': 'Full Plate', 'r:rarecamp': 'Full Plate', 'r:raremap': 'Full Plate', 'r:unique': 'Stellar Amulet',
-    'r:nmcamp': 'Gold Amulet', 'r:nmmap': 'Gold Amulet', 'r:quest': "Kulemak's Invitation", 'r:flaskq': 'Thawing Charm', 'r:nmqual': 'Broadsword', 'r:gems': 'Uncut Skill Gem', 'r:womb': 'Revelatory Wombgift', 'r:relic': 'Urn Relic', 'r:coin': "Prospero's Coin", 'r:sockS': 'Iron Ring', 'r:sock': 'Full Plate' };
+    'r:nmcamp': 'Gold Amulet', 'r:nmmap': 'Gold Amulet', 'r:quest': "Kulemak's Invitation", 'r:flaskq': 'Thawing Charm', 'r:nmqual': 'Broadsword', 'r:gems': 'Uncut Skill Gem', 'r:womb': 'Revelatory Wombgift', 'r:relic': 'Urn Relic', 'r:coin': "Prospero's Coin", 'r:sockS': 'Iron Ring', 'r:sock': 'Full Plate', 'r:vaalmod': 'Vaal Orb', 'r:legacy': 'Legacy of Lifesprig', 'r:trialkeys': 'Gold Key' };
   // Things matched by rules rather than exact names. Order matters: the generator emits them top to bottom.
   // ns = NeverSink block whose strictness behaviour the rule copies.
   const end = { AreaLevel: ['>=', 65] }, campaign = { AreaLevel: ['<=', CAMPAIGN_MAX] };
   const RULES = [
     { key: 'r:quest', name: 'Quest items', glyph: '❗', tier: 'B', classes: ['Quest Items', 'Instance Local Items'] },
+    // early 'uniques': written between the unique bases (see generate)
+    { key: 'r:vaalmod', name: 'Uniques with a Vaal modifier', glyph: '★', tier: 'A', rarity: ['Unique'], flags: ['HasVaalUniqueMod True'], early: 'uniques' },
     { key: 'r:unique', name: 'Other unique items', glyph: '★', tier: 'C', rarity: ['Unique'] },
     { key: 'r:way15', name: 'Waystones tier 15–16', glyph: '◆', tier: 'A', classes: ['Waystones'], ranges: { WaystoneTier: ['>=', 15] }, ns: 'waystones waystone_t15' },
     { key: 'r:way14', name: 'Waystones tier 14', glyph: '◆', tier: 'A', classes: ['Waystones'], ranges: { WaystoneTier: ['>=', 14] }, ns: 'waystones waystone_t14' },
@@ -208,6 +212,7 @@
     { key: 'r:goldbig', name: 'Gold — piles of 650+', glyph: '●', tier: 'C', bases: ['Gold'], ranges: { StackSize: ['>=', 650] }, ns: 'gold stack1' },
     { key: 'r:gold', name: 'Gold — small piles', glyph: '●', tier: 'D', bases: ['Gold'], ns: 'gold any' },
     { key: 'r:omen', name: 'Other omens', glyph: '✦', tier: 'B', classes: ['Omen'], ns: 'currency->omen d' },
+    { key: 'r:legacy', name: 'Legacy runes', glyph: '✦', tier: 'A', classes: ['Augment'], bases: ['Legacy of'], contains: true },
     { key: 'r:augment', name: 'Other runes, soul cores & idols', glyph: '✦', tier: 'C', classes: ['Augment'], ns: 'sockets->general d' },
     { key: 'r:uncut', name: 'Other uncut gems', glyph: '✦', tier: 'C', bases: ['Uncut '], contains: true, ns: 'gems->uncut otherskilleg' },
     // Like NeverSink: catch-alls so nothing that drops is left unstyled (gems, Wombgifts, relics, coins).
@@ -215,6 +220,7 @@
     { key: 'r:womb', name: 'Other Wombgifts', glyph: '✦', tier: 'C', classes: ['Wombgifts'], ns: 'specialcurrency->wombgifts c' },
     { key: 'r:relic', name: 'Relics, normal & magic', glyph: '▣', tier: 'D', bases: ['Amphora Relic', 'Coffer Relic', 'Incense Relic', 'Seal Relic', 'Tapestry Relic', 'Urn Relic', 'Vase Relic'], rarity: ['Normal', 'Magic'], ns: 'relics->generic any' }, // by name, like NeverSink
     { key: 'r:coin', name: 'Coins', glyph: '◈', tier: 'B', classes: ['Coin'], rarity: ['Normal', 'Magic', 'Rare'], ns: 'exoticbases assassincoins' },
+    { key: 'r:trialkeys', name: 'Trial of the Sekhemas keys', glyph: '⚿', tier: 'B', bases: ['Bronze Key', 'Silver Key', 'Gold Key'] },
     { key: 'r:currency', name: 'Other / new currency', glyph: '✦', tier: 'C', classes: ['Stackable Currency'] },
     { key: 'r:jewel', name: 'Magic & rare jewels', glyph: '◈', tier: 'C', classes: ['Jewels'], rarity: ['Magic', 'Rare'], ns: 'jewels->generic anymagic' },
     { key: 'r:rarejew', name: 'Other rare rings, amulets & belts', glyph: '○', tier: 'C', classes: JEWELLERY, rarity: ['Rare'], ns: 'rr->jewellery t4' },
@@ -257,6 +263,8 @@
   // Turns raw data (window.LOOT_DB from update-prices.js) into the app's categories.
   const REPOE = 'https://repoe-fork.github.io/poe2/';
   const UNIQUE_CATS = { Armour: 'Unique armour', Weapons: 'Unique weapons', Accessories: 'Unique accessories', Flasks: 'Unique flasks & charms', Other: 'Other uniques' };
+  // No longer obtainable since 1.0. A traded copy still shows by the catch-all rules.
+  const RETIRED = /(^| )Vision Rune$|^Omen of Chaotic (Rarity|Quantity|Monsters|Effectiveness)$/;
   function buildDb(raw) {
     // Base item pictures (game art via the RePoE community export); null where none is known.
     const art = n => raw.art && raw.art[n] ? 'https://repoe-fork.github.io/poe2/' + raw.art[n] : null;
@@ -277,7 +285,8 @@
       for (const it of (ninja.find(c => c.name === name) || { items: [] }).items) {
         // Only uncut gems are filtered by GemLevel; other names like "Thaumaturgic Flux (Level 20)" are whole base types.
         const n = clean(it.name), m = /^Uncut /.test(n) && n.match(/^(.*) \(Level (\d+)\)$/), extra = (EXTRAS[name] || []).find(e => e[0] === n);
-        add(cat, { key: n, name: n, icon: it.icon, ex: it.ex, base: m ? m[1] : n, gemLevel: m ? +m[2] : null, fixed: extra && extra[1], cat: name, hide: nsNames[n] || null });
+        if (RETIRED.test(n)) continue;
+        add(cat, { key: n, name: n, icon: it.icon, ex: it.ex, few: it.few, base: m ? m[1] : n, gemLevel: m ? +m[2] : null, fixed: extra && extra[1], cat: name, hide: nsNames[n] || null });
       }
       for (const [n, t] of EXTRAS[name] || []) add(cat, { key: n, name: n, icon: null, ex: null, base: n, gemLevel: null, fixed: t, cat: name, hide: nsNames[n] || null });
     }
@@ -326,7 +335,8 @@
         if (!it.kind) it.curated = (g.tiers || {})[it.name];
         // Unique bases: worth what their most valuable unique sells for (normal, not corrupted), and never below NeverSink's tier.
         else if (it.kind === 'unique') { it.curated = it.fixed; if (uniqueTop[it.name] != null) { it.ex = uniqueTop[it.name]; it.source = 'up to ' + uniqueBy[it.name]; } }
-        it.auto = autoTier(it, divine); it.hide = it.hide || TIER_HIDE[it.auto]; if (!it.icon) it.icon = art(it.base || it.name); }
+        // Worth 5+ exalted (tier A by price): no strictness hides it, even when the curated list, which is slower than the market, would.
+        it.auto = autoTier(it, divine); it.hide = !it.kind && it.ex >= 5 ? NEVER : it.hide || TIER_HIDE[it.auto]; if (!it.icon) it.icon = art(it.base || it.name); }
       cat.items.sort((a, b) => (b.ex ?? -1) - (a.ex ?? -1) || a.name.localeCompare(b.name));
     }
     const GROUP_ORDER = [undefined, 'Uniques', 'Gear & other'];
@@ -345,8 +355,10 @@
   // Price thresholds in exalted orbs. Unpriced items use the filter-author default.
   // An item's recommended tier is the HIGHER of: its live price tier, and NeverSink's curated tier (the filter
   // FilterBlade is built on). So nothing either source rates as valuable can sink to D; D means both agree it's cheap.
+  // A price that rests on few trades (it.few) lifts an item to B at most, unless it is ten times what S needs: then it is
+  // valuable even if the price is far off (rare keys on a new league's first day).
   function autoTier(it, divine) {
-    const byPrice = it.ex == null ? null : it.ex >= (divine || 50) / 2 ? 'S' : it.ex >= 5 ? 'A' : it.ex >= 1 ? 'B' : it.ex >= 0.2 ? 'C' : 'D';
+    const byPrice = it.ex == null ? null : it.ex >= (divine || 50) / 2 * (it.few ? 10 : 1) ? 'S' : !it.few && it.ex >= 5 ? 'A' : it.ex >= 1 ? 'B' : it.ex >= 0.2 ? 'C' : 'D';
     const fixed = it.ex == null || it.fixed === 'S' || it.fixed === 'A' ? it.fixed : null;
     return [byPrice, it.curated, fixed].filter(Boolean).sort((a, b) => TIERS.indexOf(a) - TIERS.indexOf(b))[0] || 'D';
   }
@@ -470,6 +482,7 @@
     if (r.classes) c.push(`Class == ${q(r.classes)}`);
     if (r.bases) { if (!r.bases.length) return null; c.push(`BaseType ${r.contains ? '' : '== '}${q(r.bases)}`); }
     if (r.rarity) c.push(`Rarity ${r.rarity.join(' ')}`);
+    if (r.flags) c.push(...r.flags);
     for (const [k, [op, v]] of Object.entries(r.ranges || {})) c.push(`${k} ${op} ${v}`);
     return c;
   }
@@ -491,29 +504,34 @@
     // Your own items first, so they beat every other rule, in any rarity; they follow their tier's strictness (Personal never hides).
     // One block per tier and rarity choice, e.g. Stellar Amulet only when it drops white.
     // only names the game knows go in the file (a saved name the game dropped is kept, just not written)
+    // any: "Uncut Skill Gem" means every level; the names in the game carry the level, so == would match none
     const own = new Map(), known = db.gameNames && new Set(db.gameNames);
-    for (const [n, t] of Object.entries(profile.own || {})) { if (known && !known.has(n)) continue; const r = (profile.rar || {})[n], k = t + '|' + (r ? r.join(' ') : ''); if (!own.has(k)) own.set(k, { t, r, names: [] }); own.get(k).names.push(n); }
-    for (const t of TIERS) for (const g of own.values()) if (g.t === t)
-      emit(out, 'Your items' + (g.r ? ', ' + g.r.join(' and ').toLowerCase() + ' only' : ''), t, [`BaseType == ${q(g.names)}`, ...(g.r ? [`Rarity ${g.r.join(' ')}`] : [])], TIER_HIDE[t], profile);
+    for (const [n, t] of Object.entries(profile.own || {})) { if (known && !known.has(n)) continue; const r = (profile.rar || {})[n], any = /^Uncut \w+ Gem$/.test(n), k = t + '|' + (r ? r.join(' ') : '') + '|' + any; if (!own.has(k)) own.set(k, { t, r, any, names: [] }); own.get(k).names.push(n); }
+    for (const any of [false, true]) for (const t of TIERS) for (const g of own.values()) if (g.t === t && g.any === any) // a level you picked beats "every level"
+      emit(out, 'Your items' + (g.r ? ', ' + g.r.join(' and ').toLowerCase() + ' only' : ''), t, [`BaseType ${g.any ? '' : '== '}${q(g.names)}`, ...(g.r ? [`Rarity ${g.r.join(' ')}`] : [])], TIER_HIDE[t], profile);
     // Socketed / quality gear you farm (Style your loot): straight after your own items and your top bases, so it shows over everything else, everywhere
     const sv = profile.salvage || {};
     topBases(out, profile, db, [sv.sockets && 'Sockets > 0', sv.quality && `Quality >= ${sv.quality}`].filter(Boolean));
     if (sv.sockets) showBlock(out, 'Gear with sockets', 'X', ['Rarity Normal Magic Rare', `Class == ${q(GEAR)}`, 'Sockets > 0'], profile, null);
     if (sv.quality) showBlock(out, `Gear with ${sv.quality}%+ quality`, 'X', ['Rarity Normal Magic Rare', `Class == ${q(GEAR.concat(FLASKS))}`, `Quality >= ${sv.quality}`], profile, null);
     const rule = r => { const t = tierOf(profile, r); emit(out, r.name, t, ruleConds(r), hideOf(profile, r), profile, RULE_CATEGORY, t === r.tier ? r.look : null); };
-    for (const r of db.all.filter(i => i.rule && i.early)) rule(r);
+    for (const r of db.all.filter(i => i.rule && i.early === true)) rule(r);
     for (const cat of db.categories) {
       if (cat.name === RULE_CATEGORY) continue;
       for (const g of groups(profile, cat.items.filter(i => !i.kind))) {
         const named = [...new Set(g.items.filter(i => !i.gemLevel).map(i => i.base))];
         if (named.length) emit(out, cat.name, g.tier, [`BaseType == ${q(named)}`], g.hide, profile, cat.name);
-        for (const gem of g.items.filter(i => i.gemLevel)) emit(out, gem.name, g.tier, [`BaseType == "${clean(gem.base)}"`, `GemLevel == ${gem.gemLevel}`], g.hide, profile, cat.name);
+        // no ==: the game's name goes on with " (Level 19)"
+        for (const gem of g.items.filter(i => i.gemLevel)) emit(out, gem.name, g.tier, [`BaseType "${clean(gem.base)}"`, `GemLevel == ${gem.gemLevel}`], g.hide, profile, cat.name);
       }
     }
     // Gear lists: uniques, special and chancing bases, then rare bases (82+ at tier, 65–81 one tier lower and one strictness level earlier).
     const gear = db.all.filter(i => i.kind);
-    for (const kind of ['unique', 'exotic', 'chance']) for (const g of groups(profile, gear.filter(i => i.kind === kind)))
-      emit(out, `${g.items[0].cat}${kind === 'chance' ? ' (chancing)' : ''}`, g.tier, [...GEAR_CONDS[kind], `BaseType == ${q(g.items.map(i => i.base))}`], g.hide, profile, g.items[0].cat, null, !!db.nsBlocks && kind !== 'unique');
+    const bases = (kind, keep = () => true) => { for (const g of groups(profile, gear.filter(i => i.kind === kind))) if (keep(g.tier))
+      emit(out, `${g.items[0].cat}${kind === 'chance' ? ' (chancing)' : ''}`, g.tier, [...GEAR_CONDS[kind], `BaseType == ${q(g.items.map(i => i.base))}`], g.hide, profile, g.items[0].cat, null, !!db.nsBlocks && kind !== 'unique'); };
+    // uniques with a Vaal modifier: after the unique bases of a higher tier, so a Chase unique keeps its look
+    const vaal = db.all.find(i => i.early === 'uniques'), above = t => TIERS.indexOf(t) < TIERS.indexOf(tierOf(profile, vaal));
+    bases('unique', above); rule(vaal); bases('unique', t => !above(t)); bases('exotic'); bases('chance');
     const rares = gear.filter(i => i.kind === 'rare');
     if (db.nsBlocks) return nsGear(out, profile, db, rares);
     yourGear(out, profile);

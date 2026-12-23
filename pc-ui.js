@@ -135,7 +135,7 @@
     .mg-box .mg-so { position:absolute; inset:0 0 12px; padding:0; display:flex; flex-flow:column wrap; align-content:center; align-items:center; justify-content:center; gap:4px; pointer-events:none; } .mg-so b { position:relative; display:grid; place-items:center; width:27px; height:27px; border-radius:50%; background:radial-gradient(circle,#241a12 45%,#0a0705); box-shadow:0 0 0 1.5px #9a7a45,0 0 0 2.5px #000,0 2px 6px #000; } .mg-box .mg-so img { position:static; width:23px; height:23px; }
     .mg-so b.j { border-radius:6px; transform:rotate(45deg); width:22px; height:22px; margin:5px; background:conic-gradient(from 45deg,#d9e6f2,#7f9ab5,#4a6079,#a9c0d6,#d9e6f2); }
     .mg-box em { position:absolute; top:4px; right:4px; width:8px; height:8px; border-radius:50%; background:#d8937f; box-shadow:0 0 0 1px #000; } .mg-box em.good { background:#f0d270; } .mg-box em.great { background:#9fd07a; } .mg-box.sel { border-color:#f6e2a8; box-shadow:0 0 0 1px #f6e2a8; }
-    .mg-box.lit { border:2px solid #f0a04a; box-shadow:0 0 16px #e0832f99,inset 0 0 18px #e0832f55; cursor:pointer; } .mg-box.lit i { color:#f6e2a8; } .mg-box.lit:hover { border-color:#ffd08a; } .mg-low { display:flex; gap:6px; justify-content:center; margin-top:9px; } .mg-low .mg-box { width:50px; height:50px; } .mg-low u { width:18px; }
+    .mg-box.lit { border:2px solid #f0a04a; box-shadow:0 0 16px #e0832f99,inset 0 0 18px #e0832f55; cursor:pointer; } .mg-box.lit i { color:#f6e2a8; } .mg-box.lit:hover { border-color:#ffd08a; } .mg-low { display:flex; gap:5px; justify-content:center; margin-top:9px; } .mg-low .mg-box { flex:0 1 50px; height:50px; } .mg-low u { flex:0 0 6px; }
     .mg-pop { position:fixed; z-index:9998; width:290px; pointer-events:none; } .mg-pop .mg-card { box-shadow:0 10px 28px #000e; }
     .mg-card { padding:9px 12px; border:1px solid #8a6a36; border-radius:4px; background:#120e0b; font:12.5px/1.45 var(--text); color:#d8d4dc; } .mg-card h4 { margin:0; font:700 16px var(--display); color:#e8e0d0; } .mg-card p { margin:2px 0 0; color:#a8987a; font-size:12px; } .mg-card p.bad { color:#e88672; font-weight:700; } .mg-card p.great { color:#9fd07a; } .mg-card p.good { color:#f0d270; } .mg-card p.weak { color:#d8937f; } .mg-card p.at { margin-top:6px; }
     .mg-card dl, .mg-tot dl { margin:7px 0 0; padding-top:6px; border-top:1px solid #3a2e1c; } .mg-card dl div, .mg-tot dl div { display:flex; justify-content:space-between; gap:10px; } .mg-card dt, .mg-tot dt { color:#b8ab95; } .mg-card dd, .mg-tot dd { margin:0; font-weight:700; color:#f0e6d8; }
@@ -201,7 +201,7 @@
     .pc-r .pv { margin-left:4px; font-weight:700; color:var(--bone); font-variant-numeric:tabular-nums; }
     .pc-r .pv.aug { color:var(--mod); }
     .pc-r.on .pv { color:#fff; } .pc-r.on .pv.aug { color:#fff; }
-    /* selected text by modifier type: prefix yellow, suffix blue, rune green (the ember fill shows it is on) */
+    /* selected text by modifier type: prefix yellow, suffix green, rune blue (the ember fill shows it is on) */
     .pc-r.on.af-P { color:#f0d270; } .pc-r.on.af-S { color:#8fd68c; } .pc-r.on.af-R { color:#93bdf2; }
     .pc-lf { display:flex; flex-wrap:wrap; align-items:center; gap:4px 7px; color:var(--ash); font-size:11px; }
     .pc-lf .pc-seg button { padding:1px 6px; }
@@ -228,8 +228,9 @@
     .pc-mores { display:flex; gap:8px; } .pc-mores:empty { display:none; }
     .pc-more:hover { color:#fff; border-color:#e0832f; background:linear-gradient(90deg, #3a1e0c, #16120e); }
     /* 3. pop-ups: a small framed stone plaque like the panel */
-    .pc-tip { position:fixed; z-index:9999; pointer-events:none; max-width:240px; padding:5px 11px 6px; border:1px solid #8a6a36; border-radius:2px; background:linear-gradient(#1d1610, #0e0b08);
+    .pc-tip { position:fixed; z-index:9999; pointer-events:none; width:max-content; max-width:240px; padding:5px 11px 6px; border:1px solid #8a6a36; border-radius:2px; background:linear-gradient(#1d1610, #0e0b08);
       box-shadow:0 0 0 1px #000, 0 0 0 3px #1a140d, 0 0 0 4px #c29a5566, 0 8px 18px #000d; color:#e8dcc0; font-size:12px; line-height:1.3; }
+    .pc-tip.app { max-width:320px; padding:7px 12px 8px; font:13.5px/1.4 var(--text, sans-serif); } .pc-tip span { white-space:pre-line; }
     .pc-tip b { display:block; font:700 13.5px var(--display, serif); letter-spacing:.04em; color:#f6e2a8; }
     .pc-tip b.P { color:#f0d270; } .pc-tip b.S { color:#8fd68c; } .pc-tip b.R { color:#93bdf2; }
     .pc-tip small { white-space:pre-line; display:block; margin-top:1px; color:#a8987a; font-size:11px; }
@@ -270,22 +271,33 @@
     .pc-peek b { display:block; margin-bottom:3px; color:#ffff77; font:700 13px var(--display); }
     .pc-peek div { color:var(--mod); font-size:12.5px; line-height:1.35; }
   </style>`);
-  // styled pop-up for anything with data-tip="kind|title|detail"; ordinary title="" tooltips in the price panel
-  // (and the in-game window) are taken over on first hover, since a native tooltip can't be styled
-  const tip = document.createElement('div'); tip.className = 'pc-tip';
+  // styled pop-up for anything with data-tip="kind|title|detail"; every ordinary title="" (and a chart's <title>) in the app
+  // is taken over on first hover, since a native tooltip can't be styled. Things with their own item card only lose theirs.
+  const tip = document.createElement('div'), CARD = '.chip[data-key]:not([data-key^="r:"]), .chip[data-name], [data-tipu], [data-tipb], [data-tipm]'; let tipT, tipFor = null;
+  const takeTitle = (n, text) => { n.dataset.tip = '||' + text.replace(/\|/g, '/'); if (!n.textContent.trim() && !n.getAttribute('aria-label')) n.setAttribute('aria-label', text); };
   document.addEventListener('mouseover', e => {
-    const n = e.target.closest?.('[title]');
-    if (n?.title && n.closest('.pc, .panel')) { n.dataset.tip = '||' + n.title.replace(/\|/g, '/'); n.removeAttribute('title'); }
-    const t = e.target.closest?.('[data-tip]'); if (!t) return tip.remove();
+    const el = e.target, card = el.closest?.(CARD), n0 = el.closest?.('[title]'), st = el.closest?.('svg')?.querySelector(':scope > title');
+    for (let n = n0; n; n = n.closest('[title]')) { // the outer ones too, or theirs would show instead
+      if (n === card) n.dataset.t = n.title; else if (n.title) takeTitle(n, n.title); else delete n.dataset.tip; // emptied since: no pop-up
+      n.removeAttribute('title'); }
+    if (st) { const s = st.parentNode, text = st.textContent; st.remove(); s.setAttribute('aria-label', text); takeTitle(s, text); }
+    const t = !card && el.closest?.('[data-tip]'); if (!t) { tipFor = null; clearTimeout(tipT); return tip.remove(); }
+    if (t === tipFor && !n0) return; tipFor = t; clearTimeout(tipT); tip.remove();
+    // at once in the price check, after a short rest elsewhere, so crossing the page doesn't set them all off
+    if (t.closest('.pc, .panel')) showTip(t); else tipT = setTimeout(() => { if (t.isConnected && t.matches(':hover')) showTip(t); }, 350);
+  });
+  function showTip(t) {
+    tip.className = 'pc-tip' + (t.closest('.pc, .panel') ? '' : ' app');
     const [k, h, sub] = t.dataset.tip.split('|');
-    tip.innerHTML = (h ? `<b class="${esc(k)}">${esc(h)}</b>` : '') + (sub ? (h ? `<small>${esc(sub)}</small>` : `<span>${esc(sub)}</span>`) : ''); document.body.append(tip);
+    tip.innerHTML = (h ? `<b class="${esc(k)}">${esc(h)}</b>` : '') + (sub ? (h ? `<small>${esc(sub)}</small>` : `<span>${esc(sub)}</span>`) : ''); (t.closest('dialog[open]') || document.body).append(tip); // a dialog covers everything outside it
     const b = t.getBoundingClientRect(), w = tip.offsetWidth, h2 = tip.offsetHeight;
     tip.style.left = Math.max(4, Math.min(innerWidth - w - 4, b.left + b.width / 2 - w / 2)) + 'px';
     tip.style.top = (b.top - h2 - 8 < 4 ? Math.max(4, Math.min(innerHeight - h2 - 4, b.bottom + 8)) : b.top - h2 - 8) + 'px';
-  });
+  }
 
   // the mouse leaving, another window, a scroll or a redraw: the pop-up's owner is no longer under the mouse
-  const dropTip = () => { tip.remove(); pop.remove(); };
+  const noTip = () => { clearTimeout(tipT); tipFor = null; tip.remove(); }, dropTip = () => { noTip(); pop.remove(); };
+  document.addEventListener('mousedown', noTip, true); // clicked: don't cover what opens
   document.addEventListener('mouseleave', dropTip); document.addEventListener('scroll', dropTip, true); addEventListener('blur', dropTip);
 
   async function post(body, url = '/api/price') {
@@ -430,7 +442,7 @@
   // ---- My gear: the items you say you wear, laid out like the inventory ----
   let mineSet = 1, mineSel = null; // the weapon set on show; the box picked on the Character page
   const ROMAN = ['', 'I', 'II', 'III'], NAMES = { h: 'Helmet', b: 'Body armour', a: 'Amulet', r1: 'Ring 1', r2: 'Ring 2', g: 'Gloves', be: 'Belt', bo: 'Boots', w: 'Weapon', o: 'Offhand' }, IDS = { h: 'helmet', b: 'body', a: 'amulet', r1: 'ring1', r2: 'ring2', g: 'gloves', be: 'belt', bo: 'boots' };
-  const LOW = [['life', 'Life flask'], ['mana', 'Mana flask'], null, ['charm1', 'Charm 1'], ['charm2', 'Charm 2'], ['charm3', 'Charm 3']], slotName = id => /^[wo]\d$/.test(id) ? `${id[0] === 'w' ? 'Weapon' : 'Offhand'}, set ${ROMAN[id[1]]}` : NAMES[Object.keys(IDS).find(k => IDS[k] === id)] || LOW.find(x => x && x[0] === id)?.[1];
+  const LOW = [['life', 'Life flask'], ['mana', 'Mana flask'], null, ['charm1', 'Charm 1'], ['charm2', 'Charm 2'], ['charm3', 'Charm 3'], ['charm4', 'Charm 4'], ['charm5', 'Charm 5'], ['charm6', 'Charm 6']], slotName = id => /^[wo]\d$/.test(id) ? `${id[0] === 'w' ? 'Weapon' : 'Offhand'}, set ${ROMAN[id[1]]}` : NAMES[Object.keys(IDS).find(k => IDS[k] === id)] || LOW.find(x => x && x[0] === id)?.[1];
   const scoreOf = v => { const w = wants()[v.cls]; return v.roll && w && Object.keys(w).length ? gearScore(v.roll, w) : null; };
   const post2 = body => post(body, '/api/mygear'), who = s => s.char ? `<b>${esc(s.char)}</b>${s.cls ? `, level ${s.level} ${esc(s.cls)}` : ''}` : '<b>Your character</b>';
   const sockets = v => v.sockets.in.length ? `<span class="mg-so">${v.sockets.in.map(x => x.jewel ? '<b class="j"></b>' : `<b>${x.icon ? `<img src="${esc(x.icon)}" alt="">` : ''}</b>`).join('')}</span>` : '';
@@ -451,8 +463,8 @@
     const mods = [...v.mods].sort((a, b) => group(a) - group(b));
     return `<div class="mg-card ${RARITY[v.rarity] || 'n'}"><h4>${esc(v.name)}</h4><p>${[v.base && esc(v.base), v.ilvl && `item level ${v.ilvl}`, v.quality && `quality ${v.quality}%`, v.req && `needs level ${v.req}`].filter(Boolean).join(' · ')}</p>
       ${v.props.length ? `<dl>${v.props.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : ''}
-      ${mods.length ? `<ul>${mods.map(m => { const [c, t] = tag(m); return `<li class="${c}"><b>${esc(t)}</b><span>${esc(m.text)}${/fractured|crafted|desecrated/.test(m.type) ? ` <em>${esc(m.type[0].toUpperCase() + m.type.slice(1))}</em>` : ''}</span>${m.range ? `<small>${esc(m.range)}</small>` : ''}</li>`; }).join('')}</ul>` : ''}
-      ${v.sockets.in.length ? `<p>${socketLine(v)}</p>` : ''}${v.corrupted ? '<p class="bad">Corrupted</p>' : ''}${g ? `<p class="${g.cls}"><b>${g.word}</b>, ${g.hits} of ${g.most} you want</p>` : ''}<p class="at">${esc(slotName(slot))}, saved ${new Date(v.at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>`;
+      ${mods.length ? `<ul>${mods.map(m => { const [c, t] = tag(m); return `<li class="${c}"><b>${esc(t)}</b><span>${esc(m.text)}${/fractured|crafted|desecrated/.test(m.type) ? ` <em>${esc(m.type[0].toUpperCase() + m.type.slice(1))}</em>` : ''}</span>${m.range || m.incr ? `<small>${esc([m.range, m.incr && `${m.incr}% increased`].filter(Boolean).join(', '))}</small>` : ''}</li>`; }).join('')}</ul>` : ''}
+      ${v.sockets.in.length ? `<p>${socketLine(v)}</p>` : ''}${v.locked ? `<p class="bad">${esc(v.locked)}</p>` : ''}${g ? `<p class="${g.cls}"><b>${g.word}</b>, ${g.hits} of ${g.most} you want</p>` : ''}<p class="at">${esc(slotName(slot))}, saved ${new Date(v.at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>`;
   }
   const pop = document.createElement('div'); pop.className = 'mg-pop';
   // hovering (or tabbing to) a box shows the item beside it
@@ -513,7 +525,7 @@
     el.innerHTML = `<div class="pc">
       <div class="pc-plate ${RARITY[it.rarity] || 'n'}"><i class="pc-gem" title="${esc(it.rarity)}"></i>${r.icon ? `<span class="pc-art"><img src="${esc(r.icon)}" alt=""></span>` : ''}
         <div class="pc-name"><h3 title="${esc(it.name)}">${esc(it.name)}</h3><div class="base">${[it.name === it.base ? '' : esc(it.base), it.ilvl && `ilvl <b>${it.ilvl}</b>`, it.corrupted && '<span class="bad">Corrupted</span>'].filter(Boolean).join(' · ')}</div></div>
-        ${opts.price ? '<div class="pc-links"><button class="pc-chip" data-price title="Check this item’s price">Price check</button></div>' : ''}</div>
+        ${opts.price ? `<div class="pc-links"><button class="pc-chip" data-price title="Check this item’s price">Price check</button>${c && !c.locked && opts.craft ? '<button class="pc-chip" data-craft title="Practise on a copy of it in the crafting simulator, without spending anything">Try crafting this</button>' : ''}</div>` : ''}</div>
       ${c ? verdict(it, c, w0) : `<p class="pc-note">${esc(r.note)}</p>`}
       <div data-worn>${wornBlock(r, w0)}</div>${c ? `
       <div class="pc-sec"><span>What you want on ${esc(it.cls)}</span></div>
@@ -531,6 +543,7 @@
     };
     root.addEventListener('click', e => {
       if (e.target.closest('[data-price]')) return opts.price(text);
+      if (e.target.closest('[data-craft]')) return opts.craft(text);
       const wb = e.target.closest('[data-wornat]'); if (wb) { r.at = +wb.dataset.wornat; $('[data-worn]').innerHTML = wornBlock(r, mine()); return; }
       const t = e.target.closest('[data-tier]'); if (t) return change(t.dataset.key, ([at, of, tx]) => { const n = (at || of) + +t.dataset.tier; return [n >= of ? 0 : Math.max(1, n), of, tx]; });
       const b = e.target.closest('[data-want]') || e.target.closest('.pc-add li')?.querySelector('[data-want]'); if (b) change(b.dataset.want, had => had ? null : [0, +b.dataset.of, b.dataset.text]);
@@ -558,7 +571,7 @@
     const way = !!it.area, rows = it.mods.map((m, i) => ({ m, i })), mainRows = rows.filter(x => x.m.type !== 'item' && !x.m.gone && !way).sort((a, b) => grp(a) - grp(b)), tileRows = rows.filter(x => x.m.tile), itemRows = rows.filter(x => x.m.type === 'item' && !x.m.tile);
     let status = body.status || 'available', listed = body.listed || '', sameBase = !!body.sameBase;
     const levels = tileRows.filter(x => /^(type\.ilvl|req\.lvl|type\.quality|misc\.gem_level|misc\.area_level)$/.test(x.m.id)), stats = tileRows.filter(x => !levels.includes(x));
-    const hiddenCount = mainRows.filter(x => x.m.hidden).length;
+    const hiddenCount = mainRows.filter(x => x.m.hidden && !on.has(x.i)).length;
     const val = (o, i, d) => Number.isFinite(o[i]) ? o[i] : d;
     const nice = v => v == null ? '' : String(+(+v).toFixed(1));
     const tag = m => m.affix ? `<span class="tg ${m.affix}${m.tier === 1 ? ' t1' : ''}" data-tip="${m.affix}|${m.affix === 'P' ? 'Prefix' : 'Suffix'}${m.swapped ? '|Swapped in' : ` · Tier ${m.tier ?? '?'}|Tier 1 is the best`}">${m.affix}${m.tier ?? ''}</span>`
@@ -568,12 +581,12 @@
       const lo = val(mins, x.i, m.min), hi = val(maxes, x.i, m.max);
       const box = (b, v, set, tip) => `<input class="pc-bx${set ? ' set' : ''}" data-b="${b}" value="${v == null ? '' : nice(v)}" placeholder="${b}" inputmode="decimal" maxlength="8" spellcheck="false" title="${tip}">`;
       return `<span class="pc-rg">${box('min', lo, Number.isFinite(mins[x.i]), 'Minimum. Click to type, scroll to change, right-click to reset')}${m.exact && m.type === 'item' && !m.pin ? '' : box('max', hi, Number.isFinite(maxes[x.i]), 'Maximum. Click to type, scroll to change, right-click to clear')}</span>`; };
-    const row = x => { const m = x.m; return `<div class="pc-r${on.has(x.i) ? ' on' : ''}${m.affix ? ' af-' + m.affix : m.type === 'rune' ? ' af-R' : ''}${m.id ? '' : ' na'}${m.pseudo || m.prop ? ' total' : ''}${m.swapped ? ' sw' : ''}" data-i="${x.i}"${m.id ? '' : ' title="The trade site has no search for this line"'}${m.hidden && !showHidden ? ' hidden' : ''}>
+    const row = x => { const m = x.m; return `<div class="pc-r${on.has(x.i) ? ' on' : ''}${m.affix ? ' af-' + m.affix : m.type === 'rune' ? ' af-R' : ''}${m.id ? '' : ' na'}${m.pseudo || m.prop ? ' total' : ''}${m.swapped ? ' sw' : ''}" data-i="${x.i}"${m.id ? '' : ' title="The trade site has no search for this line"'}${m.hidden && !showHidden && !on.has(x.i) ? ' hidden' : ''}>
         ${m.type === 'item' ? '' : tag(m)}<span class="tx">${m.short ? `${esc(m.short)}<b class="pv${m.aug ? ' aug' : ''}"${m.aug ? ' title="Raised by a modifier"' : ''}>${esc(m.shown)}</b>` : esc(m.text)}</span>${boxes(x)}
         ${m.roll != null ? `<span class="roll" title="Roll: ${Math.round(m.roll * 100)}% of its range"><b style="width:${Math.max(4, Math.round(m.roll * 100))}%"></b></span>` : ''}</div>`; };
     // each listing shows the number that matters for this kind of item: DPS, its main defence, else item level
-    const main = (it.mods.find(m => m.tile && /^equipment\.(dps|ar|ev|es)$/.test(m.id)) || {}), mk = main.id?.split('.')[1];
-    const MK = { dps: 'DPS', ar: 'AR', ev: 'EV', es: 'ES' };
+    const main = (it.mods.find(m => m.tile && /^equipment\.(dps|ar|ev|es|ward)$/.test(m.id)) || {}), mk = main.id?.split('.')[1];
+    const MK = { dps: 'DPS', ar: 'AR', ev: 'EV', es: 'ES', ward: 'Ward' };
     const stat = l => { const v = mk ? l.stats?.[mk] : l.ilvl, mine = mk ? main.value : it.ilvl;
       const cls = v == null || mine == null ? '' : v > mine * 1.05 ? ' up' : v < mine * 0.95 ? ' down' : '';
       return `<span class="st${cls}" title="${mk ? MK[mk] : 'Item level'}${l.stats?.req ? ', requires level ' + l.stats.req : ''}">${v == null ? '—' : esc(mk ? Math.round(v) : v)}<small>${mk ? MK[mk] : 'ilvl'}${l.stats?.req ? ' · lv ' + l.stats.req : ''}</small></span>`; };
@@ -682,13 +695,15 @@
         const hit = all.filter(e => w.every(x => e.text.toLowerCase().includes(x))).slice(0, 80);
         ul.innerHTML = (swaps[i] ? '<li class="back" data-back>↶ Back to this item’s own line</li>' : '') + (hit.length ? hit.map(e => `<li data-id="${esc(e.id)}">${esc(e.text)}</li>`).join('') : '<p>No modifier matches.</p>'); };
       q.addEventListener('input', show); q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); p.remove(); freeKeys(); } });
-      ul.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; const back = 'back' in li.dataset; p.remove(); freeKeys(); rw.querySelector('.tx').textContent = back ? m.own || m.text : li.textContent; go(back ? null : li.dataset.id); });
+      ul.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; const back = 'back' in li.dataset; p.remove(); freeKeys(); const own = m.own || m.text, now = back ? own : li.textContent, pd = it.mods.findIndex(x => x.id === 'equipment.pdps' && !x.optional); rw.querySelector('.tx').textContent = now;
+        if (pd >= 0 && /Physical Damage/.test(own)) /Physical Damage/.test(now) ? on.add(pd) : on.delete(pd); // "what if this were fire": don't ask for the old Physical DPS
+        go(back ? null : li.dataset.id); });
       show();
     }
     el.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { broad = b.dataset.mode === 'broad'; el.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); changed(); }));
     el.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => { setPriceIn(b.dataset.unit); draw(el, { ...r, broad }, { ...body, picked: [...on], mins, maxes, status, listed, sameBase, swaps }, { ...opts, showListings: !$('[data-list]')?.hidden, dirty }); }));
     $('[data-gear]')?.addEventListener('click', () => opts.gear(body.text));
-    $('[data-more]')?.addEventListener('click', e => { showHidden = !showHidden; el.querySelectorAll('.pc-r').forEach(rw => { if (it.mods[+rw.dataset.i]?.hidden) rw.hidden = !showHidden; }); e.target.textContent = showHidden ? '▴ Hide them again' : `▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}`; });
+    $('[data-more]')?.addEventListener('click', e => { showHidden = !showHidden; el.querySelectorAll('.pc-r').forEach(rw => { if (it.mods[+rw.dataset.i]?.hidden) rw.hidden = !showHidden && !on.has(+rw.dataset.i); }); const n = el.querySelectorAll('.pc-r[hidden]').length; e.target.textContent = showHidden || !n ? '▴ Hide them again' : `▾ Show ${n} hidden line${n > 1 ? 's' : ''}`; });
     el.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click', () => { sameBase = b.dataset.base === '1'; el.querySelectorAll('[data-base]').forEach(x => x.classList.toggle('on', x === b)); changed(); }));
     const seg = (attr, set) => el.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
       set(b.dataset[attr]); localStorage.setItem('lootsmith.' + attr, b.dataset[attr]);

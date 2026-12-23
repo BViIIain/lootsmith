@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lootsmith: free loot filter, price check and market for Path of Exile 2</title>
-<meta name="description" content="A free loot filter for Path of Exile 2, ranked by live market prices. Build it in your browser, or get the Windows app for one-key price checks and a filter that keeps itself up to date.">
+<title>Lootsmith: free loot filter, price check and crafting simulator for Path of Exile 2</title>
+<meta name="description" content="A free loot filter for Path of Exile 2, ranked by live market prices. Try crafts in the crafting simulator, look up prices, anoints and runes, or get the Windows app for price checks and gear checks in game.">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Lootsmith"><meta property="og:url" content="https://lootsmith.app/">
-<meta property="og:title" content="Lootsmith: the free loot filter that keeps up with the market"><meta property="og:description" content="Path of Exile 2 loot filter ranked by live prices, one-key price checks, market trends and crafting guides. Try it in your browser or get the free Windows app.">
-<meta property="og:image" content="https://lootsmith.app/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Lootsmith: a loot filter that follows the market, in-game price check, live prices and character stats">
+<meta property="og:title" content="Lootsmith: the free loot filter that keeps up with the market"><meta property="og:description" content="Path of Exile 2 loot filter ranked by live prices, price checks and gear checks in game, a crafting simulator and guides. Try it in your browser or get the free Windows app.">
+<meta property="og:image" content="https://lootsmith.app/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Lootsmith: a loot filter that follows the market, price check and gear check in game, a crafting simulator and guides">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#c9a86a">
 <link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,9 +41,12 @@
   .feature:nth-of-type(even) { grid-template-columns:1.3fr 1fr; } .feature:nth-of-type(even) .pic { order:-1; }
   .feature h3 { font:700 28px var(--display); margin:0 0 10px; }
   .feature p { margin:0 0 10px; color:var(--dim); } .feature p b { color:var(--ink); font-weight:500; }
-  .pic img { width:100%; display:block; border-radius:8px; border:1px solid var(--line); }
-  .also { display:grid; grid-template-columns:repeat(3, 1fr); gap:28px; }
-  .also h3 { font:700 21px var(--display); margin:0 0 6px; } .also p { margin:0; color:var(--dim); font-size:17px; }
+  .pic img { width:100%; height:auto; display:block; border-radius:8px; border:1px solid var(--line); }
+  .three { display:grid; grid-template-columns:repeat(3, 1fr); gap:40px 28px; }
+  .three h3 { font:700 21px var(--display); margin:16px 0 6px; } .three p { margin:0 0 8px; color:var(--dim); font-size:17px; }
+  .try { font-weight:700; }
+  .big { display:grid; gap:56px; } .big h3 { font:700 28px var(--display); margin:20px 0 6px; } .big p { margin:0 0 8px; color:var(--dim); max-width:68ch; } .big p b { color:var(--ink); font-weight:500; }
+  .three .pic { overflow:hidden; aspect-ratio:16/10; } .three .pic img { width:200%; max-width:none; margin:-26% 0 0 -25%; } /* close enough to read: the first two cards of each guide */
   table { width:100%; border-collapse:collapse; font-size:17px; }
   th, td { text-align:left; padding:12px 14px; border-bottom:1px solid var(--line); }
   th { font:700 17px var(--display); color:var(--gold); } td:not(:first-child), th:not(:first-child) { text-align:center; width:22%; }
@@ -51,23 +54,24 @@
   .steps { counter-reset:s; list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(3, 1fr); gap:28px; }
   .steps li { counter-increment:s; } .steps li::before { content:counter(s); display:block; font:700 30px var(--display); color:var(--gold); }
   footer { padding:36px 0 50px; color:var(--dim); font-size:15px; border-top:1px solid var(--line); }
+  @media (max-width:560px) { .three { grid-template-columns:1fr !important; } }
   @media (max-width:820px) {
     .hero, .feature, .feature:nth-of-type(even) { grid-template-columns:1fr; gap:24px; } .feature:nth-of-type(even) .pic { order:0; }
-    .also, .steps { grid-template-columns:1fr; } header.top nav { display:none; }
+    .steps { grid-template-columns:1fr; } .three { grid-template-columns:repeat(2, 1fr); } header.top nav { display:none; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top"><img src="icon.svg" width="40" height="40" alt=""><b>Lootsmith</b>
-    <nav><a href="#features">Features</a><a href="#browser-or-app">Browser or app</a><a href="#download">Download</a></nav></header>
+    <nav><a href="#features">Features</a><a href="#crafting">Crafting simulator</a><a href="#guides">Guides</a><a href="#browser-or-app">Browser or app</a><a href="#download">Download</a></nav></header>
 
   <div class="hero">
     <div>
       <h1>The loot filter that keeps up with the market</h1>
       <p class="lede">Lootsmith ranks every Path of Exile 2 drop by what it's worth right now, so the loot that matters stands out and the junk stays quiet. Free, and no account needed.</p>
       <div class="ctas"><a class="btn main" href="https://github.com/BViIIain/lootsmith-releases/releases/latest" data-exe>Download for Windows</a><a class="btn alt" href="app/">Build a filter in your browser</a></div>
-      <p class="small">Windows 10 and 11. Windows may warn you the first time; <a href="#download">here's what to click</a>. The browser version builds and downloads your filter. The app adds one-key price checks and keeps your filter updated by itself.</p>
+      <p class="small">Windows 10 and 11. Windows may warn you the first time; <a href="#download">here's what to click</a>. The browser version has the filter, the prices, the guides and the crafting simulator. The app adds price checks and gear checks in game, and keeps your filter updated by itself.</p>
     </div>
     <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/eKt7_LeauGA?rel=0" title="Lootsmith in two minutes" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
   </div>
@@ -75,32 +79,70 @@
 
 <section id="features"><div class="wrap">
   <h2>What it does</h2>
-  <p class="sub">Three big jobs, done in one place: the filter, the price check and the market.</p>
+  <p class="sub">The filter, the prices, your gear and your crafting, all in one place.</p>
 
   <div class="feature">
     <div><h3>A loot filter ranked by live prices</h3>
       <p>Every item gets a tier from today's market price. <b>Drag anything between tiers</b>, pin the bases you're hunting, and pick your own colours, light beams and sounds.</p>
-      <p><b>Auto strictness</b> tightens the filter as you go from the campaign into maps. When a patch renames an item, the filter fixes itself.</p></div>
-    <div class="pic"><img src="shot-filter.jpg" alt="The Lootsmith filter board, with items sorted into tiers and an in-game preview of how drops look" loading="lazy"></div>
+      <p><b>Auto strictness</b> tightens the filter as you go from the campaign into maps. In the app, each character can have its own filter.</p></div>
+    <div class="pic"><img src="shot-filter.jpg" width="1600" height="900" alt="The Lootsmith filter board, with items sorted into tiers and an in-game preview of how drops look" loading="lazy"></div>
   </div>
 
   <div class="feature">
     <div><h3>Price check in one key</h3>
-      <p>Hover an item in game and press <b>Ctrl+D</b>. A panel opens beside the game with a price estimate, how many are listed, and every modifier with its tier.</p>
+      <p>Hover an item in game and press <b>Ctrl+D</b>. A panel opens beside the game with a price estimate, the cheapest listings, and every modifier with its tier.</p>
+      <p><b>Swap</b> a modifier for another one to see what the item would sell for with it.</p>
       <p>Windows app only, because a website can't see your game.</p></div>
-    <div class="pic"><img src="shot-price.jpg" alt="The Lootsmith price check panel open beside the Path of Exile 2 inventory, listing an item's stats and modifier tiers" loading="lazy"></div>
+    <div class="pic"><img src="shot-price.jpg" width="1600" height="1091" alt="The Lootsmith price check panel open over Path of Exile 2, showing a sword with its price, its modifiers and the cheapest listings" loading="lazy"></div>
+  </div>
+
+  <div class="feature">
+    <div><h3>Is it better than yours?</h3>
+      <p><b>Gear check</b> gives an item a verdict for your build. Mark the modifiers you want once, and every item after that is judged by them. It also shows what the item can still roll, and the chance of each.</p>
+      <p>Save what you wear in <b>My gear</b> and new items are compared with it, line by line.</p>
+      <p>Check a <b>waystone</b> and Lootsmith warns you about the modifiers you avoid.</p>
+      <p>In the Windows app.</p></div>
+    <div class="pic"><img src="shot-gear.jpg" width="1000" height="1080" alt="Three Lootsmith panels: the gear check of a ring compared with the one worn, My gear laid out like the inventory, and a waystone with two modifiers to avoid" loading="lazy"></div>
   </div>
 
   <div class="feature">
     <div><h3>The market at a glance</h3>
-      <p>Live prices for currency, uniques, runes, omens and more, with <b>seven-day trends</b>. In the app, set an alert and get a Windows notification when a price crosses your mark.</p></div>
-    <div class="pic"><img src="shot-market.jpg" alt="The Lootsmith market tab: a price list with seven-day trend lines" loading="lazy"></div>
+      <p>Live prices for currency, uniques, runes, omens and more, with <b>seven-day trends</b>. Currency prices based on only a few trades are marked, so you know which ones to trust.</p>
+      <p>In the app, set an alert and get a Windows notification when a price crosses your mark.</p>
+      <p><a class="try" href="app/#market">See today's prices</a></p></div>
+    <div class="pic"><img src="shot-market.jpg" width="1600" height="900" alt="The Lootsmith market page: a price list with seven-day trend lines" loading="lazy"></div>
   </div>
 
-  <div class="also">
-    <div><h3>Guides</h3><p>White bases worth an Orb of Chance, every anoint recipe with today's cost, a socket finder, budget uniques and a crafting sheet.</p></div>
-    <div><h3>Item cards</h3><p>Hover any item for its full card. Press Shift to keep it open and read what each keyword means.</p></div>
-    <div><h3>Your character</h3><p>Play time, deaths, maps per hour and where your time went. Read from the game's log by the app.</p></div>
+  <div class="feature">
+    <div><h3>Your character, in numbers</h3>
+      <p>Play time, deaths, maps per hour and where your time went, read from the game's own log. Your saved gear is there too, <b>added up for each weapon set</b>.</p>
+      <p>In the Windows app. Your log stays on your PC.</p></div>
+    <div class="pic"><img src="shot-character.jpg" width="1600" height="900" alt="The Lootsmith character page for a level 92 Ranger: play time, deaths, maps per hour and saved gear" loading="lazy"></div>
+  </div>
+</div></section>
+
+<section id="crafting"><div class="wrap">
+  <h2>Try a craft before you pay for it</h2>
+  <p class="sub">The crafting simulator works like the game: drag a currency onto the item and see what happens. Nothing real is spent, and it runs in your browser.</p>
+  <div class="big">
+    <div><div class="pic"><img src="shot-guide-me.jpg" width="1600" height="700" alt="Guide me: a Magic Sapphire Ring in the middle, the currency around it, and the next step explained on the right" loading="lazy"></div>
+      <h3>Guide me</h3><p>New to crafting? Say what you're after, and Lootsmith shows you <b>one step at a time</b>: which currency to use, what it does and why. It looks at what you rolled and tells you when to stop.</p>
+      <p><a class="try" href="app/#guide-me">Start a guided craft</a></p></div>
+    <div><div class="pic"><img src="shot-simulator.jpg" width="1600" height="780" alt="Craft it yourself: every crafting currency on the left, a Rare Sapphire Ring in the middle, and the chances of each modifier on the right" loading="lazy"></div>
+      <h3>Craft it yourself</h3><p>Orbs, essences, alloys, omens, desecration, runes and Forgemarks. See <b>the chance of every modifier</b> before you click, and what the whole craft would cost at today's prices.</p>
+      <p><a class="try" href="app/#sim">Open the simulator</a></p></div>
+  </div>
+</div></section>
+
+<section id="guides"><div class="wrap">
+  <h2>Guides with today's prices</h2>
+  <p class="sub">Five guides you can search, all free to use in your browser. Hover an item for its full card, and press Shift to keep the card open.</p>
+  <div class="three">
+    <div><div class="pic"><img src="shot-chance.jpg" width="1600" height="900" alt="The Orb of Chance guide with the card of a Headhunter belt open" loading="lazy"></div><h3>Orb of Chance</h3><p>Every white base that can turn into a unique, and what those uniques sell for.</p><p><a class="try" href="app/#chance">Open Orb of Chance</a></p></div>
+    <div><div class="pic"><img src="shot-anoints.jpg" width="1600" height="900" alt="The anoint guide: the price of each emotion, and recipe cards" loading="lazy"></div><h3>Anoints</h3><p>Every amulet recipe, with the three emotions in order and what they cost.</p><p><a class="try" href="app/#anoint">Open Anoints</a></p></div>
+    <div><div class="pic"><img src="shot-sockets.jpg" width="1600" height="900" alt="The socket finder, searching for fire resistance" loading="lazy"></div><h3>Socket finder</h3><p>Every rune, soul core and idol by what it does. Search for an effect and pick your gear.</p><p><a class="try" href="app/#socket">Open Socket finder</a></p></div>
+    <div><div class="pic"><img src="shot-uniques.jpg" width="1600" height="900" alt="The budget uniques guide, searching for movement speed" loading="lazy"></div><h3>Budget uniques</h3><p>Uniques by what they do. Set the most you want to pay and the level you can use.</p><p><a class="try" href="app/#uniques">Open Budget uniques</a></p></div>
+    <div><div class="pic"><img src="shot-crafting.jpg" width="1600" height="900" alt="The crafting guide: a card for each currency, with the omens that change it" loading="lazy"></div><h3>Crafting</h3><p>What every orb, omen, essence and bone does, and what it costs today.</p><p><a class="try" href="app/#craft">Open Crafting</a></p></div>
   </div>
 </div></section>
 
@@ -111,10 +153,13 @@
     <thead><tr><th scope="col">Feature</th><th scope="col">In your browser</th><th scope="col">Windows app</th></tr></thead>
     <tbody>
       <tr><td>Build and style your loot filter</td><td class="y">Yes</td><td class="y">Yes</td></tr>
-      <tr><td>Market prices, trends, guides, item cards</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+      <tr><td>Market prices and trends</td><td>Updated every hour</td><td>Updated every 15 minutes</td></tr>
+      <tr><td>Crafting simulator and Guide me</td><td class="y">Yes</td><td>Yes, with your own items too</td></tr>
+      <tr><td>All five guides and item cards</td><td class="y">Yes</td><td class="y">Yes</td></tr>
       <tr><td>Getting the filter into the game</td><td>Download, then move it</td><td>Saved for you</td></tr>
       <tr><td>Filter keeps itself updated with prices</td><td class="n">No</td><td class="y">Yes</td></tr>
-      <tr><td>Ctrl+D price check in game</td><td class="n">No</td><td class="y">Yes</td></tr>
+      <tr><td>Price check and gear check in game</td><td class="n">No</td><td class="y">Yes</td></tr>
+      <tr><td>Waystone warnings</td><td class="n">No</td><td class="y">Yes</td></tr>
       <tr><td>Price alerts</td><td class="n">No</td><td class="y">Yes</td></tr>
       <tr><td>Follows your class and zone, character page</td><td class="n">No</td><td class="y">Yes</td></tr>
     </tbody>

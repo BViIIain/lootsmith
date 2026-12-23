@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('lootsmith', {
   hideOverlay: () => ipcRenderer.send('overlay:hide'),
   fitOverlay: height => ipcRenderer.send('overlay:size', Number(height)),
   typing: on => ipcRenderer.invoke('overlay:typing', !!on),
+  showMain: () => ipcRenderer.send('main:show'),
   open: url => ipcRenderer.send('open', String(url)),
   checkUpdates: () => ipcRenderer.invoke('update:check'),
   updateState: () => ipcRenderer.invoke('update:state'),

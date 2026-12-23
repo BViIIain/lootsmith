@@ -11,7 +11,7 @@ const TYPES = [ // [poe.ninja type, category shown in the app]
   ['Currency', 'Currency'], ['Ritual', 'Omens'], ['Runes', 'Runes'], ['SoulCores', 'Soul Cores'], ['Idols', 'Idols'],
   ['Essences', 'Essences'], ['Delirium', 'Liquid Emotions'], ['Breach', 'Breach'], ['Abyss', 'Abyss Bones'],
   ['Expedition', 'Expedition'], ['Verisium', 'Verisium & Alloys'], ['Fragments', 'Fragments'],
-  ['UncutGems', 'Uncut Gems'], ['LineageSupportGems', 'Lineage Gems'],
+  ['UncutGems', 'Uncut Gems'], ['LineageSupportGems', 'Lineage Gems'], ['Forgemarks', 'Forgemarks'],
 ];
 const NS_BASE = "https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main/NeverSink's%20filter%202%20-%20";
 const NS_FILES = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT'];
@@ -27,7 +27,7 @@ const NAMES_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', '
 const INFO_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'item-info.json'); // item name -> what its in-game tooltip says
 // Raise INFO_VERSION whenever item-info.json gains new fields: every copy then rebuilds it at its next refresh after updating,
 // instead of keeping an older file for up to a day. A file whose wiki part failed is rebuilt again after an hour.
-const INFO_VERSION = 7;
+const INFO_VERSION = 8;
 function infoStale() {
   try { const i = JSON.parse(fs.readFileSync(INFO_FILE, 'utf8')); return i.__v !== INFO_VERSION || (!i.__wiki && Date.now() - fs.statSync(INFO_FILE).mtimeMs > 3600 * 1000); }
   catch { return true; } // missing or unreadable
@@ -79,7 +79,7 @@ async function ninja(league, log) {
       const items = j.items.map(it => {
         const l = line[it.id], ex = l && toEx ? +(l.primaryValue * toEx).toPrecision(3) : (it.id === j.core.primary ? toEx : null);
         if (ex != null) rates[it.id] = ex;
-        // chg: 7-day price change in %, vol: amount traded (in exalted) — for the Market tab
+        // chg: 7-day price change in %, vol: amount traded (in exalted) — for the Market tab; useExchange puts both on GGG's figures
         return { name: it.name, icon: it.image, ex, id: it.id, chg: l?.sparkline?.totalChange ?? null, spark: l?.sparkline?.data || null, vol: l?.volumePrimaryValue != null && toEx ? Math.round(l.volumePrimaryValue * toEx) : null };
       });
       if (items.length) categories.push({ name, items });
@@ -220,14 +220,18 @@ function keywords(kws, mods, augs) {
   for (const d of Object.values(def)) forms(d);
   return { alias, def: Object.fromEntries([...new Set(Object.values(alias))].map(t => [t, plainText(def[t]).replace(/\r/g, '')])) };
 }
+// Several bases can share one name (Two-Stone Ring: three pairs of resistances): imps lists every version ([] = none), imp stays the first.
+function addVersion(o, imp) { const all = o.imps || [o.imp || []]; if (!all.some(l => l.join('\n') === imp.join('\n'))) o.imps = [...all, imp]; }
 async function itemInfo(log = () => {}) {
   const get = async u => { const r = await fetch(REPOE_URL + u, { signal: AbortSignal.timeout(90000), headers: { 'user-agent': 'Lootsmith/1.0 (loot filter and price check tool)' } }); if (!r.ok) throw new Error(r.status + ' for ' + u); return r.json(); };
   const [bases, classes, mods, augs, gems, kws] = await Promise.all(['base_items', 'item_classes', 'mods', 'augments', 'skill_gems', 'keywords'].map(f => get(f + '.json')));
   const gemOf = {}; for (const g of Object.values(gems)) if (g.base_item?.id) gemOf[g.base_item.id] = g;
   const plain = plainText;
-  const info = {};
+  const info = {}, impOf = b => (b.implicits || []).map(id => plain(mods[id]?.text)).filter(Boolean);
   for (const [id, b] of Object.entries(bases)) {
-    if (!b.name || b.release_state === 'unreleased' || info[b.name]) continue;
+    if (!b.name || b.release_state === 'unreleased') continue;
+    const imp = impOf(b), had = info[b.name];
+    if (had) { addVersion(had, imp); continue; }
     const p = b.properties || {}, k = classes[b.item_class] || {}, c = [plain(k.category), plain(k.name)].find(x => x && !/_|[a-z][A-Z]/.test(x));
     const o = { w: b.inventory_width, h: b.inventory_height }; if (c) o.c = c;
     if (p.stack_size > 1) o.stack = p.stack_size;
@@ -239,10 +243,11 @@ async function itemInfo(log = () => {}) {
     if (p.critical_strike_chance) o.crit = p.critical_strike_chance / 100;
     if (p.attack_time) o.aps = +(1000 / p.attack_time).toFixed(2);
     const q = b.requirements; if (q && (q.level || q.strength || q.dexterity || q.intelligence)) o.req = [q.level, q.strength, q.dexterity, q.intelligence];
-    const imp = (b.implicits || []).map(id => plain(mods[id]?.text)).filter(Boolean); if (imp.length) o.imp = imp;
+    if (imp.length) o.imp = imp;
     if (plain(p.description)) o.desc = plain(p.description); if (plain(p.directions)) o.use = plain(p.directions);
     // Runes, soul cores, idols, Abyss Bones: what they do in each kind of equipment ("Martial Weapon: ...").
     const aug = augs[id]; if (aug) o.aug = Object.values(aug.categories || {}).map(c => [plain([].concat(c.target).join(', ')), (c.stat_text || []).map(plain), (c.bonded_stat_text || []).map(plain)]);
+    if (aug?.limit) o.limit = plain(aug.limit); if (aug?.type_name) o.augType = plain(aug.type_name);
     // Gems: their tags and what they do. Weapons that grant a skill (wands, staves): which one.
     const gem = gemOf[id]; if (gem) { o.tags = (gem.tags || []).map(t => t[0].toUpperCase() + t.slice(1)).join(', '); if (plain(gem.support_text)) o.desc = plain(gem.support_text); }
     const skill = (b.skills_granted || []).map(g => gemOf[g]?.base_item?.display_name).filter(Boolean); if (skill.length) o.skill = skill;
@@ -372,20 +377,40 @@ function recordHistory(db) {
 // Prices from GGG's own Currency Exchange (exchange.js) wherever an item trades enough; poe.ninja's price for the rest.
 // poe.ninja quotes in Divine Orbs, so its prices are rescaled to GGG's live Divine rate to keep one consistent scale.
 // fresh: market prices were just downloaded (old ones were already rescaled, so they mustn't be again)
+// Sets on each item: ex, src, few (true: too few trades back the price), vol (exalted worth traded in 24 hours), chg (trend in %, in exalted).
 function useExchange(db, fresh = true) {
-  const p = exchange.prices();
-  if (!p || !p['Divine Orb']) return 'Exchange prices: none yet, using market prices';
-  const scale = fresh && db.ninjaUnit === 'divine' && db.divine ? p['Divine Orb'] / db.divine : 1;
+  const p = exchange.prices(), items = (db.categories || []).flatMap(c => c.items);
+  const capShards = () => { for (const s of items) {
+    const orb = items.find(o => o.name === exchange.SHARDS[s.name]), cap = orb && orb.ex != null ? +(orb.ex / 10).toPrecision(3) : null;
+    if (cap != null && s.ex >= cap) { s.ex = cap; s.few = orb.few; if (s.id) db.rates[s.id] = s.ex; }
+  } };
+  if (!p || !p['Divine Orb']) { capShards(); return 'Exchange prices: none yet, using market prices'; }
+  const scale = fresh && db.ninjaUnit === 'divine' && db.divine ? p['Divine Orb'].ex / db.divine : 1;
   let fromGGG = 0, rescaled = 0;
-  for (const c of db.categories || []) for (const it of c.items) {
-    if (p[it.name] != null) { it.ex = +p[it.name].toPrecision(3); it.src = 'exchange'; fromGGG++; }
+  for (const it of items) {
+    const g = p[it.name];
+    if (g) { it.ex = +g.ex.toPrecision(3); it.src = 'exchange'; fromGGG++; }
     else if (it.ex != null && scale !== 1) { it.ex = +(it.ex * scale).toPrecision(3); rescaled++; }
+    it.few = (g ? g.few : it.ex != null) || undefined; // undefined isn't saved
+    it.vol = g && g.vol != null ? Math.round(g.vol) : null;
     if (it.id && it.ex != null) db.rates[it.id] = it.ex;
   }
+  capShards();
   for (const u of db.uniques || []) if (u.ex != null && scale !== 1) u.ex = +(u.ex * scale).toPrecision(3);
-  db.divine = +p['Divine Orb'].toFixed(1); db.rates.divine = db.divine; db.rates.exalted = 1;
+  const hist = exchange.history();
+  if (fresh && db.ninjaUnit === 'divine' && hist['Divine Orb']) for (const x of [...items, ...(db.uniques || [])]) trendInEx(x, hist['Divine Orb']);
+  for (const it of items) { const h = it.name === 'Exalted Orb' ? [[0, 1], [0, 1]] : hist[it.name]; if (h) it.chg = (h[h.length - 1][1] / h[0][1] - 1) * 100; } // the same as the line drawn from it
+  db.divine = +p['Divine Orb'].ex.toFixed(1); db.rates.divine = db.divine; db.rates.exalted = 1;
   db.priceSource = 'exchange';
   return `Exchange prices: ${fromGGG} items from Grinding Gear Games' Currency Exchange, ${rescaled} from the market at GGG's Divine rate`;
+}
+// The market's trend (one point a day, % change over the week) is measured in Divine Orbs; prices are shown in Exalted Orbs.
+// divine: the Divine Orb's own price points [[ts, ex], ...]; each day uses the point nearest to it.
+function trendInEx(it, divine, now = Date.now() / 1000) {
+  const at = daysAgo => divine.reduce((a, b) => Math.abs(b[0] - (now - daysAgo * 86400)) < Math.abs(a[0] - (now - daysAgo * 86400)) ? b : a)[1];
+  const conv = (v, daysAgo) => v == null ? null : +(((1 + v / 100) * at(daysAgo) / at(7) - 1) * 100).toFixed(2);
+  if (it.spark) it.spark = it.spark.map((v, i, a) => conv(v, a.length - 1 - i));
+  it.chg = conv(it.chg, 0);
 }
 
 function parseData() { try { const w = {}; new Function('window', fs.readFileSync(dataFile(), 'utf8'))(w); return w.LOOT_DB || null; } catch { return null; } }
@@ -447,6 +472,11 @@ async function refreshMods(log) {
   } catch (e) { log(`  Modifiers: kept old (${e.message})`); }
 }
 
+// Uniques an Orb of Chance can't make, by the same rule as its guide (a Runemastered copy isn't on the base you chance). Ones the wiki doesn't know yet stay as they are.
+function markNoChance(uniques, info) {
+  for (const u of uniques || []) { const x = (info.__uniques || {})[u.name]; if (x && (x.nr || (info.__wiki && (!x.ch || (x.b && x.b !== u.base))))) u.nr = 1; }
+}
+
 // gameTime: when the game's files last changed on this PC (a patch); the trade item list must be newer than that.
 async function refresh(league, log = console.log, gameTime = 0) {
   const old = parseData() || {}; // its own copy: it is changed below
@@ -472,7 +502,7 @@ async function refresh(league, log = console.log, gameTime = 0) {
   let names = []; try { names = Object.values(JSON.parse(fs.readFileSync(IDS_FILE, 'utf8'))); } catch {} // every item name the game knows
   db.gameNames = await liveNames(names, Math.max(0, Math.min(3 * 3600 * 1000, gameTime ? Date.now() - gameTime : Infinity)), log);
   await refreshAnoints(gameTime, log); await refreshEssences(gameTime, db.gameNames || [], log); await refreshMods(log);
-  try { const nr = JSON.parse(fs.readFileSync(INFO_FILE, 'utf8')).__uniques || {}; for (const u of db.uniques || []) if (nr[u.name]?.nr) u.nr = 1; } catch {} // can't be chanced
+  try { markNoChance(db.uniques, JSON.parse(fs.readFileSync(INFO_FILE, 'utf8'))); } catch {}
   // Item pictures: the game's own art (RePoE export) wherever it exists, rather than the market site's copies.
   if (art) for (const c of db.categories || []) for (const it of c.items) if (art[it.name]) it.icon = 'https://repoe-fork.github.io/poe2/' + art[it.name];
   exchange.writeSafe(DATA_FILE, '// Generated by update-prices.js from poe.ninja and NeverSink — do not edit by hand.\nwindow.LOOT_DB = ' + JSON.stringify(db) + ';\n');
@@ -485,5 +515,5 @@ async function refresh(league, log = console.log, gameTime = 0) {
 // Leagues with market data, current one first (documented endpoint).
 async function leagueList() { return (await get(`${API}/economy/leagues`)).map(l => l.id); }
 
-module.exports = { refreshMods, keywords, liveNames, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, INFO_VERSION, infoStale, leagueList, useExchange, curatedTiers, toExalted, refresh, parseNeverSink, strictnessData, readOld, dataFile, readHistory, recordHistory };
+module.exports = { markNoChance, addVersion, refreshMods, keywords, liveNames, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, INFO_VERSION, infoStale, leagueList, useExchange, curatedTiers, toExalted, refresh, parseNeverSink, strictnessData, readOld, dataFile, readHistory, recordHistory };
 if (require.main === module) refresh(process.argv[2]).catch(e => console.log('Could not update, keeping the old data: ' + e.message));
