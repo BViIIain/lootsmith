@@ -349,7 +349,7 @@
         const names = knownOnly([...m[1].matchAll(/"([^"]+)"/g)].map(y => y[1])); if (!names.length) return null; c.push(`BaseType == ${q(names)}`); }
       return { ...b, c }; };
     const nsBlocks = Array.isArray(g.blocks) ? g.blocks.filter(b => b && /^[a-z0-9_>\- ]{1,80}$/i.test(b.k) && /^[SH.]{7}$/.test(b.st) && Array.isArray(b.c) && b.c.length < 40 && b.c.every(c => NS_COND.test(c))).map(knownBlock).filter(Boolean) : [];
-    return { nsBlocks: nsBlocks.length ? nsBlocks : null, artOf: art, gameNames: raw.gameNames || null, league: raw.league || 'offline', updated: raw.updated || null, divine, gearSource: g.version ? 'NeverSink ' + g.version : null, categories: live, all: live.flatMap(c => c.items) };
+    return { nsBlocks: nsBlocks.length ? nsBlocks : null, artOf: art, gameNames: raw.gameNames || null, itemChange: raw.itemChange || null, league: raw.league || 'offline', updated: raw.updated || null, divine, gearSource: g.version ? 'NeverSink ' + g.version : null, categories: live, all: live.flatMap(c => c.items) };
   }
 
   // Price thresholds in exalted orbs. Unpriced items use the filter-author default.

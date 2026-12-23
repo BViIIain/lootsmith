@@ -803,6 +803,26 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
       PCK.tradeData = list(['Other Orb']); assert(!(await liveNames(['Old Orb', 'Other Orb'], 0, () => {})).includes('Old Orb'), 'a short list (site hiccup) changes nothing');
       PCK.tradeData = async () => { throw new Error('offline'); }; assert.deepStrictEqual((await liveNames(['Other Orb'], 0, () => {})).sort(), ['New Orb', 'Other Orb', 'Third Orb'], 'offline: last known list');
     } finally { PCK.tradeData = real; fs.rmSync(NAMES_FILE, { force: true }); } }
+  // A saved trade list keeps its real age when it is read back, so a patch in between is still noticed (1.0.1's Reckoner Jacket).
+  { const kind = 'agetest', file = require('path').join(require('path').dirname(require('./update-prices.js').NAMES_FILE), `trade-${kind}.json`), f = globalThis.fetch; let asked = 0;
+    try { fs.writeFileSync(file, JSON.stringify({ at: Date.now() - 2 * 3600 * 1000, data: ['old'] })); globalThis.fetch = async () => { asked++; return new Response('{"result":["new"]}', { status: 200 }); };
+      assert.deepStrictEqual(await PCK.tradeData(kind), ['old']); assert.deepStrictEqual(await PCK.tradeData(kind, 3600 * 1000), ['new'], 'two hours old is too old for a one-hour limit'); assert.strictEqual(asked, 1);
+    } finally { globalThis.fetch = f; fs.rmSync(file, { force: true }); } }
+  // item changes are noticed: new, renamed and removed, on both trade lists, and the gear lists' new names once the patch is live
+  { const { liveNames, lastChange, NAMES_FILE } = require('./update-prices.js'), real = PCK.tradeData, quiet = () => {};
+    const lists = (items, other) => { PCK.tradeData = async kind => [{ entries: kind === 'items' ? items.map(type => ({ type })) : [{ id: 'sep', text: 'Heading' }, ...other.map(text => ({ text, image: 'x' }))] }]; };
+    const plain = [...Array(20)].map((_, i) => 'Base ' + 'abcdefghijklmnopqrst'[i] + 'x'), game = [...plain, 'Torn Old Jacket', 'Gone Idol', 'Kept Idol'];
+    try {
+      fs.rmSync(NAMES_FILE, { force: true });
+      lists([...plain, 'Torn Old Jacket'], ['Gone Idol', 'Kept Idol']); await liveNames(game, 0, quiet, game); assert.strictEqual(lastChange(), null, 'first run: nothing to tell');
+      assert(!(await liveNames(game, 0, quiet, [...game, 'Early Amulet'])).includes('Early Amulet'), 'a gear list ahead of the patch brings no names in'); assert.strictEqual(lastChange(), null);
+      lists([...plain, 'Torn New Jacket'], ['Kept Idol', 'Bat Idol']); const now = await liveNames(game, 0, quiet, [...game, 'Early Amulet', 'Bat Idol']);
+      for (const n of ['Torn New Jacket', 'Bat Idol', 'Early Amulet', 'Kept Idol']) assert(now.includes(n), 'in: ' + n);
+      for (const n of ['Torn Old Jacket', 'Gone Idol', 'Heading']) assert(!now.includes(n), 'out: ' + n);
+      const c = lastChange(); assert.deepStrictEqual([c.added, c.removed, c.renamed], [['Bat Idol', 'Early Amulet'], ['Gone Idol'], [['Torn Old Jacket', 'Torn New Jacket']]]);
+      await liveNames(game, 0, quiet, [...game, 'Early Amulet', 'Bat Idol']); assert.strictEqual(lastChange().at, c.at, 'told once');
+      lists([...plain, 'Torn New Jacket'], []); assert((await liveNames(game, 0, quiet)).includes('Bat Idol'), 'an empty currency list is a hiccup, not a patch');
+    } finally { PCK.tradeData = real; fs.rmSync(NAMES_FILE, { force: true }); } }
   // Socket finder: every kind of gear the game names for an augment falls under at least one gear button, or it would vanish there.
   { const src = fs.readFileSync(require('path').join(__dirname, 'index.html'), 'utf8').match(/const SOCKET_GEAR = (\{[\s\S]*?\});/);
     assert(src, 'socket finder gear groups found'); const groups = Object.values(new Function('return ' + src[1].replace(/\/\/.*$/gm, ''))());

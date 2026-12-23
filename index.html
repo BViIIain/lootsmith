@@ -2583,9 +2583,21 @@ async function pollOnce() {
       if (profile.autoSave) saveToGame(true);
       // a game patch dropped item names: the saved filter may now fail to load in game until it's saved again
       else if (names && db.gameNames && (now => names.some(n => !now.has(n)))(new Set(db.gameNames))) { unsaved(true); toast('Path of Exile 2 changed some item names. Press Save to Path of Exile 2, then reload the filter in game.', 10000); }
+      showItemChange();
     } else if (moved) { renderStrip(); if ($('#previewAt').value === 'you') renderBoard(); }
   } catch { player = null; offline = true; }
   renderStrip();
+}
+// A game update added, renamed or removed items: say so once, in Lootsmith and as a Windows notification while you play
+function showItemChange() {
+  const c = db.itemChange; if (WEB || !c || localStorage.getItem('lootsmith.itemChange') === c.at) return;
+  localStorage.setItem('lootsmith.itemChange', c.at);
+  const list = (label, a) => a.length ? `${label}: ${a.slice(0, 4).join(', ')}${a.length > 4 ? ` and ${a.length - 4} more` : ''}.` : '';
+  const what = [list('New', c.added), list('Renamed', c.renamed.map(r => r[0] + ' is now ' + r[1])), list('Removed', c.removed)].filter(Boolean).join(' ');
+  const todo = profile.autoSave ? 'Your filter is updated: reload it in the game’s options.' : 'Press Save to Path of Exile 2, then reload the filter in the game’s options.';
+  if (!profile.autoSave) unsaved(true);
+  setTimeout(() => toast(`Path of Exile 2 changed its items. ${what} ${todo}`, 20000), 3000); // after the "filter updated" message
+  try { new Notification('Path of Exile 2 changed its items', { body: what + ' ' + todo }); } catch {}
 }
 $('#mRefresh').onclick = () => $('#refreshNow').onclick();
 $('#refreshNow').onclick = async () => {

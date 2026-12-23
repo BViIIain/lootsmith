@@ -87,8 +87,8 @@ const ref = {};
 async function tradeData(kind, maxAge = DAY) {
   if (ref[kind] && Date.now() - ref[kind].at < maxAge) return ref[kind].data;
   const file = path.join(CACHE_DIR, `trade-${kind}.json`);
-  let data;
-  try { const c = JSON.parse(fs.readFileSync(file, 'utf8')); if (Date.now() - c.at < maxAge) data = c.data; } catch {}
+  let data, at = Date.now();
+  try { const c = JSON.parse(fs.readFileSync(file, 'utf8')); if (Date.now() - c.at < maxAge) { data = c.data; at = c.at; } } catch {} // keeps its real age: a saved copy isn't new because it was just read
   if (!data) {
     try {
       data = (await request('data', `${SITE}/api/trade2/data/${kind}`)).result;
@@ -97,7 +97,7 @@ async function tradeData(kind, maxAge = DAY) {
       try { data = JSON.parse(fs.readFileSync(file, 'utf8')).data; } catch { throw e; }
     }
   }
-  ref[kind] = { at: Date.now(), data };
+  ref[kind] = { at, data };
   if (kind === 'stats') ref.statIndex = null;
   return data;
 }

@@ -350,7 +350,7 @@ async function neverSink() {
   const texts = await Promise.all(NS_FILES.map(f => get(NS_BASE + f + '.filter', false)));
   const lists = parseNeverSink(texts[1]);
   if (!(lists.uniques.t1 || []).length || !(lists.rr.t1_top || []).length) throw new Error('NeverSink filter layout changed');
-  return { version: (texts[1].match(/VERSION:\s*(\S+)/) || [])[1] || '?', lists, tiers: curatedTiers(texts[0]), ...strictnessData(texts), blocks: gearBlocks(texts) };
+  return { version: (texts[1].match(/VERSION:\s*(\S+)/) || [])[1] || '?', bases: [...new Set(blocks(texts[0]).flatMap(b => b.bases || []))], lists, tiers: curatedTiers(texts[0]), ...strictnessData(texts), blocks: gearBlocks(texts) };
 }
 
 const dataFile = () => fs.existsSync(DATA_FILE) ? DATA_FILE : BUNDLED;
@@ -426,20 +426,49 @@ function readOld() {
 // The community game data can be hours or days behind a patch, so a renamed item's old name stays in it, and one name the
 // game no longer has makes it refuse the whole filter. GGG's trade site lists every tradeable item by its current name the
 // moment a patch is live: a name that drops off it was renamed or removed and is never written again; a new one is valid at once.
-async function liveNames(gameNames, maxAge, log) {
-  let items; try { items = await require('./pricecheck.js').tradeData('items', maxAge); } catch (e) { log('  Trade item list: kept old (' + e.message + ')'); }
-  let prev = {}; try { prev = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')); } catch {}
-  let seen = prev.names || []; const gone = new Set(prev.gone || []);
-  const now = items && new Set(items.flatMap(c => (c.entries || []).map(e => e.type)).filter(Boolean));
-  if (now && now.size >= seen.length * 0.9) { // a much shorter list is a hiccup on the site, not a patch
-    const before = gone.size;
-    for (const n of seen) if (!now.has(n)) gone.add(n);
+// The trade site has two lists: gear and gems ('items'), and currency-like items ('static'). Some items are on neither at first
+// (1.0.1's Enriched amulets): those are taken from the gear lists' names (ns), but only once the trade site has a good share of
+// the names the community data doesn't know yet, so a filter made ahead of a patch can't bring in names too early.
+// What changed is kept with the names, so the app can tell you.
+async function liveNames(gameNames, maxAge, log, ns) {
+  const known = new Set(gameNames); let prev = {}; try { prev = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')); } catch {}
+  let seen = prev.names || [], stat = prev.stat || 0, extra = prev.extra || [], change = prev.change; const gone = new Set(prev.gone || []);
+  let items, now;
+  try {
+    const { tradeData } = require('./pricecheck.js'), all = async (kind, name) => (await tradeData(kind, maxAge)).flatMap(c => (c.entries || []).map(name)).filter(Boolean);
+    items = new Set(await all('items', e => e.type)); const other = await all('static', e => e.image && e.text); // without a picture it's a heading
+    if (other.length < stat * 0.9) throw new Error('currency list too short'); // a much shorter list is a hiccup on the site, not a patch
+    stat = other.length; now = new Set([...items, ...other]);
+  } catch (e) { log('  Trade item list: kept old (' + e.message + ')'); }
+  const added = [], removed = [];
+  if (now && now.size >= seen.length * 0.9) {
+    const before = new Set(seen);
+    for (const n of seen) if (!now.has(n) && !gone.has(n)) { gone.add(n); removed.push(n); }
+    // names from before the currency list was read too: only what is certainly new
+    if (seen.length) for (const n of now) if (!before.has(n) && (prev.stat || items.has(n) || !known.has(n))) added.push(n);
     for (const n of now) gone.delete(n);
-    if (gone.size > before) log('  Renamed or removed by a game patch, left out of the filter: ' + [...gone].slice(before).join(', '));
-    seen = [...now]; exchange.writeSafe(NAMES_FILE, JSON.stringify({ names: seen, gone: [...gone] }));
+    seen = [...now];
   }
-  return [...new Set([...gameNames, ...seen])].filter(n => !gone.has(n));
+  if (ns && ns.length) {
+    const fresh = [...new Set(ns)].filter(n => !known.has(n)), live = new Set(seen), onTrade = fresh.filter(n => live.has(n)).length;
+    const was = new Set(extra); extra = onTrade && onTrade * 3 >= fresh.length ? fresh.filter(n => !live.has(n)) : [];
+    if (prev.names) for (const n of extra) if (!was.has(n) && !(prev.told || []).includes(n) && !before101.has(n)) added.push(n);
+  }
+  if (added.length || removed.length) { change = { at: new Date().toISOString(), ...pairRenames(added, removed) }; log('  Item changes in the game: ' + changeText(change)); }
+  exchange.writeSafe(NAMES_FILE, JSON.stringify({ names: seen, gone: [...gone], stat, extra, told: [...new Set([...(prev.told || []), ...extra])], change }));
+  return [...new Set([...gameNames, ...seen, ...extra])].filter(n => !gone.has(n));
 }
+const before101 = new Set(['Fist of Kalguur', 'Fragments of the Past']); // on the gear lists for longer than the community data knows them, so not news
+// A new and a removed name of three words or more that differ in one are most likely a rename ("Runemastered Torment Jacket" -> "Runemastered Reckoner Jacket").
+function pairRenames(added, removed) {
+  const like = (a, b) => { const x = a.split(' '), y = b.split(' '); return x.length > 2 && x.length === y.length && x.filter((w, i) => w !== y[i]).length === 1; };
+  const renamed = [];
+  for (const o of removed) { const m = added.filter(n => like(o, n)); if (m.length === 1 && removed.filter(r => like(r, m[0])).length === 1) renamed.push([o, m[0]]); }
+  const used = new Set(renamed.flat());
+  return { added: added.filter(n => !used.has(n)), removed: removed.filter(n => !used.has(n)), renamed };
+}
+const changeText = c => [c.added.length && 'new: ' + c.added.join(', '), c.renamed.length && 'renamed: ' + c.renamed.map(r => r.join(' is now ')).join(', '), c.removed.length && 'removed: ' + c.removed.join(', ')].filter(Boolean).join('; ');
+const lastChange = () => { try { return JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')).change || null; } catch { return null; } };
 
 // Guide pages from poe2db (anoint recipes, essences): once a day, and straight after a game patch. A copy that fails its checks
 // never replaces the last good one; after a failure it waits 3 hours before trying again (the pages are up to 2 MB).
@@ -500,7 +529,9 @@ async function refresh(league, log = console.log, gameTime = 0) {
   try { const ids = JSON.parse(fs.readFileSync(IDS_FILE, 'utf8')); await exchange.update(db.league, ids, log); log('  ' + useExchange(db, !!prices)); }
   catch (e) { log('Exchange prices: kept market prices (' + e.message + ')'); }
   let names = []; try { names = Object.values(JSON.parse(fs.readFileSync(IDS_FILE, 'utf8'))); } catch {} // every item name the game knows
-  db.gameNames = await liveNames(names, Math.max(0, Math.min(3 * 3600 * 1000, gameTime ? Date.now() - gameTime : Infinity)), log);
+  db.gameNames = await liveNames(names, Math.max(0, Math.min(15 * 60 * 1000, gameTime ? Date.now() - gameTime : Infinity)), log, gear && gear.bases);
+  if (gear) delete gear.bases;
+  db.itemChange = lastChange();
   await refreshAnoints(gameTime, log); await refreshEssences(gameTime, db.gameNames || [], log); await refreshMods(log);
   try { markNoChance(db.uniques, JSON.parse(fs.readFileSync(INFO_FILE, 'utf8'))); } catch {}
   // Item pictures: the game's own art (RePoE export) wherever it exists, rather than the market site's copies.
@@ -515,5 +546,5 @@ async function refresh(league, log = console.log, gameTime = 0) {
 // Leagues with market data, current one first (documented endpoint).
 async function leagueList() { return (await get(`${API}/economy/leagues`)).map(l => l.id); }
 
-module.exports = { markNoChance, addVersion, refreshMods, keywords, liveNames, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, INFO_VERSION, infoStale, leagueList, useExchange, curatedTiers, toExalted, refresh, parseNeverSink, strictnessData, readOld, dataFile, readHistory, recordHistory };
+module.exports = { markNoChance, addVersion, refreshMods, keywords, liveNames, lastChange, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, INFO_VERSION, infoStale, leagueList, useExchange, curatedTiers, toExalted, refresh, parseNeverSink, strictnessData, readOld, dataFile, readHistory, recordHistory };
 if (require.main === module) refresh(process.argv[2]).catch(e => console.log('Could not update, keeping the old data: ' + e.message));
