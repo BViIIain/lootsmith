@@ -982,15 +982,17 @@
     <div class="srow"><div><span class="sl">How to use Lootsmith</span><p>A short illustrated guide to every part of the app.</p></div>
       <button id="openHelp">Open the guide</button></div>
     <div id="updBox" hidden>
-      <div class="srow"><div><span class="sl">Updates</span><p>Checked at start and every few hours. An update found at start installs by itself. One found later asks before restarting.</p></div>
+      <div class="srow"><div><span class="sl">Updates</span><p>Lootsmith looks for a new version at start and every few hours.</p></div>
         <button id="updCheck">Check now</button></div>
-      <div class="sacts"><span id="updVer" class="hint"></span><button id="updInstall" hidden>Restart to update</button></div>
+      <label class="srow"><div><span class="sl">Install updates by itself</span><p>On: an update found at start installs straight away, and one found later asks first. Off: Lootsmith only tells you, and nothing downloads until you press Update now.</p></div>
+        <input type="checkbox" class="sw" id="setAutoUpd"></label>
+      <div class="sacts"><span id="updVer" class="hint"></span><button id="updInstall" hidden>Update now</button></div>
       <p class="hint smsg" id="updMsg"></p>
     </div>
     <div data-desk>
     <h4 class="grp">What Lootsmith reads</h4>
     <p class="hint"><b>The game’s log</b>, a text file on your PC: your level, class, zones and play time. It stays on your PC.</p>
-    <p class="hint"><b>The game’s sound file</b>, only when you preview one of the game’s own alert sounds. Lootsmith keeps a copy of those sounds on your PC.</p>
+    <p class="hint"><b>The date on the game’s files</b>, to notice a game update. Lootsmith doesn’t open or change them.</p>
     <p class="hint"><b>The item under your mouse</b>, only when you press a Lootsmith key. The game copies it, which replaces what you copied before, and Lootsmith reads it once. A price check searches the trade site for its modifiers.</p>
     </div>
     <p class="hint">This product isn’t affiliated with or endorsed by Grinding Gear Games in any way.</p>
@@ -1037,7 +1039,7 @@
     <li><span class="sl">Turn it on in game</span>
       <p class="hint">In Path of Exile 2, open <b>Options › Game › Item Filter</b> and pick <b id="welName">Lootsmith</b>. After that, press the reload button there whenever Lootsmith saves a change.</p></li>
   </ol>
-  <p class="hint"><span data-desk><b>What Lootsmith reads:</b> the game’s own log on your PC, for your level, class and play time; the game’s sound file, when you preview one of its sounds; and the text of an item when you press a Lootsmith key, to look it up on the trade site. </span>This product isn’t affiliated with or endorsed by Grinding Gear Games in any way.</p>
+  <p class="hint"><span data-desk><b>What Lootsmith reads:</b> the game’s own log on your PC, for your level, class and play time; the date on the game’s files, to notice an update; and the text of an item when you press a Lootsmith key, to look it up on the trade site. </span>This product isn’t affiliated with or endorsed by Grinding Gear Games in any way.</p>
   <p style="text-align:right;margin-bottom:0"><button onclick="dlgWelcome.close()">Done</button></p>
 </dialog>
 <dialog id="dlgWatch" aria-labelledby="watchTitle" style="max-width:520px">
@@ -1669,22 +1671,16 @@ $('#recUse').onclick = async () => {
 const recCancel = () => { recTurn++; $('#recGo').disabled = false; if (rec) { rec.onstop = null; rec.stop(); rec.cleanup(); rec = null; $('#recGo').classList.remove('on'); } if (recPlayer) recPlayer.pause(); };
 $('#recCancel').onclick = () => { recCancel(); dlgRec.close(); };
 dlgRec.addEventListener('close', recCancel);
-// The real sounds: the game's own come from your Path of Exile 2 install (read by the app, see game-sounds.js),
-// Lootsmith's ship with the app. Volume 300 (the most a filter allows) plays at full volume here.
-const sndUrls = {};
+// Lootsmith's sounds ship with the app. The game's own only play in game: reading its sound file is against GGG's rules. Volume 300 (the most a filter allows) plays at full volume here.
 let playing = null;
 async function playSound(snd) {
   if (snd.type === 'none') return;
+  if (snd.type === 'game') return toast(`You’ll hear Game sound ${snd.id} in game. To hear one here first, pick a Lootsmith sound.`, 5000);
   try {
-    let url = snd.type === 'custom' ? 'sounds/' + Core.soundFile(snd.file) : snd.type === 'user' ? 'sounds/lootsmith_' + snd.file : sndUrls[snd.id];
-    if (!url) {
-      const r = await fetch('/api/gamesound?id=' + snd.id, { headers: { 'x-lootsmith-token': TOKEN } });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'not available');
-      url = sndUrls[snd.id] = URL.createObjectURL(await r.blob());
-    }
+    const url = 'sounds/' + (snd.type === 'custom' ? Core.soundFile(snd.file) : 'lootsmith_' + snd.file);
     if (playing) playing.pause();
     playing = new Audio(url); playing.volume = Math.min(1, snd.volume / 300); await playing.play();
-  } catch (e) { toast(snd.type === 'user' ? `Couldn't play “${myName(snd.file)}” here (${e.message}). If it doesn't play in game either, convert it to a standard MP3.` : `Couldn't play the game's sound here (${e.message}). It still plays in game.`, 6000); }
+  } catch (e) { toast(snd.type === 'user' ? `Couldn't play “${myName(snd.file)}” here (${e.message}). If it doesn't play in game either, convert it to a standard MP3.` : `Couldn't play this sound here (${e.message}). It still plays in game.`, 6000); }
 }
 
 // ---------- market ----------
@@ -2582,12 +2578,12 @@ let APP_VERSION = '';
 function showUpdate(s) {
   APP_VERSION = s.current || APP_VERSION;
   $('#updVer').textContent = 'Version ' + s.current;
-  $('#updMsg').textContent = s.status === 'ready' ? `Lootsmith ${s.version} is ready.` : s.status === 'downloading' && s.percent != null ? `Downloading the new version\u2026 ${s.percent}%` : UPD[s.status] || '';
-  $('#updInstall').hidden = s.status !== 'ready';
+  $('#updMsg').textContent = s.status === 'available' ? `Lootsmith ${s.version} is available.` : s.status === 'ready' ? `Lootsmith ${s.version} is ready.` : s.status === 'downloading' && s.percent != null ? `Downloading the new version\u2026 ${s.percent}%` : UPD[s.status] || '';
+  $('#updInstall').hidden = s.status !== 'ready' && s.status !== 'available';
 }
 // The light under Settings, and the "Updating Lootsmith" screen while it installs (at start, or after Update now).
 function renderUpdate(s) {
-  const b = $('#updLight'), ready = s.status === 'ready', dl = s.status === 'downloading';
+  const b = $('#updLight'), ready = s.status === 'ready' || s.status === 'available', dl = s.status === 'downloading';
   if (s.status === 'dev') return;
   b.hidden = false;
   b.className = ready || (dl && !s.startup) ? 'new' : s.status === 'current' ? 'ok' : '';
@@ -2606,7 +2602,7 @@ function showUpdating(s) {
 if (window.lootsmith?.onUpdate) {
   window.lootsmith.updateState().then(renderUpdate);
   window.lootsmith.onUpdate(renderUpdate);
-  $('#updLight').onclick = async () => { const s = await window.lootsmith.updateState(); if (s.status !== 'ready') return; showUpdating(s); window.lootsmith.installUpdate(); };
+  $('#updLight').onclick = async () => { const s = await window.lootsmith.updateState(); if (s.status === 'ready') showUpdating(s); else if (s.status !== 'available') return; window.lootsmith.installUpdate(); };
 }
 if (window.lootsmith?.checkUpdates) {
   $('#updBox').hidden = false;
@@ -2625,7 +2621,7 @@ async function renderSettings() {
   $('#setPName').value = profile.pName || '';
   $('#setEmbers').checked = localStorage.getItem('lootsmith.embers') !== 'off';
   $('#setPerChar').checked = profile.perChar; $('#setPerChar').disabled = !TOKEN;
-  $('#setAfk').checked = settings.afkScreen !== false; $('#setAfk').disabled = !window.lootsmith; $('#setKeySound').checked = settings.keySound !== false; $('#setKeySound').disabled = !window.lootsmith; $('#setSimilar').checked = settings.similar !== false;
+  $('#setAfk').checked = settings.afkScreen !== false; $('#setAfk').disabled = !window.lootsmith; $('#setKeySound').checked = settings.keySound !== false; $('#setKeySound').disabled = !window.lootsmith; $('#setSimilar').checked = settings.similar !== false; $('#setAutoUpd').checked = settings.autoUpdate !== false;
   if (TOKEN) api('pclog').then(r => { $('#pcLog').textContent = r.lines.length ? r.lines.join('\n') : 'None yet. With the game in front, hover an item and press your key.'; }).catch(() => {});
   $('#setZoom').innerHTML = ZOOMS.map(z => `<button data-zoom="${z}" aria-pressed="${Math.abs(settings.zoom - z) < 0.01}">${Math.round(z * 100)}%</button>`).join('');
   if (!capturing) for (const [box, k] of Object.entries(KEY_BOX)) $(box).textContent = settings[k] ? hotkeyText(settings[k]) : '';
@@ -2644,6 +2640,7 @@ function leagueStatus() {
 }
 $('#setKeySound').onchange = e => saveSettings({ keySound: e.target.checked });
 $('#setSimilar').onchange = e => saveSettings({ similar: e.target.checked });
+$('#setAutoUpd').onchange = e => saveSettings({ autoUpdate: e.target.checked });
 $('#setAfk').onchange = e => saveSettings({ afkScreen: e.target.checked });
 $('#setPerChar').onchange = e => {
   profile.perChar = e.target.checked; if (profile.perChar && player?.name) profile.char = player.name;

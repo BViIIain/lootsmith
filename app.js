@@ -316,24 +316,26 @@ ipcMain.on('open', (e, url) => { if (typeof url === 'string' && SAFE_LINK.test(u
 // The installed app checks the public releases page (package.json build.publish) at start and every 4 hours. A new
 // version downloads in the background, then you're asked "Restart now / Later" (Later installs it when Lootsmith
 // closes). The question never pops up while you're in the game: it waits until you've left it.
-let updater = null, updateState = { status: 'idle' };
+// With "Install updates by itself" off in Settings, nothing downloads until you press Update now.
+let updater = null, updateState = { status: 'idle' }, wanted = false; // wanted: you pressed Update now
+const updateMode = () => { if (updater) updater.autoDownload = updater.autoInstallOnAppQuit = server.settings().autoUpdate; };
 // Every change is sent to the main window: the light under Settings, and the "Updating…" screen at start.
 function setUpdate(s) { updateState = s; if (main && !main.isDestroyed()) main.webContents.send('update:changed', { ...s, current: app.getVersion() }); }
 function startUpdates() {
   if (!app.isPackaged) return; // a development copy doesn't update itself
   updater = require('electron-updater').autoUpdater;
-  updater.autoDownload = true; updater.autoInstallOnAppQuit = true;
+  updateMode();
   updater.on('checking-for-update', () => { if (updateState.status !== 'ready' && !updateState.startup) setUpdate({ status: 'checking' }); });
   // The check when Lootsmith starts installs any update straight away (it restarts by itself, in a few seconds), so
   // everyone plays on the current version. Updates found later, mid-session, still ask first.
   let atStart = true;
-  updater.on('update-available', info => setUpdate({ status: 'downloading', percent: 0, version: info.version, startup: atStart }));
+  updater.on('update-available', info => { const auto = updater.autoDownload; setUpdate({ status: auto ? 'downloading' : 'available', percent: 0, version: info.version, startup: auto && atStart }); if (!auto) atStart = false; });
   updater.on('update-not-available', () => { setUpdate({ status: 'current' }); atStart = false; });
   updater.on('download-progress', p => setUpdate({ ...updateState, status: 'downloading', percent: Math.round(p.percent) }));
-  updater.on('error', e => { atStart = false; if (updateState.status !== 'ready') setUpdate({ status: 'error', message: String(e && e.message || e).split('\n')[0].slice(0, 160) }); });
+  updater.on('error', e => { atStart = wanted = false; if (updateState.status !== 'ready') setUpdate({ status: 'error', message: String(e && e.message || e).split('\n')[0].slice(0, 160) }); });
   updater.on('update-downloaded', info => {
     // The game is already in front: never close mid-game, ask once you've left it (askToRestart waits for that).
-    const now = atStart && !gameInFront; atStart = false;
+    const now = (atStart || wanted) && !gameInFront; atStart = false;
     setUpdate({ status: 'ready', version: info.version, startup: now });
     // At start: install straight away with the installer's own progress window showing (not silent), then reopen,
     // so it doesn't look like Lootsmith crashed. A short pause first lets the "Installing…" screen be read.
@@ -353,7 +355,10 @@ async function askToRestart() {
   asking = false;
   if (response === 0) installUpdate();
 }
-function installUpdate() { if (updater && updateState.status === 'ready') { quitting = true; updater.quitAndInstall(); } }
+function installUpdate() {
+  if (updater && updateState.status === 'ready') { quitting = true; updater.quitAndInstall(); }
+  else if (updater && updateState.status === 'available') { wanted = true; setUpdate({ ...updateState, status: 'downloading', startup: true }); updater.downloadUpdate().catch(() => {}); }
+}
 ipcMain.handle('update:check', async () => {
   if (!updater) return { status: 'dev', current: app.getVersion() };
   if (!['ready', 'downloading', 'checking'].includes(updateState.status)) await updater.checkForUpdates().catch(() => {});
@@ -380,7 +385,7 @@ app.whenReady().then(async () => {
   // test builds 1.9.77-1.9.79 kept a pathofexile.com sign-in here; that feature is gone, so forget it
   try { require('fs').rmSync(path.join(app.getPath('userData'), 'Partitions', 'poe'), { recursive: true, force: true }); } catch {}
   createWindows();
-  startUpdates();
+  startUpdates(); server.onSettings(updateMode);
   if (startHook()) { fg = startFg(); watchTimer = setInterval(watchGame, 500); server.onSettings(() => syncHotkey()); }
   if (process.env.LOOTSMITH_SELFTEST) selfTest(); // shortcut: developer check only, see test notes in README
 });

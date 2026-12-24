@@ -10,3 +10,4 @@ Test sounds/
 *.md
 !tools/signing.md
 github-social-preview.png
+!.github/*.md

@@ -1,6 +1,7 @@
 // Builds Lootsmith's own loot alert sounds (sounds/lootsmith_*.mp3) from scratch: layered bells, drums, brass and
 // metal with a stereo hall reverb, so they sound like the game's world rather than computer beeps.
-// Run: node tools/make-sounds.js <path to ffmpeg.exe>    (44.1 kHz stereo mp3, the format the game's custom sounds use)
+// Run: node tools/make-sounds.js [path to ffmpeg.exe]    (the short ones are mono wav and need no ffmpeg; the long ones are 44.1 kHz stereo mp3)
+// Everything here is written from scratch: never made from, or measured against, the game's own sounds.
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const RATE = 44100, TAU = Math.PI * 2;
 let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // repeatable noise: same sounds every build
@@ -60,6 +61,13 @@ function finish([L, R]) {
   for (const ch of [L, R]) for (let i = 0; i < ch.length; i++) ch[i] *= 0.89 / pk;
   return [L, R];
 }
+function mono([L, R]) {
+  const n = L.length, b = Buffer.alloc(44 + n * 2); let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(L[i] + R[i]));
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(RATE, 24); b.writeUInt32LE(RATE * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round((L[i] + R[i]) / pk * 0.89 * 32767), 44 + i * 2);
+  return b;
+}
 function wav([L, R]) {
   const b = Buffer.alloc(44 + L.length * 4);
   b.write('RIFF', 0); b.writeUInt32LE(36 + L.length * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
@@ -88,10 +96,27 @@ const SOUNDS = {
   doom_gong() { const o = buf(3.2); for (const [r, a, d] of [[1, 1, 1.1], [1.47, 0.6, 0.9], [2.09, 0.5, 0.7], [2.56, 0.35, 0.6], [3.39, 0.25, 0.45], [4.21, 0.15, 0.35], [5.6, 0.1, 0.25]]) partial(o, 0, 82 * r, a * 0.3, d, { attack: 0.02 + r * 0.01, bend: -0.012, bendTime: 0.8, pan: (r % 1) - 0.5 }); noise(o, 0, 0.2, 0.03, 200, 3000); reverb(o, 0.45, 0.9, 0.4); return o; },
 };
 
-const ffmpeg = process.argv[2];
-if (!ffmpeg || !fs.existsSync(ffmpeg)) { console.error('usage: node tools/make-sounds.js <ffmpeg.exe>'); process.exit(1); }
+// Short drop alerts: over in about a second, so they can play often.
+const strike = (o, at, f, a, d, parts) => { for (const [r, pa, pd] of parts) if (f * r < 16000) partial(o, at, f * r, a * pa, d * pd, { attack: 0.002 }); };
+const BELL = [[0.5, 0.3, 1.1], [1, 1, 1], [2, 0.5, 0.65], [2.42, 0.3, 0.5], [3.01, 0.22, 0.4], [4.2, 0.12, 0.25]], GLASS = [[1, 1, 1], [2.76, 0.4, 0.5], [5.4, 0.2, 0.25]], PLUCK = [[1, 1, 1], [2, 0.5, 0.6], [3, 0.28, 0.4], [4, 0.14, 0.28], [5, 0.08, 0.2]];
+const tune = (len, notes, gap, d, parts, mix = 0.18) => () => { const o = buf(len); notes.forEach((n, k) => strike(o, k * gap, note(n), 0.3, d, parts)); reverb(o, mix, 0.78); return o; };
+const SHORT = {
+  bright_chime: tune(1.1, [86], 0, 0.26, BELL), soft_ping: tune(0.8, [79], 0, 0.16, [[1, 1, 1], [2, 0.12, 0.5]]), double_ping: tune(0.9, [81, 88], 0.11, 0.14, GLASS), small_bell: tune(1.1, [91], 0, 0.3, BELL),
+  glass_tap: tune(0.7, [96], 0, 0.1, GLASS, 0.14), grand_chime: tune(1.6, [62, 69, 74, 81], 0.05, 0.42, BELL, 0.28), rising_chime: tune(1.1, [74, 79, 83], 0.085, 0.2, BELL), falling_chime: tune(1.1, [86, 81, 74], 0.085, 0.2, BELL),
+  triple_bell: tune(1.2, [83, 83, 83], 0.13, 0.17, BELL), harp_pluck: tune(1.1, [67, 71, 74, 79], 0.045, 0.24, PLUCK), deep_bong: tune(1.5, [45], 0, 0.42, BELL, 0.25),
+  wood_knock() { const o = buf(0.6); for (const at of [0, 0.12]) { partial(o, at, 420, 0.7, 0.035, { bend: 0.25, bendTime: 0.01, attack: 0.001 }); partial(o, at, 980, 0.3, 0.018, { attack: 0.001 }); noise(o, at, 0.3, 0.006, 500, 5000); } reverb(o, 0.12, 0.7); return o; },
+  metal_clink() { const o = buf(0.8); for (const [r, a, d] of [[1, 1, 0.12], [1.58, 0.7, 0.1], [2.24, 0.55, 0.08], [3.17, 0.35, 0.05]]) partial(o, 0, 2150 * r, a * 0.25, d, { attack: 0.001 }); noise(o, 0, 0.3, 0.008, 3000, 12000); reverb(o, 0.16, 0.76); return o; },
+  water_drop() { const o = buf(0.7); partial(o, 0, 1250, 0.6, 0.07, { bend: -0.55, bendTime: 0.035, attack: 0.003 }); partial(o, 0.13, 1700, 0.35, 0.05, { bend: -0.5, bendTime: 0.03, attack: 0.003 }); reverb(o, 0.25, 0.8); return o; },
+  low_pulse() { const o = buf(0.9); for (const at of [0, 0.17]) { partial(o, at, 98, 0.8, 0.12, { bend: 0.5, bendTime: 0.03 }); partial(o, at, 196, 0.4, 0.09); partial(o, at, 392, 0.15, 0.06); } reverb(o, 0.2, 0.76); return o; },
+  magic_sparkle() { const o = buf(1.2); [93, 98, 96, 101, 105].forEach((n, k) => { strike(o, k * 0.05, note(n), 0.2, 0.13, GLASS); noise(o, k * 0.05, 0.03, 0.05, 6000, 14000); }); reverb(o, 0.3, 0.84); return o; },
+};
+
 const outDir = path.join(__dirname, '..', 'sounds');
 fs.mkdirSync(outDir, { recursive: true });
+for (const [id, make] of Object.entries(SHORT)) { const f = path.join(outDir, `lootsmith_${id}.wav`); fs.writeFileSync(f, mono(finish(make()))); console.log(path.basename(f), fs.statSync(f).size, 'bytes'); }
+seed = 7;
+const ffmpeg = process.argv[2];
+if (!ffmpeg || !fs.existsSync(ffmpeg)) { console.log('The mp3 ones were left as they are: give the path to ffmpeg.exe to make those too.'); process.exit(0); }
 for (const [id, make] of Object.entries(SOUNDS)) {
   const tmp = path.join(os.tmpdir(), `lootsmith_${id}.wav`), mp3 = path.join(outDir, `lootsmith_${id}.mp3`);
   fs.writeFileSync(tmp, wav(finish(make())));

@@ -13,7 +13,6 @@ const pc = require('./pricecheck.js');
 const exchange = require('./exchange.js');
 const { createJournal } = require('./journal.js');
 const mygear = require('./mygear.js');
-const { gameSounds } = require('./game-sounds.js');
 
 const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
 const TOKEN = crypto.randomBytes(16).toString('hex');
@@ -42,7 +41,7 @@ const PREFS_SCRIPT = prefs => `<script>(() => { const P = ${JSON.stringify(prefs
   addEventListener('pagehide', () => { if (t) send(); });
   if (!Object.keys(P).length) t = setTimeout(send, 2000); // first start with this version: copy what this window already remembers
 })();</script>`;
-const DEFAULT_SETTINGS = { zoom: 1, league: null, afkScreen: true, keySound: true, similar: true, gearHotkey: null, mineHotkey: null, panelAt: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
+const DEFAULT_SETTINGS = { zoom: 1, league: null, afkScreen: true, keySound: true, similar: true, autoUpdate: true, gearHotkey: null, mineHotkey: null, panelAt: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
 const HOTKEY_KEYS = /^([A-Z0-9]|F([1-9]|1[0-2]))$/;
 let settings = (() => { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { return { ...DEFAULT_SETTINGS }; } })();
 try { settings.hotkey = checkHotkey(settings.hotkey); } catch { settings.hotkey = DEFAULT_SETTINGS.hotkey; } // a saved key that isn't allowed goes back to Ctrl+D
@@ -79,6 +78,7 @@ function setSettings(patch) {
   if (patch.afkScreen !== undefined) next.afkScreen = !!patch.afkScreen;
   if (patch.keySound !== undefined) next.keySound = !!patch.keySound;
   if (patch.similar !== undefined) next.similar = !!patch.similar;
+  if (patch.autoUpdate !== undefined) next.autoUpdate = !!patch.autoUpdate;
   if (patch.league !== undefined) { if (patch.league !== null && (typeof patch.league !== 'string' || patch.league.length > 80)) throw new Error('bad league'); next.league = patch.league || null; }
   const leagueChanged = next.league !== settings.league;
   settings = next;
@@ -358,21 +358,14 @@ const server = http.createServer(async (req, res) => {
         PREFS_SCRIPT(readPrefs()) + (STATIC[url.pathname] === 'index.html' ? `<script>window.SAVED_PROFILE = ${readProfile().replace(/</g, '\\u003c')};</script>` : ''));
       return send(res, 200, body, url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.svg') ? 'image/svg+xml' : url.pathname.endsWith('.jpg') ? 'image/jpeg' : 'text/html; charset=utf-8');
     }
-    const snd = url.pathname.match(/^\/sounds\/(lootsmith_[a-z_]+\.mp3)$/);
-    if (snd) { const f = path.join(__dirname, 'sounds', snd[1]); return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), 'audio/mpeg') : send(res, 404, { error: 'not found' }); }
+    const snd = url.pathname.match(/^\/sounds\/(lootsmith_[a-z_]+\.(mp3|wav))$/);
+    if (snd) { const f = path.join(__dirname, 'sounds', snd[1]); return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), snd[2] === 'wav' ? 'audio/wav' : 'audio/mpeg') : send(res, 404, { error: 'not found' }); }
     const mine = url.pathname.match(/^\/sounds\/lootsmith_(my_[a-z0-9_]{1,40}\.(mp3|wav))$/);
     if (mine) { const f = path.join(MY_SOUNDS, mine[1]); return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), mine[2] === 'wav' ? 'audio/wav' : 'audio/mpeg') : send(res, 404, { error: 'not found' }); }
     if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not found' });
     if (req.headers['x-lootsmith-token'] !== TOKEN) return send(res, 403, { error: 'bad token' }); // other websites can't read the token
     lastSeen = Date.now();
     if (url.pathname === '/api/status' && req.method === 'GET') { const d = readOld() || {}; return send(res, 200, { updated: d.updated || null, divine: d.divine || null, currencies: currencies(d), refreshing: !!refreshing, player: readPlayer(), logFound: !!logFile }); }
-    if (url.pathname === '/api/gamesound' && req.method === 'GET') {
-      const id = Number(url.searchParams.get('id'));
-      if (!Number.isInteger(id) || id < 1 || id > 16) return send(res, 400, { error: 'bad sound' });
-      const lf = logFile && fs.existsSync(logFile) ? logFile : logCandidates().find(f => fs.existsSync(f));
-      const dir = await gameSounds(lf && path.dirname(path.dirname(lf)), path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache'));
-      return send(res, 200, fs.readFileSync(path.join(dir, `AlertSound_${String(id).padStart(2, '0')}.wav`)), 'audio/wav');
-    }
     if (url.pathname === '/api/sounds' && req.method === 'GET') return send(res, 200, { files: mySounds() });
     if (url.pathname === '/api/sounds' && req.method === 'DELETE') return send(res, 200, removeSound(url.searchParams.get('file')));
     if (url.pathname === '/api/sounds' && req.method === 'POST') return send(res, 200, addSound(url.searchParams.get('name'), await readBody(req, MY_MAX + 1, true)));
@@ -454,6 +447,7 @@ async function start({ embedded: inApp = false } = {}) {
   }
   try { fs.mkdirSync(path.dirname(KEY_FILE), { recursive: true }); fs.writeFileSync(KEY_FILE, JSON.stringify({ pid: process.pid, token: TOKEN })); } catch {}
   log('Lootsmith running at', APP_URL, embedded ? '' : '(this window closes itself after you close the app)');
+  try { fs.rmSync(path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'game-sounds'), { recursive: true, force: true }); } catch {} // 1.9.102 and older kept copies of the game's own sounds here
   // stale, saved for another league, or item details from an older version (e.g. just updated): refresh now
   // data from before the item-list check (artMod) may name items a patch removed: refresh straight away
   if (dataAge() > REFRESH_MS || gameTime() > Date.now() - dataAge() || (settings.league && (readOld() || {}).league !== settings.league) || infoStale() || !(readOld() || {}).artMod) refreshData();

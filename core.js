@@ -54,11 +54,13 @@
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(n) || 0)));
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).concat(255);
   const color = v => Array.isArray(v) && v.length >= 3 ? [0, 1, 2].map(i => clamp(v[i], 0, 255)).concat(clamp(v[3] ?? 255, 0, 255)) : null;
-  // Lootsmith's own alert sounds (sounds/lootsmith_<id>.mp3). Saving a filter copies the ones it uses next to it,
+  // Lootsmith's own alert sounds (sounds/lootsmith_<id>.mp3 or .wav). Saving a filter copies the ones it uses next to it,
   // where the game looks for a CustomAlertSound file.
   const CUSTOM_SOUNDS = [['heavenly_bell', 'Heavenly bell'], ['war_drum', 'War drum'], ['gold_cascade', 'Gold cascade'], ['ancient_horn', 'Ancient horn'],
-    ['arcane_shimmer', 'Arcane shimmer'], ['thunder_strike', 'Thunder strike'], ['crystal_shatter', 'Crystal shatter'], ['doom_gong', 'Doom gong']];
-  const soundFile = id => `lootsmith_${id}.mp3`;
+    ['arcane_shimmer', 'Arcane shimmer'], ['thunder_strike', 'Thunder strike'], ['crystal_shatter', 'Crystal shatter'], ['doom_gong', 'Doom gong'],
+    // short ones, for drops you see often
+    ...['Bright chime', 'Soft ping', 'Double ping', 'Small bell', 'Glass tap', 'Grand chime', 'Rising chime', 'Falling chime', 'Triple bell', 'Harp pluck', 'Deep bong', 'Wood knock', 'Metal clink', 'Water drop', 'Low pulse', 'Magic sparkle'].map(n => [n.toLowerCase().replace(' ', '_'), n, 'wav'])];
+  const soundFile = id => `lootsmith_${id}.${(CUSTOM_SOUNDS.find(([k]) => k === id) || [])[2] || 'mp3'}`;
   // Sounds you upload (Style your loot): kept by the app, saved next to the filter as lootsmith_my_<name>.mp3 or .wav.
   const MY_SOUND = /^my_[a-z0-9_]{1,40}\.(mp3|wav)$/;
   // Plain white, blue and yellow gear: the game's own name colours. Your edits (Looks & sounds) replace them in the filter.

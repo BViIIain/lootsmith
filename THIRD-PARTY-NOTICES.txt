@@ -1,5 +1,7 @@
 Third-party notices for Lootsmith
 
+Lootsmith itself is free software under the GNU General Public License, version 3 (see LICENSE). Source: https://github.com/BViIIain/lootsmith
+
 Lootsmith's item tier lists and strictness data are derived from NeverSink's Filter for Path of Exile 2 (https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2), used under the MIT License:
 
 MIT License

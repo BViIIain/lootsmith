@@ -26,7 +26,7 @@ function build() {
   for (const f of APP_FILES) { fs.mkdirSync(path.dirname(path.join(APP, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(APP, f)); }
   fs.copyFileSync(path.join(ROOT, 'build/icon.svg'), path.join(APP, 'icon.svg'));
   fs.mkdirSync(path.join(APP, 'sounds'), { recursive: true });
-  for (const f of fs.readdirSync(path.join(ROOT, 'sounds')).filter(f => /^lootsmith_[a-z_]+\.mp3$/.test(f))) fs.copyFileSync(path.join(ROOT, 'sounds', f), path.join(APP, 'sounds', f));
+  for (const f of fs.readdirSync(path.join(ROOT, 'sounds')).filter(f => /^lootsmith_[a-z_]+\.(mp3|wav)$/.test(f))) fs.copyFileSync(path.join(ROOT, 'sounds', f), path.join(APP, 'sounds', f));
   for (const f of fs.readdirSync(path.join(ROOT, 'web'))) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(OUT, f));
   fs.copyFileSync(path.join(ROOT, 'build/icon.svg'), path.join(OUT, 'icon.svg'));
   fs.copyFileSync(path.join(ROOT, 'THIRD-PARTY-NOTICES.txt'), path.join(OUT, 'THIRD-PARTY-NOTICES.txt'));

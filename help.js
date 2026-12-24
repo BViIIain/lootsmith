@@ -24,7 +24,7 @@
       [106, 208, 'Colours for this tier’s uniques only.'],
       [106, 244, 'Text size.'],
       [106, 282, 'Alert sound: one of the game’s, one of Lootsmith’s, your own, or none.'],
-      [539, 268, 'Play the sound at that volume.'],
+      [539, 268, 'Play the sound at that volume. The game’s own sounds only play in game.'],
       [106, 327, 'A beam of light above the drop.'],
       [106, 372, 'Its icon on the minimap.'],
     ] },
@@ -184,7 +184,7 @@
     ['looks', 'Style your loot', `
       <p><b>Style your loot</b>, on the same line as Save, sets how each tier looks and sounds. Start from a theme (Classic, Vivid or Subtle), then change anything you like. Your changes are saved as you go.</p>
       ${fig('looks')}
-      <ul><li><b>Sounds</b>: ${WEB ? 'pick one of the game’s 16 alert sounds. Hearing them here, Lootsmith’s own sounds and your own recordings need the Windows app.' : 'the game’s 16 alert sounds play here exactly as in game (read from your Path of Exile 2 install), or pick one of Lootsmith’s own. Saving the filter puts Lootsmith’s sounds where the game finds them.'}</li>
+      <ul><li><b>Sounds</b>: ${WEB ? 'pick one of the game’s 16 alert sounds, which you’ll hear in game. Lootsmith’s own sounds and your own recordings need the Windows app to play in game.' : 'pick one of Lootsmith’s 24 sounds and hear it here, or one of the game’s 16 alert sounds, which only play in game. Saving the filter puts Lootsmith’s sounds where the game finds them.'}</li>
         <li><b>Your own sound</b>: pick <b>＋ Record or upload your own sound…</b> at the bottom of a sound list.
           <ul><li><b>Record with your microphone</b>: press <b>Record</b>, make your sound, then <b>Stop</b> (it stops by itself after 5 seconds). Silence at the start and end is trimmed. Press <b>Play it back</b> to hear it, <b>Record again</b> to have another go, then name it and press <b>Use this sound</b>.</li>
           <li><b>Choose a sound file</b>: it must be an <b>MP3 or WAV</b> file, the kinds Path of Exile 2 plays. Short sounds (1 to 3 seconds) work best.</li>
@@ -332,7 +332,7 @@
         <li><b>Feedback</b>, beside Settings: report a problem or suggest something.</li>
         <li><b>More… › Reset everything to defaults</b> clears your tiers, looks, gear and characters. <b>Show the filter text</b>, in the same window, shows exactly what goes in the filter file.</li>
         <li><b>League</b>: which league’s prices to use. Left on the current league, it moves to each new league by itself.</li>
-        <li><b>Updates</b>: an update found when Lootsmith starts installs by itself. One found later asks before restarting. The light beside Settings is green when you’re up to date. It turns red with <b>Update available</b> when there’s a new version, and once that has downloaded it says <b>Update now</b>: click it to install. Lootsmith closes and opens again by itself.</li></ul>`],
+        <li><b>Updates</b>: an update found when Lootsmith starts installs by itself. One found later asks before restarting. Turn off <b>Install updates by itself</b> and Lootsmith only tells you: nothing downloads until you press <b>Update now</b>. The light beside Settings is green when you’re up to date. It turns red with <b>Update available</b> when there’s a new version, with <b>Update now</b>: click it to install. Lootsmith closes and opens again by itself.</li></ul>`],
   ];
 
   function open() {

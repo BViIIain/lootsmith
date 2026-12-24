@@ -80,6 +80,7 @@ assert(db.all.filter(i => i.kind === 'uname').every(i => i.icon), 'every unique 
   const fu = C.generate(us, db);
   assert(fu.includes('    CustomAlertSoundOptional "lootsmith_my_church_bell.wav" 180') && !/CustomAlertSound "lootsmith_my_/.test(fu) && !fu.includes('evil'), 'your sound: the Optional line, so a filter without the file still loads');
   for (const [id] of C.CUSTOM_SOUNDS) assert(fs.existsSync(require('path').join(__dirname, 'sounds', C.soundFile(id))), 'sound file shipped: ' + id);
+  assert(!/fmod|\.bank|gamesound/i.test(['server.js', 'app.js', 'index.html'].map(f => fs.readFileSync(f, 'utf8')).join()), 'GGG’s rules: the game’s sound file is never opened');
   const pp = C.normalizeProfile({ strictness: 0, plain: { Magic: { text: [10, 20, 250], border: [1, 2, 3] }, Rare: { font: 40 } } }, db), fp = C.generate(pp, db);
   // a row's block for one plain colour; with the community gear blocks its title also names his block: "# Row (his block), blue — Low"
   const block = (f, row, colour) => f.split('\n\n').find(b => b.startsWith('# ' + row) && b.split('\n')[0].includes(', ' + colour + ' —'));
@@ -820,6 +821,16 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
       const open = id => { const ev = {}, w = { webContents: { setWindowOpenHandler() {}, on() {} }, once: (n, f) => { ev[n] = f; }, on: (n, f) => { ev[n] = f; }, showInactive() {}, setAlwaysOnTop() {}, moveTop: () => { top.push(id); }, close: () => ev.closed() }; made(w, { url: 'http://app/card.html#1,2,3,4,' + id }); ev['ready-to-show'](); wins.push(w); };
       open('a'); open('b'); assert.deepStrictEqual([o.parent, top.slice(-3)], [undefined, ['panel', 'a', 'b']], 'the panel is lifted over the game first, then its cards'); assert(a.held() && sent.at(-1) === 'a,b'); wins[0].close(); assert(a.held(), 'one is still open'); wins[1].close(); assert(!a.held() && sent.at(-1) === '', 'the last one lets go of the panel');
       open('c'); a.hideOverlay(); assert(!a.held() && panel.gone, 'closing the panel closes its cards'); } })();
+  // Updates: by itself, or only when you say so
+  for (const auto of [true, false]) { const ev = {}, calls = [], sent = [], s = { autoUpdate: auto };
+    const up = { on: (n, f) => { ev[n] = f; }, checkForUpdates: async () => {}, downloadUpdate: async () => { calls.push('download'); }, quitAndInstall: () => calls.push('install') };
+    const el = { app: { isPackaged: true, getVersion: () => '1', requestSingleInstanceLock: () => true, setAppUserModelId() {}, on() {}, whenReady: () => new Promise(() => {}), getPath: () => TEST_DATA }, ipcMain: { on() {}, handle() {} } };
+    const u = new Function('require', 'process', '__dirname', 'setTimeout', 'setInterval', fs.readFileSync('app.js', 'utf8') + ';return { go: s => { server = { settings: () => s }; main = { isDestroyed: () => false, webContents: { send: (n, x) => sentTo(x) } }; startUpdates(); }, installUpdate, updateMode }; function sentTo(x) { process.sent.push(x); }')
+      (n => n === 'electron' ? el : n === 'electron-updater' ? { autoUpdater: up } : require(n), Object.assign(Object.create(process), { sent }), __dirname, f => f(), () => {});
+    u.go(s); assert.deepStrictEqual([up.autoDownload, up.autoInstallOnAppQuit], [auto, auto]); ev['update-available']({ version: '2' });
+    if (!auto) { assert.deepStrictEqual([sent.at(-1).status, sent.at(-1).startup, calls.length], ['available', false, 0], 'off: only told'); u.installUpdate(); assert.deepStrictEqual(calls, ['download'], 'Update now downloads it'); }
+    ev['update-downloaded']({ version: '2' }); assert.strictEqual(calls.at(-1), 'install', 'and installs it');
+    s.autoUpdate = !auto; u.updateMode(); assert.strictEqual(up.autoInstallOnAppQuit, !auto, 'a change in Settings counts at once'); }
   // Can still roll: free slots, what the item has is left out, tiers as the game numbers them, best tier for its item level
   { const at = (ilvl, extra = '') => PCK.canRoll(PCK.parseItem(`Item Class: Boots\nRarity: Rare\nTest March\nCharmed Shoes\n--------\nItem Level: ${ilvl}\n--------\n+18% to Fire Resistance (rune)\n--------\n{ Prefix Modifier "Rotund" (Tier: 3) — Life }\n+108(100-119) to maximum Life\n{ Prefix Modifier "Cherub's" (Tier: 1) — Evasion, Energy Shield }\n+76(65-78) to Evasion Rating\n+24(22-25) to maximum Energy Shield\n{ Suffix Modifier "of Exile" (Tier: 2) — Chaos, Resistance }\n+23(20-23)% to Chaos Resistance${extra}`));
     const r = at(71), f = (s, re) => r[s].list.find(m => re.test(m.text));
