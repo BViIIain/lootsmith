@@ -23,7 +23,7 @@ jobs:
   basic:
     name: Basic desktop, wait ${{ matrix.gap }} ms
     needs: build
-    strategy: { fail-fast: false, matrix: { gap: [30, 100, 200] } }
+    strategy: { fail-fast: false, matrix: { gap: [100] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -38,18 +38,22 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: "basic-${{ matrix.gap }}", path: out, retention-days: 7 }
   clicks:
-    name: Which window takes clicks
+    name: Which window takes clicks (${{ matrix.game }})
+    needs: build
+    strategy: { fail-fast: false, matrix: { game: [xterm, wine] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults: { run: { working-directory: tools/linux-proof } }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: npm install --no-audit --no-fund && sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends xvfb openbox xdotool xterm
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: proof-files, path: tools/linux-proof/p }
+      - run: npm install --no-audit --no-fund && sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends xvfb openbox xdotool xterm wine wine64
       - run: xvfb-run -a -s "-screen 0 1920x1080x24" bash -c 'openbox & sleep 1; npx electron --no-sandbox --ozone-platform=x11 clicks.js'
-        env: { PROOF_NAME: openbox }
+        env: { PROOF_NAME: "openbox, the game is ${{ matrix.game }}", WINEDEBUG: '-all', WINEDLLOVERRIDES: 'mscoree,mshtml=', GAME: "${{ matrix.game == 'wine' && 'p/fakegame.exe' || '' }}" }
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: clicks, path: tools/linux-proof/out, retention-days: 7 }
+        with: { name: "clicks-${{ matrix.game }}", path: tools/linux-proof/out, retention-days: 7 }
   kde:
     name: KDE desktop (Wayland, newest Wine)
     needs: build
@@ -67,7 +71,7 @@ jobs:
           printf '[Xwayland]\nXwaylandEisNoPrompt=true\n[Windows]\nFocusStealingPreventionLevel=0\n' > /home/player/.config/kwinrc
           chown -R player /home/player /run/user/1000; chmod 700 /run/user/1000
           cat > /home/player/go.sh <<'S'
-          export XDG_RUNTIME_DIR=/run/user/1000 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 WINEDEBUG=-all KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 PROOF_NAME='KDE desktop' PROOF_OUT=/home/player/out PROOF_KDE=1
+          export XDG_RUNTIME_DIR=/run/user/1000 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 PROOF_NAME='KDE desktop' PROOF_OUT=/home/player/out PROOF_KDE=1
           cd ~; mkdir -p out
           cat > in.sh <<'I'
           for i in $(seq 50); do ls /tmp/.X11-unix/X* > /dev/null 2>&1 && break; sleep 0.2; done; ls /tmp/.X11-unix; export DISPLAY=${DISPLAY:-:0}

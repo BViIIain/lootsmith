@@ -19,6 +19,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (w == 'C' && c && a) { put("asked"); if (!silent) { if (late) SetTimer(h, 1, 900, 0); else copy(h); } return 0; }
   }
   if (m == WM_TIMER) { KillTimer(h, 1); copy(h); return 0; }
+  if (m == WM_LBUTTONDOWN) { fprintf(out, "click %d %d\n", (short)LOWORD(l), (short)HIWORD(l)); fflush(out); }
   if (m == WM_SETFOCUS) put("focus"); if (m == WM_KILLFOCUS) put("focus lost");
   if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
   return DefWindowProcW(h, m, w, l);

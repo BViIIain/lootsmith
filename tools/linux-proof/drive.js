@@ -15,12 +15,12 @@ const colour = (px, py) => { try { return execFileSync(process.env.PROOF_KDE ? '
 const results = [], say = (name, ok, note = '') => { results.push({ name, ok, note: String(note) }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (note !== '' ? '  (' + note + ')' : '')); };
 const press = async () => { const was = probe('result').length; x('key', 'ctrl+d'); await until(() => probe('result').length > was, 3000); await sleep(250); };
 const at = () => x('getmouselocation', '--shell').replace(/\n/g, ' ');
-const click = async (px, py) => { x('mousemove', px, py); await sleep(150); x('mousedown', 1); await sleep(80); x('mouseup', 1); await sleep(700); };
+const click = async (px, py) => { x('mousemove', px - 5, py); await sleep(80); x('mousemove', px, py); await sleep(150); x('mousedown', 1); await sleep(80); x('mouseup', 1); await sleep(700); };
 const focus = async name => { x('search', '--name', name, 'windowactivate'); await until(() => (probe('front').pop() || {}).title?.match(name), 4000); await sleep(500); };
 
 (async () => {
-  const kids = [spawn('wine', [exe, 'Z:' + GAME.replace(/\//g, '\\')], { stdio: 'ignore' })];
-  say('the pretend game started', await until(() => game(/^ready/).length, 90000));
+  const kids = [spawn('wine', [exe, 'Z:' + GAME.replace(/\//g, '\\')], { stdio: ['ignore', 'ignore', fs.openSync(path.join(dir, 'wine.txt'), 'w')] })];
+  say('the pretend game started', await until(() => game(/^ready/).length, 60000)); if (!results[0].ok) { shot('nogame'); process.exit(1); }
   const env = { ...process.env, PROOF_LOG: LOG }, app = spawn(prog, args, { env, stdio: ['ignore', fs.openSync(path.join(dir, 'app.txt'), 'w'), fs.openSync(path.join(dir, 'app-errors.txt'), 'w')] }); kids.push(app);
   say('the test program started', await until(() => probe('ready').length, 40000));
   const starts = probe('start'); say('it restarted itself once in X11 mode', starts.length === 2 && !starts[0].x11 && starts[1].x11, starts.map(s => s.x11 ? 'x11' : 'default').join(' then '));
@@ -43,7 +43,7 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
   if (p) {
     const lost = game(/^focus lost/).length;
     const wid = at(); await click(p.x + 120, p.y + 145); shot('clicked');
-    say('clicks reach the panel', probe('page').some(e => e.said === 'click b'), wid + ' -> ' + at());
+    say('clicks reach the panel', probe('page').some(e => e.said === 'click b'), `panel is ${probe('ready').pop().panelId}, under the mouse ${at()}, the game got ${game(/^click/).length}`);
     say('clicking the panel leaves the keyboard with the game', game(/^focus lost/).length === lost); await press();
     say('a price check works after clicking the panel', game(/^asked/).length === 23);
     const keys = game(/^key /).length;

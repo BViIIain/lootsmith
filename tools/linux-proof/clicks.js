@@ -13,10 +13,12 @@ const KINDS = {
   'focusable:true, notification type': { type: 'notification' },
   'focusable:true, toolbar type': { type: 'toolbar' },
 };
+app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   const X = await new Promise(r => require('x11').createClient({ shm: false }, (e, d) => r(d.client)).on('error', () => {}));
   const name = id => id && x('getwindowname', id);
-  spawn('xterm', ['-T', 'game', '-geometry', '60x20+0+0', '-e', 'sleep', '600']); await sleep(1500); const game = x('search', '--name', '^game$').split('\n')[0];
+  const exe = process.env.GAME; let game; exe ? spawn('wine', [exe]) : spawn('xterm', ['-T', 'game', '-geometry', '200x80+0+0', '-e', 'sleep', '600']);
+  for (let i = 0; i < 60 && !(game = x('search', '--name', exe ? '^Path of Exile 2$' : '^game$').split('\n')[0]); i++) await sleep(500); await sleep(1500);
   const rows = [];
   for (const [kind, { plain, ...opt }] of Object.entries(KINDS)) {
     x('windowactivate', '--sync', game); await sleep(300);

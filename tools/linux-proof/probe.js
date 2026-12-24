@@ -91,7 +91,7 @@ app.whenReady().then(async () => {
   uIOhook.on('keyup', e => { if (e.keycode === K.D) { down = false; log('key let go'); } });
   uIOhook.on('keydown', e => { if (e.keycode === K.Escape && panel.isVisible()) { panel.hide(); log('hidden'); } });
   uIOhook.on('mousedown', e => log('mouse', { x: e.x, y: e.y }));
-  uIOhook.start(); connect(); log('ready', { platform: process.platform, scale: screen.getPrimaryDisplay().scaleFactor });
+  uIOhook.start(); connect(); log('ready', { panelId, platform: process.platform, scale: screen.getPrimaryDisplay().scaleFactor });
 });
 app.on('window-all-closed', () => {});
 app.on('will-quit', () => { globalShortcut.unregisterAll(); uIOhook.stop(); log('quit'); });
