@@ -1,0 +1,38 @@
+# Can a price check work on Linux? Builds the small test program in tools/linux-proof and plays with it against a pretend game.
+# It publishes nothing.
+name: Linux proof
+on: { push: { branches: [linux-proof] }, workflow_dispatch: {} }
+permissions: { contents: read }
+concurrency: { group: linux-proof, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { working-directory: tools/linux-proof } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx electron-builder --linux AppImage --publish never
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends gcc-mingw-w64-x86-64
+      - run: x86_64-w64-mingw32-gcc -O1 -mwindows -o dist/fakegame.exe fakegame.c
+      - run: cp drive.js dist/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: proof-files, path: "tools/linux-proof/dist/*.AppImage\ntools/linux-proof/dist/fakegame.exe\ntools/linux-proof/dist/drive.js", if-no-files-found: error, retention-days: 7 }
+  basic:
+    name: Basic desktop (X11, openbox)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: proof-files, path: p }
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends wine wine64 xvfb openbox xdotool xterm imagemagick x11-utils dbus-x11
+      - run: chmod +x p/*.AppImage && WINEDEBUG=-all wineboot -i && wineserver -w && wine --version
+      - name: Test
+        env: { WINEDEBUG: '-all', PROOF_NAME: 'Basic desktop' }
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- bash -c 'openbox & sleep 2; node p/drive.js p/fakegame.exe "$PWD/p/Lootsmith-Linux-test.AppImage"'
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: basic-results, path: out, retention-days: 7 }

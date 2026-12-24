@@ -1,0 +1,19 @@
+{
+  "name": "lootsmith-linux-proof",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A small test program: can a price check work on Linux? Not Lootsmith itself.",
+  "main": "probe.js",
+  "author": "Lootsmith",
+  "license": "GPL-3.0-only",
+  "dependencies": { "uiohook-napi": "1.5.5", "x11": "4.4.1" },
+  "devDependencies": { "electron": "45.7.0", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "app.lootsmith.linuxproof",
+    "productName": "Lootsmith Linux test",
+    "files": ["probe.js", "package.json"],
+    "npmRebuild": false,
+    "toolsets": { "appimage": "1.0.3" },
+    "linux": { "target": ["AppImage"], "icon": "../../build/icon.png", "category": "Game", "artifactName": "Lootsmith-Linux-test.AppImage" }
+  }
+}
