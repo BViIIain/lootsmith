@@ -2026,19 +2026,7 @@ const GD_GOALS = [['cheap', 'A better item, cheaply'], ['best', 'The best I can 
 if (!GD_GOALS.some(g => g[0] === gdGoal)) gdGoal = 'cheap';
 const gdSet = goal => { gdGoal = goal; localStorage.setItem('craftsim.goal', goal); };
 // what it does, what it doesn't, when to use it
-const GD_INFO = {
-  trans: ['Turns a white item blue (Magic) and adds one modifier.', 'It does nothing for an item that is already Magic or Rare.', 'The first step on a white base.'],
-  aug: ['Adds a second modifier to a Magic item.', 'It never changes the one you have. A Magic item holds one prefix and one suffix, no more.', 'Right after an Orb of Transmutation.'],
-  regal: ['Turns a Magic item Rare. It keeps its modifiers and adds one.', 'You can’t choose what it adds.', 'When your Magic item has at least one good modifier.'],
-  alch: ['Turns a white or Magic item Rare, with 4 new modifiers.', 'It doesn’t keep the modifiers of a Magic item.', 'When you want a Rare item fast, for example while levelling.'],
-  exalt: ['Adds one random modifier to a Rare item.', 'It never removes anything, and it needs a free slot.', 'To fill the free slots of a Rare item that is already good.'],
-  chaos: ['Takes off one random modifier, then adds a random one.', 'It doesn’t look for the bad one. It can take your best modifier.', 'With an omen that keeps your good modifiers safe.'],
-  annul: ['Takes off one random modifier.', 'It adds nothing back, and it doesn’t look for the bad one.', 'To get rid of a bad modifier, best with an omen that keeps the good ones safe.'],
-  divine: ['Rolls the numbers of every modifier again, each inside its own range.', 'It doesn’t change which modifiers you have, or their tiers. Numbers can go down too.', 'At the end, on an item you want to keep.'],
-  fracture: ['Locks one random modifier. Nothing can take it off after that.', 'You can’t choose which one it locks. The item needs 4 modifiers that aren’t desecrated, and it works once. If you want to use it, do it before a bone.', 'For long projects, when losing any of the locked ones would be fine. Not needed for your first items.'],
-  vaal: ['Corrupts the item. It can add something special, replace up to 3 modifiers, or do nothing.', 'You can’t undo it, and normal crafting is over afterwards.', 'Only as the very last step, on an item you can afford to lose.'],
-  up: ['Turns a Magic item Rare and adds the modifier it is made for.', 'It doesn’t work on white or Rare items. Its modifier is a crafted one, and an item can normally have only one, so no Perfect or Corrupted Essence or Alloy fits afterwards.', 'When your Magic item is good and you know what it still needs.'],
-  bone: ['Adds a hidden modifier to a Rare item. At the Well of Souls you choose one of three.', 'An item can have only one. On a full item, a random modifier is thrown out first.', 'While your Rare item still has a free slot.'] };
+const GD_INFO = Craft.INFO;
 const gdSwaps = () => sim.log.slice(sim.log.findLastIndex(l => l.name === GD_FRESH) + 1).filter(l => /Chaos Orb|Orb of Annulment/.test(l.name) && l.omens?.length).length;
 const gdAdvice = p => Craft.advise(p, sim.item, { goal: gdGoal, mine: gdMine, opts: sim.choice?.opts, swaps: gdSwaps() });
 const gdNext = () => !gdNow?.name ? [] : (l => l.length ? l : [gdNow.name])(gdNow.omens.filter(o => !sim.omens.includes(o))); // the omens go in their boxes first

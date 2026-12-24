@@ -352,6 +352,55 @@
     return end(`${yes} of ${n} modifiers are good. ${item.mods.some(m => m.fixed) ? `There’s no safe way to take off only the bad ${bad.length === 1 ? 'one' : 'ones'}, so stop while it’s good.`
       : 'No orb can take off only the bad ones. In the current league a Forgemark can: put one on every bad modifier, then use the Reforging Bench. It works once for each item, and the new modifiers are random and locked for good.'}`);
   }
+  // what each kind of step does, doesn’t do, and when to use it
+  const INFO = {
+    trans: ['Turns a white item blue (Magic) and adds one modifier.', 'It does nothing for an item that is already Magic or Rare.', 'The first step on a white base.'],
+    aug: ['Adds a second modifier to a Magic item.', 'It never changes the one you have. A Magic item holds one prefix and one suffix, no more.', 'Right after an Orb of Transmutation.'],
+    regal: ['Turns a Magic item Rare. It keeps its modifiers and adds one.', 'You can’t choose what it adds.', 'When your Magic item has at least one good modifier.'],
+    alch: ['Turns a white or Magic item Rare, with 4 new modifiers.', 'It doesn’t keep the modifiers of a Magic item.', 'When you want a Rare item fast, for example while levelling.'],
+    exalt: ['Adds one random modifier to a Rare item.', 'It never removes anything, and it needs a free slot.', 'To fill the free slots of a Rare item that is already good.'],
+    chaos: ['Takes off one random modifier, then adds a random one.', 'It doesn’t look for the bad one. It can take your best modifier.', 'With an omen that keeps your good modifiers safe.'],
+    annul: ['Takes off one random modifier.', 'It adds nothing back, and it doesn’t look for the bad one.', 'To get rid of a bad modifier, best with an omen that keeps the good ones safe.'],
+    divine: ['Rolls the numbers of every modifier again, each inside its own range.', 'It doesn’t change which modifiers you have, or their tiers. Numbers can go down too.', 'At the end, on an item you want to keep.'],
+    fracture: ['Locks one random modifier. Nothing can take it off after that.', 'You can’t choose which one it locks. The item needs 4 modifiers that aren’t desecrated, and it works once. If you want to use it, do it before a bone.', 'For long projects, when losing any of the locked ones would be fine. Not needed for your first items.'],
+    vaal: ['Corrupts the item. It can add something special, replace up to 3 modifiers, or do nothing.', 'You can’t undo it, and normal crafting is over afterwards.', 'Only as the very last step, on an item you can afford to lose.'],
+    up: ['Turns a Magic item Rare and adds the modifier it is made for.', 'It doesn’t work on white or Rare items. Its modifier is a crafted one, and an item can normally have only one, so no Perfect or Corrupted Essence or Alloy fits afterwards.', 'When your Magic item is good and you know what it still needs.'],
+    bone: ['Adds a hidden modifier to a Rare item. At the Well of Souls you choose one of three.', 'An item can have only one. On a full item, a random modifier is thrown out first.', 'While your Rare item still has a free slot.'] };
+  // ---- The craft guide in the gear check: what you can do with the item now, and how likely each is to add a modifier you want
+  // ok(n): is this modifier one you want; wanted(m): the same for one on the item. { op, name, omens, hit: % for at least one of them, lose: % that one you want goes, list: [{ slot, text, p, want }], about }
+  function look(p, item, name, omens, ok, wanted) {
+    const t = tool(p, name); if (!t || (t.min || 0) > item.ilvl || blocked(p, item, name, omens)) return null;
+    const o = effect(t.op, omens), rows = new Map(), dark = new Set((p.pools[here(p, item)] || []).filter((n, i) => !p.weights[here(p, item)]?.[i])); let hit = 0, lose = 0, about = false;
+    const add = (n, x) => { const m = p.mods[n], k = m[0] + bare(m[5]), r = rows.get(k) || { slot: m[0], text: bare(m[5]), p: 0, good: 0 }; r.p += x; if (ok(n)) r.good += x; rows.set(k, r); };
+    const one = (it, part, oo) => { const l = options(p, it, t.min, oo), all = l.list.reduce((s, x) => s + x[1], 0); about = about || l.guess || l.rough || l.list.some(([n]) => dark.has(n)); for (const [n, w] of l.list) { add(n, w / all * part); if (ok(n)) hit += w / all * part; } };
+    const each = (ns, part) => { for (const n of ns) { add(n, part / ns.length); if (ok(n)) hit += part / ns.length; } };
+    if (t.op === 'trans' || t.op === 'aug' || t.op === 'regal' || (t.op === 'exalt' && !o.two)) one(t.op === 'trans' ? as(item, 'Magic') : t.op === 'regal' ? as(item, 'Rare') : item, 100, o);
+    else if (t.op === 'chaos') { const l = loose(p, item, o); for (const m of l) { one(without(item, m), 100 / l.length); if (wanted(m)) lose += 100 / l.length; } }
+    else if (t.op === 'up') each(ups(p, item, t), 100);
+    else if (t.op === 'swap' || t.op === 'emotion') { const l = swaps(p, item, t, o); for (const [m, ns] of l) { each(ns, 100 / l.length); if (wanted(m)) lose += 100 / l.length; } }
+    else { const RUNS = 400, rnd = seeded(7); about = true; // several at once, or three to choose from: tried out
+      for (let i = 0; i < RUNS; i++) { const r = use(p, { ...item, seed: undefined }, name, omens, rnd), h = r.item.mods.findIndex(m => m.hidden), ns = h >= 0 ? reveal(p, r.item, h, rnd) : r.added.filter(m => m.n != null).map(m => m.n);
+        for (const n of ns) add(n, 100 / RUNS); if (ns.some(ok)) hit += 100 / RUNS; if (r.removed.some(wanted)) lose += 100 / RUNS; } }
+    return { op: t.op, name, omens, hit, lose, about, list: [...rows.values()].map(r => ({ slot: r.slot, text: r.text, p: r.good || r.p, want: r.good > 0 })).sort((x, y) => y.want - x.want || y.p - x.p) };
+  }
+  // For each kind of step the version with the best chance (plain: the simple one, when that isn't it), best first
+  function moves(p, item, ok, wanted) {
+    const grades = n => ['', 'Greater ', 'Perfect '].map(g => g + n), both = free(p, item, 'P') && free(p, item, 'S'), sides = end => [['Omen of Sinistral ' + end], ['Omen of Dextral ' + end]], at = here(p, item);
+    const level = n => Math.max(0, ...(p.craft.made[n].at[at] || []).map(k => p.mods[k][3])), made = Object.keys(p.craft.made).filter(n => p.craft.made[n].at[at]?.some(ok)).sort((a, b) => level(b) - level(a));
+    const bones = Object.keys(TOOLS).filter(n => TOOLS[n].op === 'bone').sort((a, b) => /^Preserved/.test(b) - /^Preserved/.test(a)), lords = Object.keys(OMENS).filter(n => OMENS[n].lich).map(n => [n]);
+    const all = [[grades('Orb of Transmutation'), [[]]], [grades('Orb of Augmentation'), [[]]], [grades('Regal Orb'), [[]]], [['Orb of Alchemy'], [[]]],
+      [grades('Exalted Orb'), [[], ...(both ? sides('Exaltation') : []), ['Omen of Greater Exaltation']]], [bones, [[], ...sides('Necromancy'), ...lords]], [grades('Chaos Orb'), [[], ['Omen of Whittling'], ...sides('Erasure')]],
+      [made.filter(n => tool(p, n).op === 'up'), [[]]], [made.filter(n => tool(p, n).op !== 'up'), [[], ...sides('Crystallisation')]]];
+    return all.flatMap(([names, omens]) => { let best = null, plain = null;
+      for (const o of omens) for (const n of names) { const r = look(p, item, n, o, ok, wanted); if (!r) continue; plain = plain || r; if (!best || r.hit - r.lose > best.hit - best.lose + 1) best = r; } // 1: a costlier one has to be worth it
+      return best && best.hit > best.lose ? [{ ...best, ...(plain !== best && !p.craft.made[best.name] ? { plain: { name: plain.name, hit: plain.hit } } : {}) }] : []; }).sort((a, b) => b.hit - b.lose - (a.hit - a.lose));
+  }
+  // The guide: the step Guide me would take first, in its best version, then the others. stop: when it wouldn't go on with this item
+  function guide(p, item, ok, mine) {
+    const wanted = m => m.n != null ? ok(m.n) : good(p, item, m, { mine }), l = moves(p, item, ok, wanted), a = advise(p, item, { goal: item.rarity === 'Rare' ? 'fix' : 'best', mine }); if (!a.name) return { stop: a.say, steps: l };
+    const op = tool(p, a.name).op, first = (a.omens.length ? look(p, item, a.name, a.omens, ok, wanted) : l.find(x => x.op === op) || look(p, item, a.name, [], ok, wanted)) || { op, name: a.name, omens: a.omens, hit: null, lose: 0, list: [] };
+    return { steps: [{ ...first, best: true }, ...l.filter(x => x.op !== first.op)] };
+  }
   // ---- What are my chances?: a list of steps, tried many times
   // The kinds of modifier a base can have: [{ f: its family, slot, text, tiers: [n, …] best first, best: the first tier the item level allows }]
   function kinds(p, item) {
@@ -410,6 +459,6 @@
     return tally;
   }
   const start = (p, base, ilvl, implicits = [], rnd = Math.random) => allow({ base, cls: p.bases[base][1], ilvl, rarity: 'Normal', mods: [], implicits: implicits.map(t => ranges(t) ? { from: t, text: roll(t, rnd) } : { text: t }) }, implicits.join('\n'));
-  const Craft = { TOOLS, OMENS, tool, markable, reforge, gearFits, start, options, blocked, use, reveal, choose, chances, tier, free, slotOf, ranges, roll, shown, socketsMost, loose, exclusive, PATHS, good, kind, advise, kinds, ways, tryOut };
+  const Craft = { TOOLS, OMENS, tool, markable, reforge, gearFits, start, options, blocked, use, reveal, choose, chances, tier, free, slotOf, ranges, roll, shown, socketsMost, loose, exclusive, INFO, guide, PATHS, good, kind, advise, kinds, ways, tryOut };
   if (typeof module === 'object') module.exports = Craft; else root.Craft = Craft;
 })(typeof window === 'object' ? window : globalThis);

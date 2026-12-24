@@ -178,8 +178,9 @@ async function priceCheck(how, kind = 'price') {
     if (typing) { stopTyping(); await sleep(50); } // a box in the panel had the keyboard: the copy keys must reach the game
     for (const k of [hk.key, ...(hk.shift ? ['Shift', 'ShiftRight'] : []), ...(hk.alt ? ['Alt', 'AltRight'] : []), ...(hk.ctrl ? ['Ctrl', 'CtrlRight'] : [])]) hook.keyToggle(hookKeys[k], 'up');
     // Some items (currency was one) gave nothing back to the advanced copy: pressing the key again on the same spot tries a plain Ctrl+C.
-    const at = screen.getCursorScreenPoint(), plain = !!missed && Date.now() - missed.t < 4000 && Math.abs(at.x - missed.x) + Math.abs(at.y - missed.y) < 12; missed = null;
+    const at = screen.getCursorScreenPoint(), plain = !!missed && Date.now() - missed.t < 20000 && Math.abs(at.x - missed.x) + Math.abs(at.y - missed.y) < 12; missed = null;
     await clipboard.clear(); // so whatever is on it next is this item
+    await sleep(80); // other programs (Windows' own clipboard history) look at a clipboard that was just emptied, and the game can't put its item on it meanwhile
     const copy = async alt => {
       hook.keyToggle(hookKeys.Ctrl, 'down'); if (alt) hook.keyToggle(hookKeys.Alt, 'down');
       hook.keyTap(hookKeys.C);
@@ -194,7 +195,7 @@ async function priceCheck(how, kind = 'price') {
     if (!isItem(text)) {
       // only the label of an unexpected first line is logged, never other clipboard text
       const label = (text.match(/^\s*([A-Za-z' ]{2,30}):/) || [])[1];
-      plog(!text ? 'the game copied nothing: is the mouse over the item? If it is, press the key again' : 'copied text was not an item' + (label ? ` (it starts with "${label}:")` : ''));
+      plog(!text ? 'the game copied nothing' + (plain ? ' with plain Ctrl+C' : '') + ': is the mouse over the item? If it is, press the key again' : 'copied text was not an item' + (label ? ` (it starts with "${label}:")` : ''));
       showOverlay('', kind); // the gear check says so; the price check shows your last one again
       return;
     }

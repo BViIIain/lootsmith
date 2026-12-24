@@ -83,7 +83,7 @@
       [1039, 234, 'What goes wrong when it doesn’t work, most common first.'],
       [1039, 420, 'Check what one like it sells for, so you know whether to craft or buy.'],
     ] },
-    pricecheck: { w: 434, h: 871, notes: [
+    pricecheck: { w: 434, h: 923, notes: [
       [320, 12, 'Your saved items. ☆ Save, beside Search, adds this one.'],
       [355, 12, 'Pin: keeps this panel open while you play.'],
       [24, 140, 'What it’s worth: the typical price of items like it.'],
@@ -91,6 +91,7 @@
       [248, 142, 'Show prices in exalted, divine or chaos orbs.'],
       [24, 172, 'Listings from cheapest to dearest. The diamond marks the typical price.'],
       [184, 188, 'To sell fast: a price just under the cheapest listings.'],
+      [140, 224, 'Which rarity to compare with. It starts on your item’s own.'],
       [200, 224, 'Compare with every body armour, or only this base.'],
       [17, 256, 'Click a line to switch it on or off. White is off; a glowing ember line is on.'],
       [178, 246, 'The lowest (and highest) value to search for. Click to type, or scroll.'],
@@ -101,14 +102,15 @@
       [180, 367, 'This divider keeps rune lines apart from the item’s own modifiers.'],
       [17, 498, 'A switched-on modifier: yellow text for a prefix, green for a suffix, blue for a rune.'],
       [186, 342, 'In total: this line is already counted in a number you search by, so it starts off. Click it to ask for it as well.'],
-      [106, 584, 'Fractured: only on items with a locked modifier. On at first, so the item is compared with other fractured items.'],
-      [182, 618, 'Gear check: how good the item is for you, and what it can still roll. See the next section.'],
-      [17, 630, 'Search again with your changes. Trade site opens the same search on the official site.'],
-      [17, 664, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
-      [44, 695, 'Click Price, the number beside it, Match or Listed to sort: cheapest, highest, most like yours or newest first.'],
-      [17, 722, 'The cheapest listings. Point at one to see the item, or click it to compare it with yours. Whisper copies the trade message for in-person sellers. Travel opens just that item on the trade site, where you can travel to an instant seller’s hideout.'],
+      [17, 584, 'Empty slots: find items with as many free prefix or suffix slots as yours. P/S counts both kinds together.'],
+      [106, 636, 'Fractured: only on items with a locked modifier. On at first, so the item is compared with other fractured items.'],
+      [182, 670, 'Gear check: how good the item is for you, and what it can still roll. See the next section.'],
+      [17, 682, 'Search again with your changes. Trade site opens the same search on the official site.'],
+      [17, 716, 'Instant: buy straight away. Online: in-person sellers who are online now. Listed: how recently.'],
+      [44, 747, 'Click Price, the number beside it, Match or Listed to sort: cheapest, highest, most like yours or newest first.'],
+      [17, 774, 'The cheapest listings. Point at one to see the item, or click it to compare it with yours. Whisper copies the trade message for in-person sellers. Travel opens just that item on the trade site, where you can travel to an instant seller’s hideout.'],
     ] },
-    gearcheck: { w: 434, h: 1085, notes: [
+    gearcheck: { w: 434, h: 1406, notes: [
       [310, 66, 'Back to the price of the same item.'],
       [310, 90, 'Opens a copy of the item in the crafting simulator, so you can try a craft first.'],
       [17, 138, 'The verdict: how many of the modifiers you want are on it.'],
@@ -120,9 +122,12 @@
       [281, 418, 'The lowest tier you accept. + asks for a better one, − for a lower one.'],
       [17, 574, 'The item’s other modifiers. Click ☆ to add one to your list, ★ to take it off.'],
       [17, 614, 'Add a modifier: click and type to find any modifier this kind of item can have.'],
-      [338, 649, 'How many prefix and suffix slots are free.'],
-      [19, 760, 'What the item can still get, with the best tier its item level allows. Hover a line for every tier.'],
-      [322, 756, 'The chance that the next random modifier is this one.'],
+      [17, 676, 'Craft guide: the best next step for this item. Click any step to see everything it can add; the ones you want come first.'],
+      [360, 676, 'The chance that this step adds at least one modifier you want.'],
+      [17, 907, 'What else you could do. The best step isn’t always the one with the highest chance: it also counts what you can still do afterwards.'],
+      [338, 970, 'How many prefix and suffix slots are free.'],
+      [19, 1081, 'What the item can still get, with the best tier its item level allows. Hover a line for every tier.'],
+      [322, 1077, 'The chance that the next random modifier is this one.'],
     ] },
     mygear: { w: 434, h: 631, notes: [
       [17, 77, 'The item you just pressed the key on. With nothing under the mouse, this only shows what you’ve saved.'],
@@ -271,7 +276,9 @@
         <li><b>Quality</b> starts off on weapons and armour, so you see items with any quality. You can usually leave it off, because armour and DPS already include it. Switch it on when the quality itself matters to you.</li>
         <li><b>Compare</b>: click up to three sellers in the list, then <b>Compare with yours</b>. Every number and modifier stands side by side, and the highest in each row is green.</li>
         <li>The item shows straight away. Its price follows when the trade site answers, which can take a few seconds when the site is busy.</li>
-        <li><b>Your last check comes back</b>: closed it by accident? Press your price check key with nothing under the mouse.</li>
+        <li><b>Your last check comes back</b>: closed it by accident? Press your price check key with nothing under the mouse, then click <b>Show my last check</b>.</li>
+        <li><b>Rarity</b>: your item is compared with items of its own rarity. Choose another from the menu next to Item.</li>
+        <li><b>Empty slots</b>: at the end of the modifier list, compare with items that have the same empty prefix or suffix slots as yours, or the same number of any kind.</li>
         <li><b>Saved items</b>: press <b>☆ Save</b> to keep an item with the lines and numbers you chose. The star at the top opens your list. Click an item to search it again. It holds 50.</li>
         <li><b>Pin</b>: the pin at the top keeps the panel open while you play. Only its ✕ closes it then. It lights up softly by itself while you have item cards open.</li>
         <li><b>Key sound</b>: a soft knock tells you Lootsmith heard your key. Settings can turn it off.</li>
@@ -287,6 +294,7 @@
         <li><b>Compared with yours</b>: once you’ve saved what you wear in <b>My gear</b>, every new item is compared with it. If you have two rings or more than one weapon set, click the one to compare with. Your quality and runes count, so a new item without them can look worse than it would be when finished; Lootsmith tells you when that’s the case.</li>
         <li>Rings, boots and every other kind have their own list, and Lootsmith remembers them. The lists don’t change your loot filter or the price check, and Lootsmith can’t see an item until you check it.</li>
         <li>An unidentified item has no known modifiers yet, so identify it first.</li>
+        <li><b>Craft guide</b>: what you can do with the item next. The best step comes first, then the others. Each shows the chance that it adds a modifier you want; click one for everything it can add. On a white item it also shows the uniques an <b>Orb of Chance</b> can make.</li>
         <li><b>Can still roll</b>: how many prefix and suffix slots are free, and every modifier the item can still get. Each line shows the best tier its item level allows; hover one for all its tiers and the item level each needs. A Normal or Magic item counts the slots it has once it’s Rare. When a side is full, its list shows what could take a modifier’s place. Kinds the item already has are left out, because it can’t hold the same kind twice. The % is the chance that the next random modifier is that one, at any tier; hover for the chance of each tier. A ≈ means a few chances aren’t known yet, so it’s roughly right, and some items have no known chances at all. It lists what ordinary crafting orbs can add, not special modifiers from essences or desecration, and new modifiers appear by themselves after a game patch. </li>
         <li><b>Try crafting this</b> opens a copy of the item in the crafting simulator.</li>
         <li>It never searches the trade site, so it opens straight away and you can use it as often as you like.</li></ul>`],

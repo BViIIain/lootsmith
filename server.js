@@ -274,7 +274,7 @@ async function priceCheck(b) {
   if (Number.isInteger(b.more)) return pc.nextPage(b.more, Math.max(1, Math.min(5, b.page | 0)));
   const d = readOld() || {}, opts = { league: d.league, rates: d.rates || {}, sameBase: !!b.sameBase,
     picked: Array.isArray(b.picked) ? b.picked.filter(Number.isInteger).slice(0, 40) : undefined, broad: !!b.broad, near: b.near === true, auto: settings.similar !== false, exact: b.exact === true, quick: b.quick === true,
-    mins: numbers(b.mins), maxes: numbers(b.maxes), swaps: Object.fromEntries(Object.entries(b.swaps && typeof b.swaps === 'object' ? b.swaps : {}).filter(([k, v]) => /^\d{1,2}$/.test(k) && str(v, 100)).slice(0, 20)), trade: { status: str(b.status, 20) || undefined, listed: str(b.listed, 20) || undefined } };
+    mins: numbers(b.mins), maxes: numbers(b.maxes), swaps: Object.fromEntries(Object.entries(b.swaps && typeof b.swaps === 'object' ? b.swaps : {}).filter(([k, v]) => /^\d{1,2}$/.test(k) && str(v, 100)).slice(0, 20)), trade: { status: str(b.status, 20) || undefined, listed: str(b.listed, 20) || undefined, rarity: str(b.rarity, 20) || undefined } };
   if (str(b.name, 100) && str(b.type, 100)) return pc.check({ ...opts, item: { cls: '', rarity: 'Unique', name: b.name, base: b.type, mods: [] } });
   if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
   let name = ''; const t0 = Date.now();
@@ -300,13 +300,19 @@ function changeSaved(b) {
   if (b.remove !== undefined) list = list.filter(x => x.id !== b.remove);
   else {
     const text = str(b.body?.text, 20000); if (!text) throw new Error('No item to save.');
-    const { picked, mins, maxes, broad, status, listed, sameBase, swaps, wasOff } = b.body, choice = { picked, mins, maxes, broad, status, listed, sameBase, swaps, wasOff };
+    const { picked, mins, maxes, broad, status, listed, rarity, sameBase, swaps, wasOff } = b.body, choice = { picked, mins, maxes, broad, status, listed, rarity, sameBase, swaps, wasOff };
     if (JSON.stringify(choice).length > 10000) throw new Error('bad choices');
     const item = pc.parseItem(text), rest = list.filter(x => x.body.text !== text); // saved again: your new choices replace the old ones
     if (rest.length >= SAVED_MAX) throw new Error(`Your saved list is full (${SAVED_MAX}). Remove one first.`);
     list = [{ id: Math.max(Date.now(), ...rest.map(x => x.id + 1)), at: Date.now(), name: item.name || item.base, base: item.name ? item.base : '', rarity: item.rarity, icon: artOf(item), ex: Number.isFinite(b.ex) ? b.ex : null, body: { text, ...choice } }, ...rest];
   }
   exchange.writeSafe(SAVED_FILE, JSON.stringify(list)); return list;
+}
+// The uniques an Orb of Chance can turn this white base into, dearest first (the same rule as the Orb of Chance guide)
+function chanceOf(base, ilvl) {
+  let u = {}; try { u = JSON.parse(fs.readFileSync(INFO_FILE, 'utf8')).__uniques || {}; } catch {}
+  const ex = n => Math.max(...((readOld() || {}).uniques || []).filter(x => x.name === n && x.base === base && !x.corrupted && x.ex != null).map(x => x.ex), 0) || null;
+  return Object.entries(u).filter(([, x]) => x.ch && x.b === base && !(x.dl > ilvl)).map(([name]) => ({ name, ex: ex(name) })).sort((a, b) => (b.ex ?? -1) - (a.ex ?? -1));
 }
 // The item's picture: its unique art, else its base type's
 function artOf(item) {
@@ -384,6 +390,10 @@ const server = http.createServer(async (req, res) => {
       let worn = []; try { worn = mygear.compare(mygear.current((await whoAmI()).who), b.text); } catch {} // not something you wear
       let r; try { r = pc.gearInfo(b.text); } catch (e) { if (!worn.length) throw e; const i = pc.parseItem(b.text); r = { item: { name: i.name || i.base, base: i.base, cls: i.cls, rarity: i.rarity, ilvl: i.ilvl, corrupted: !!i.corrupted }, note: 'This item gets no verdict, but you can compare it with yours.' }; } // a unique can still be compared
       return send(res, 200, { ...r, worn, mineKey: keyText(mineKey(settings)), wearable: mygear.slotsFor(r.item.cls).length > 0, icon: artOf(r.item) }); }
+    if (url.pathname === '/api/guide' && req.method === 'POST') { // the gear check's craft guide
+      const b = JSON.parse(await readBody(req, 200000)); if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
+      const wants = Object.fromEntries(Object.entries(b.wants && typeof b.wants === 'object' ? b.wants : {}).filter(([k, w]) => k.length <= 300 && Array.isArray(w)).slice(0, 200).map(([k, w]) => [k, [Number.isInteger(w[0]) ? w[0] : 0]]));
+      const g = pc.craftGuide(b.text, wants); return send(res, 200, { ...g, ...(g.rarity === 'Normal' ? { chance: chanceOf(g.base, g.ilvl) } : {}) }); }
     // the crafting simulator: the modifier list, and a copied item to start from
     if (url.pathname === '/api/mods' && req.method === 'GET') return send(res, 200, pc.modPools());
     if (url.pathname === '/api/craft' && req.method === 'POST') { const b = JSON.parse(await readBody(req, 200000)); if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.'); return send(res, 200, { built: pc.modPools().built, item: pc.craftItem(b.text) }); }

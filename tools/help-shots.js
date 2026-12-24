@@ -89,13 +89,13 @@ async function pricecheck(meta) {
   for (let i = 0; i < 40 && !(await o.webContents.executeJavaScript(`!!document.querySelector('.pc-list .who')`)); i++) await wait(500);
   await wait(1200);
   // keep the first few listings, then fit the window to the panel
-  await o.webContents.executeJavaScript(`[...document.querySelectorAll('.pc-list > *')].slice(4).forEach(e => e.remove()); [...document.querySelectorAll('.pc-r')].find(r => /Sockets/.test(r.textContent))?.setAttribute('data-shot', 'sockets'); [...document.querySelectorAll('.pc-flags .pc-r')].find(r => /Fractured/.test(r.textContent))?.setAttribute('data-shot', 'fractured'); document.querySelector('[data-more]')?.click(); true`);
+  await o.webContents.executeJavaScript(`[...document.querySelectorAll('.pc-list > *')].slice(4).forEach(e => e.remove()); [...document.querySelectorAll('.pc-r')].find(r => /Sockets/.test(r.textContent))?.setAttribute('data-shot', 'sockets'); [...document.querySelectorAll('.pc-flags .pc-r')].find(r => /Fractured/.test(r.textContent))?.setAttribute('data-shot', 'fractured'); [...document.querySelectorAll('.pc-r')].find(r => /empty/.test(r.textContent))?.setAttribute('data-shot', 'slots'); document.querySelector('[data-more]')?.click(); true`);
   const ph = await o.webContents.executeJavaScript(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.min(1400, Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40)); })()`);
   o.setSize(434, ph); await wait(600);
   meta.push(await shot(o, 'pricecheck', { x: 0, y: 0, width: 434, height: ph }, {
     gear: '[data-gear]', swap: '[data-swap]',
     close: '#close', name: '.pc-name', value: '.vt', reliability: '.pc-tagx', unit: '.unit', base: '[data-base]', mode: '[data-mode=close]', row: '.pc-r', box: '.pc-bx', roll: '.roll', tag: '.tg',
-    go: '[data-go]', sellers: '.pc-lf', sockets: '[data-shot=sockets]', sell: '.sell', ilvl: '.pc-r .pc-bx', listings: '.pc-list', whisper: '[data-whisper]', spark: '.pc-spark', strip: '.pc-strip', more: '[data-more]', split: '.pc-split', fractured: '[data-shot=fractured]', flags: '.pc-flags', rowOn: '.pc-rows:not(.pc-base) .pc-r.on' }));
+    go: '[data-go]', sellers: '.pc-lf', sockets: '[data-shot=sockets]', sell: '.sell', ilvl: '.pc-r .pc-bx', listings: '.pc-list', whisper: '[data-whisper]', spark: '.pc-spark', strip: '.pc-strip', more: '[data-more]', split: '.pc-split', fractured: '[data-shot=fractured]', flags: '.pc-flags', rowOn: '.pc-rows:not(.pc-base) .pc-r.on', rarity: '[data-rar]', slots: '[data-shot=slots]' }));
   await gearcheck(meta);
 }
 
@@ -129,13 +129,13 @@ async function gearcheck(meta) {
   for (const [slot, text] of Object.entries(WORN)) await js(`fetch('/api/mygear', { method: 'POST', headers: { 'content-type': 'application/json', 'x-lootsmith-token': document.querySelector('meta[name=lootsmith-token]').content }, body: ${JSON.stringify(JSON.stringify({ slot, text }))} }).then(async r => { if (!r.ok) throw new Error(await r.text()); })`);
   await js(`localStorage.setItem('lootsmith.wants', JSON.stringify(${JSON.stringify(WANTS)}));
     lsGear(${JSON.stringify(RING)})`);
-  for (let i = 0; i < 40 && !(await js(`!!document.querySelector('[data-verdict]')`)); i++) await wait(500);
+  for (let i = 0; i < 40 && !(await js(`!!document.querySelector('[data-verdict]') && !!document.querySelector('.pc-guide')`)); i++) await wait(500);
   for (let i = 0; i < 20 && !(await js(`[...document.images].every(i => i.complete && i.naturalWidth)`)); i++) await wait(500); // icons
   await wait(1000);
   const h = await js(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40); })()`);
   o.setSize(434, h); await wait(600);
   meta.push(await shot(o, 'gearcheck', { x: 0, y: 0, width: 434, height: h }, {
-    price: '[data-price]', verdict: '[data-verdict]', ok: '.pc-gear li.ok', low: '.pc-gear li.low', miss: '.pc-gear li.miss', tier: '.pc-gear .gt', also: '.pc-gear h4', star: '.pc-gear li:not(.ok):not(.low):not(.miss) .pc-star', add: '.pc-add input', room: '.room', can: '.pc-can > div', chance: '.pc-can em', pick: '.pc-can .pc-star', worn: '.pc-worn', wornat: '[data-wornat]' }));
+    price: '[data-price]', verdict: '[data-verdict]', ok: '.pc-gear li.ok', low: '.pc-gear li.low', miss: '.pc-gear li.miss', tier: '.pc-gear .gt', also: '.pc-gear h4', star: '.pc-gear li:not(.ok):not(.low):not(.miss) .pc-star', add: '.pc-add input', room: '.pc-guides ~ .pc-sec .room', guide: '.pc-guide details:first-child summary', hit: '.pc-guide summary em', other: '.pc-guide details:nth-child(2) summary', can: '.pc-can > div', chance: '.pc-can em', pick: '.pc-can .pc-star', worn: '.pc-worn', wornat: '[data-wornat]' }));
   await mygear(meta, WORN.ring1.replace('Brood Loop', 'Dread Band').replace('+58(55-64)', '+80(70-84)'));
   await waystone(meta);
 }
@@ -185,13 +185,14 @@ async function scenes(board) {
   const panel = async (open, ready, more) => { const o = new BrowserWindow({ width: 434, height: 900, show: false, transparent: true, frame: false }), js = s => o.webContents.executeJavaScript(s);
     await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1000); await js(open + '; true'); for (let i = 0; i < 40 && !(await js(ready)); i++) await wait(400); await wait(1200); if (more) { await js(more); await wait(4500); await js(`[...document.querySelectorAll('.pc-list > *')].slice(4).forEach(e => e.remove()); true`); }
     const h = await js(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40); })()`); o.setSize(434, h); await wait(600); await js(SELLERS);
+    if (!(await js(`!document.querySelector('.mg-who') || !!document.querySelector('.mg-who').textContent.match(/\\bExile\\b/)`))) throw new Error('A real character is showing: start the test server with the made-up player (tools/demo-log.js)');
     return { h, img: await o.webContents.capturePage(), js, o }; };
   const sword = await panel(`lsCheck(${JSON.stringify(SWORD)})`, `!!document.querySelector('.pc-val:not(:has([data-pending])), .pc-note')`, `document.querySelector('[data-go]').click(); true`);
-  const gear = await panel(`localStorage.setItem('lootsmith.wants', JSON.stringify(${JSON.stringify(WANTS)})); lsGear(${JSON.stringify(RING)})`, `!!document.querySelector('[data-verdict]') && [...document.images].every(i => i.complete)`);
+  const gear = await panel(`localStorage.setItem('lootsmith.wants', JSON.stringify(${JSON.stringify(WANTS)})); lsGear(${JSON.stringify(RING)})`, `!!document.querySelector('.pc-guide') && [...document.images].every(i => i.complete)`);
   const mine = await panel(`lsMine(${JSON.stringify(RING)})`, `!!document.querySelector('.mg') && [...document.images].every(i => i.complete)`);
   const way = await panel(`localStorage.removeItem('lootsmith.avoid'); lsCheck(${JSON.stringify(WAYSTONE)})`, `!!document.querySelector('[data-way]') && [...document.images].every(i => i.complete && i.naturalWidth)`);
   const bg = file('tools/scene.jpg');
-  await page('shot-price', 1600, 1091, `<img src="${bg}" style="position:absolute;inset:0"><div style="position:absolute;left:627px;top:0;width:563px;height:1091px;overflow:hidden"><img src="${bg}" style="position:absolute;left:-1010px;top:0;height:1300px;width:1600px;transform:scaleX(-1)"></div><img src="${uri(sword.img)}" style="position:absolute;left:619px;top:${Math.round((1076 - sword.h * 1.238) / 2)}px;width:582px">`);
+  await page('shot-price', 1600, 1091, `<img src="${bg}" style="position:absolute;inset:0"><div style="position:absolute;left:627px;top:0;width:563px;height:1091px;overflow:hidden"><img src="${bg}" style="position:absolute;left:-1010px;top:0;height:1300px;width:1600px;transform:scaleX(-1)"></div><img src="${uri(sword.img)}" style="position:absolute;left:619px;top:${Math.max(0, Math.round((1076 - sword.h * 1.238) / 2))}px;width:582px">`);
   await page('shot-gear', 1000, 1080, `<div style="position:absolute;inset:0;background:radial-gradient(ellipse 70% 60% at 90% 0, #2e617088, transparent 75%),radial-gradient(ellipse at 20% 10%, #3d1f10, #0f0b09 75%)"></div><img src="${uri(gear.img)}" style="position:absolute;left:16px;top:16px;width:480px"><img src="${uri(mine.img)}" style="position:absolute;left:504px;top:16px;width:480px"><div style="position:absolute;left:504px;top:660px;width:480px;height:396px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 78%,transparent 96%)"><img src="${uri(way.img)}" style="width:480px"></div>`);
   const li = t => `<li style="display:flex;gap:14px;align-items:center;margin:0 0 11px"><i style="width:10px;height:10px;transform:rotate(45deg);background:#e8894a"></i>${t}</li>`;
   await page('og', 1200, 630, `<div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 80% at 80% 0%, #2e617099, transparent 72%),radial-gradient(ellipse 80% 90% at 0 100%, #4a2010, transparent 70%),#0f0b09"></div><img src="${uri(board)}" style="position:absolute;left:590px;top:84px;width:860px;border:1px solid #ffffff22;border-radius:14px;box-shadow:0 20px 60px #000">

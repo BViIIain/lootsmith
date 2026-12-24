@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const ru = require('./lang/ru-item.js');
+const Craft = require('./craft.js');
 
 const SITE = 'https://www.pathofexile.com';
 const UA = 'Lootsmith/1.0 (contact: https://github.com/BViIIain/lootsmith-releases/issues)';
@@ -323,9 +324,11 @@ function addProps(item) {
   if (unique) return;
   // Open affix slots (known from the advanced copy): crafting room buyers pay for. Rares 3+3 (jewels and tablets 2+2), magic 1+1.
   if (item.advanced && (item.rarity === 'Rare' || item.rarity === 'Magic')) {
-    const max = s => item.rarity === 'Magic' ? 1 : (/Jewel|Tablet/.test(item.cls) ? 2 : 3) + allowed(item, s);
-    for (const [slot, n] of [['prefix', max('Prefix') - item.prefixes], ['suffix', max('Suffix') - item.suffixes]]) if (n > 0)
-      item.mods.push({ text: `${n} empty ${slot}${n > 1 ? 'es' : ''}`.replace('prefixes', 'prefix slots').replace('suffixes', 'suffix slots').replace(/empty (prefix|suffix)$/, 'empty $1 slot'), type: 'item', id: `pseudo.pseudo_number_of_empty_${slot}_mods`, value: n, exact: true, optional: true });
+    const left = [], max = s => item.rarity === 'Magic' ? 1 : (/Jewel|Tablet/.test(item.cls) ? 2 : 3) + allowed(item, s);
+    for (const [slot, n] of [['prefix', max('Prefix') - item.prefixes], ['suffix', max('Suffix') - item.suffixes]]) if (n > 0) { left.push(n);
+      item.mods.push({ text: `${n} empty ${slot}${n > 1 ? 'es' : ''}`.replace('prefixes', 'prefix slots').replace('suffixes', 'suffix slots').replace(/empty (prefix|suffix)$/, 'empty $1 slot'), type: 'item', id: `pseudo.pseudo_number_of_empty_${slot}_mods`, value: n, exact: true, pin: true, optional: true }); } // pin: as many as yours, not more
+    const any = left.reduce((a, b) => a + b, 0);
+    if (any) item.mods.push({ text: any > 1 ? `${any} empty slots, any kind` : '1 empty slot, any kind', type: 'item', id: 'pseudo.pseudo_number_of_empty_affix_mods', value: any, exact: true, pin: true, optional: true });
   }
 }
 
@@ -356,6 +359,7 @@ const CATEGORY = [[/^Claws/, "weapon.claw"], [/^Daggers/, "weapon.dagger"], [/^O
   [/^Rings/, "accessory.ring"], [/Jewels?$/, "jewel"], [/^Life Flasks/, "flask.life"], [/^Mana Flasks/, "flask.mana"], [/^Charms/, "flask.charm"], [/Relics$/, "sanctum.relic"]];
 const categoryOf = cls => (CATEGORY.find(([re]) => re.test(cls)) || [])[1];
 const STATUS = ['available', 'securable', 'online'], LISTED = ['1day', '3days', '1week', '2weeks'];
+const RARITIES = ['normal', 'magic', 'rare', 'nonunique'];
 function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spare = 0, maxes = {}, trade = {}) {
   const q = { query: { status: { option: STATUS.includes(trade.status) ? trade.status : 'available' }, stats: [{ type: 'and', filters: [] }], filters: {} }, sort: { price: 'asc' } };
   const f = q.query.filters, set = (group, k, v) => { f[group] = f[group] || { filters: {} }; f[group].filters[k] = v; };
@@ -369,7 +373,7 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   else if (/^Uncut /.test(item.base) && item.gemLevel) q.query.type = `${item.base.replace(/ \(Level \d+\)$/, '')} (Level ${item.gemLevel})`;
   else if (!(["Rare", "Magic"].includes(item.rarity) && categoryOf(item.cls) && !sameBase)) q.query.type = item.base;
   else set("type_filters", "category", { option: categoryOf(item.cls) });
-  if (['Rare', 'Magic', 'Normal'].includes(item.rarity) && !/Waystone/.test(item.base)) set('type_filters', 'rarity', { option: 'nonunique' });
+  if (['Rare', 'Magic', 'Normal'].includes(item.rarity) && !/Waystone/.test(item.base)) set('type_filters', 'rarity', { option: RARITIES.includes(trade.rarity) ? trade.rarity : item.rarity.toLowerCase() }); // magic items are compared with magic ones, unless you choose another
   const on = picked || autoPick(item), mods = item.mods.filter((m, i) => m.id && on.includes(i)), own = [];
   const asked = m => { const i = item.mods.indexOf(m); return m.swapped || Number.isFinite(mins[i]) || Number.isFinite(maxes[i]); }; // swapped in, or a number set by hand: always required
   // One stat from two modifiers (124% and 28% increased Physical Damage): the trade site has a single number for it, 152%, fractured and desecrated ones included (checked Dec 2026; runes aren't). So lines with the same stat are asked for as their sum, once.
@@ -377,7 +381,7 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   const sum = l => l.some(v => v != null) ? +l.reduce((a, v) => a + (v ?? 0), 0).toFixed(2) : null, done = new Set();
   for (const m of mods) {
     if (done.has(m.id)) continue;
-    const all = alike(m), tops = all.map(x => maxFor(item, x, factor, maxes)); if (all.length > 1) done.add(m.id);
+    const all = alike(m), tops = all.map(x => maxFor(item, x, factor, maxes, mins)); if (all.length > 1) done.add(m.id);
     const min = sum(all.map(x => minFor(item, x, factor, mins))), max = sum(tops.some(v => v != null) ? tops.map((v, i) => v ?? all[i].value) : tops), range = { ...(min != null ? { min } : {}), ...(max != null ? { max } : {}) };
     if (m.option) set(...m.filter, { option: m.option });
     else if (m.filter) set(...m.filter, range);
@@ -394,7 +398,7 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
 // otherwise rolls at least ~90% as good as yours (Close) or ~80% (Broad), like EE2's stat range.
 const minFor = (item, m, factor, mins = {}) => { const i = item.mods.indexOf(m), dps = m.id === 'equipment.pdps' ? mins[item.mods.findIndex(x => x.id === 'equipment.dps')] : null; // a lower DPS set by hand lowers Physical DPS too
   return Number.isFinite(mins[i]) ? mins[i] : Number.isFinite(dps) ? Math.min(dps, rollMin(m.value, factor)) : m.atMost || m.low ? null : m.span ? m.value - m.span : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
-const maxFor = (item, m, factor, maxes = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.span ? m.value + m.span : m.atMost || m.pin ? m.value : m.low ? Math.ceil(m.value * factor) : null; };
+const maxFor = (item, m, factor, maxes = {}, mins = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.span ? m.value + m.span : m.atMost || m.pin ? Math.max(m.value, mins[i] ?? m.value) : /* a higher minimum set by hand lifts it */ m.low ? Math.ceil(m.value * factor) : null; };
 // Same idea as Exiled Exchange 2: search for rolls at least ~90% as good as yours.
 const rollMin = (v, f = 0.9) => v < 0 ? Math.round(v * (2 - f)) : v >= 10 ? Math.floor(v * f) : Math.round(v * f * 10) / 10;
 // What a search ticks by default (PoE Overlay II's model): every searchable modifier of the item's own, with
@@ -509,7 +513,7 @@ async function check({ text, item, picked, near, auto = true, sameBase, broad, m
   await matchMods(item); await resolveBase(item);
   await swapMods(item, swaps);
   // For "Buying one instead" in the crafting simulator: the item's rolls are the lowest that will do, so exactly those (a negative one or lower), on the same base, and not corrupted.
-  if (exact) { picked = []; sameBase = (await tradeData('items')).some(g => g.entries.some(e => e.type === item.base)); /* it doesn't list every Runeforged one */ if (!item.mods.some(m => m.id === 'misc.corrupted')) item.mods.push({ text: 'Not corrupted', type: 'item', id: 'misc.corrupted', filter: ['misc_filters', 'corrupted'], option: 'false', prop: true, flag: true }); // flasks and charms don't have that line
+  if (exact) { picked = []; trade = { ...trade, rarity: 'nonunique' }; sameBase = (await tradeData('items')).some(g => g.entries.some(e => e.type === item.base)); /* it doesn't list every Runeforged one */ if (!item.mods.some(m => m.id === 'misc.corrupted')) item.mods.push({ text: 'Not corrupted', type: 'item', id: 'misc.corrupted', filter: ['misc_filters', 'corrupted'], option: 'false', prop: true, flag: true }); // flasks and charms don't have that line
     for (const [i, m] of item.mods.entries()) if (m.id && (OWN_TYPE.includes(m.type) || m.id === 'misc.corrupted')) {
     picked.push(i); if (m.value == null) continue; const nums = rolls(m.text, m.label).nums.map(Math.abs);
     const v = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : Math.abs(m.value); if (m.value < 0) { mins[i] = -9999; maxes[i] = -v; } else mins[i] = v; } }
@@ -534,8 +538,8 @@ async function check({ text, item, picked, near, auto = true, sameBase, broad, m
     }
   } catch (e) { if (near && !similar) throw e; }
   const factor = mode(broad)[0];
-  // For the panel: the minimum each line would search for, and which lines start folded away: only text the trade site has no search for, never one of the item's modifiers.
-  for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins) : null; m.max = maxFor(item, m, factor, maxes); m.hidden = !m.id && !m.affix; }
+  // For the panel: the minimum each line would search for (mine: worked out from your own roll, which its box shows), and which lines start folded away: only text the trade site has no search for, never one of the item's modifiers.
+  for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins) : null; m.max = maxFor(item, m, factor, maxes, mins); m.mine = !m.span && !m.exact && m.value != null && (m.low ? !Number.isFinite(maxes[i]) : !Number.isFinite(mins[i]) && m.min === rollMin(m.value, factor)); m.hidden = !m.id && !m.affix; }
   for (const v of [value, similar]) if (v?.listings) { const pool = lists.get(v.more); if (pool) pool.want = want; v.listings = v.listings.map(l => ({ ...l, like: like(l, want) })); }
   return { ...value, item, picked: used, broad: !!broad, autoBroad, ...(similar ? { similar } : few && !autoBroad && !value.pending ? near ? { none: true } : { near: true } : {}) };
 }
@@ -729,6 +733,17 @@ function gearInfo(text) {
     : 'Lootsmith doesn’t know what can roll on this item.');
   return { item: { name: item.name || item.base, base: roll.base, cls: item.cls, rarity: item.rarity, ilvl: item.ilvl, corrupted: !!item.corrupted }, roll, all: kindMods(roll.base) };
 }
+// The craft guide of the gear check. wants: the modifiers you marked for this kind of item, { key: [tier or 0, …] }; none: the ones most builds want.
+function craftGuide(text, wants = {}) {
+  const p = modPools(), item = craftItem(text), own = p.pools[p.bases[item.base][0]], keyOf = n => wantKey(p.mods[n][0], p.mods[n][5]), any = Object.keys(wants).length > 0, mine = {};
+  if (item.locked) return { steps: [] };
+  const levels = new Map(); for (const n of own) { const k = keyOf(n); if (k in wants) levels.set(k, [...(levels.get(k) || []), p.mods[n][3]]); }
+  for (const l of levels.values()) l.sort((a, b) => b - a); // the level of each tier, best first: what an essence or a bone gives is measured by it too
+  const ok = any ? n => { const w = wants[keyOf(n)]; return !!w && (!w[0] || p.mods[n][3] >= (levels.get(keyOf(n))?.[w[0] - 1] ?? 0)); } : n => Craft.good(p, item, { n, text: p.mods[n][5] });
+  if (any) for (const n of [...own, ...item.mods.filter(m => m.n != null).map(m => m.n)]) mine[Craft.kind(item, p.mods[n][5])] = item.mods.some(m => m.n === n) ? ok(n) : keyOf(n) in wants;
+  if (any) for (const m of item.mods) if (m.n == null) mine[Craft.kind(item, m.text)] = wantKey(m.slot, m.text) in wants;
+  return { any, base: item.base, rarity: item.rarity, ilvl: item.ilvl, ...Craft.guide(p, item, ok, mine) };
+}
 // A copied item as the crafting simulator starts from it (craft.js): its prefixes and suffixes by their place in the modifier list
 function craftItem(text) {
   gearInfo(text); // says why when it can't be crafted on
@@ -757,4 +772,4 @@ async function swapMods(item, swaps) {
   }
 }
 
-module.exports = { scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftItem, modPools, statList, swapMods, _addProps: addProps, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin, realQueries, listingStats, asAsked };
+module.exports = { scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftGuide, craftItem, modPools, statList, swapMods, _addProps: addProps, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin, realQueries, listingStats, asAsked };
