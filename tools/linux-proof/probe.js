@@ -14,7 +14,7 @@ process.on('uncaughtException', e => log('crash', { error: String(e && e.stack |
 
 const { uIOhook, UiohookKey: K } = require('uiohook-napi');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let X, root, atoms = {}, front = { id: 0, title: '' }, panel, panelId = 0, gameId = 0, typing = false, down = false, busy = false, n = 0;
+let X, root, atoms = {}, front = { id: 0, title: '' }, panel, panelId = 0, gameId = 0, typing = false, has = false, down = false, busy = false, n = 0;
 
 // ---------- which window is in front ----------
 function connect() {
@@ -33,7 +33,7 @@ async function watch() {
   const name = id ? await prop(id, atoms._NET_WM_NAME) : null, title = name ? name.toString('utf8') : '';
   if (id !== front.id || title !== front.title) log('front', { id, title });
   front = { id, title };
-  const game = title.startsWith('Path of Exile') && !/ [-—–] /.test(title); if (game) gameId = id;
+  const real = title.startsWith('Path of Exile') && !/ [-—–] /.test(title), game = real || (id === panelId && !!gameId && panel.isVisible()); if (real) gameId = id; // the panel counts as in the game
   if (game !== globalShortcut.isRegistered('Ctrl+D')) game ? log('key on', { ok: globalShortcut.register('Ctrl+D', check) }) : (globalShortcut.unregister('Ctrl+D'), log('key off'));
 }
 
@@ -43,6 +43,7 @@ async function check() {
   if (down || busy) return; // the key repeats while it is held: that is still one press
   down = busy = true; n++;
   try {
+    if (has) { keyboard(false); await sleep(60); } // the copy keys must reach the game
     for (const k of [K.D, K.Ctrl, K.CtrlRight]) uIOhook.keyToggle(k, 'up');
     // Not emptied: KDE puts the old text back into an empty clipboard. A format that isn't text leaves no text to find.
     const mark = process.env.PROOF_MARK || 'custom';
@@ -63,6 +64,14 @@ async function check() {
 }
 
 // ---------- the panel ----------
+// Wine holds the mouse while a game fills the only screen: clicks on the panel would land in the game. It lets go when the
+// game loses the keyboard, so the panel has the keyboard while the mouse is over it, and hands it back when the mouse leaves.
+function keyboard(on) { if (on === has) return; has = on; X.SetInputFocus(on ? panelId : gameId, 1); if (on) panel.webContents.focus(); log('keyboard', { to: on ? 'panel' : 'game' }); }
+function hover() {
+  if (!X || !gameId || busy) return; if (!panel.isVisible()) return keyboard(false);
+  const p = screen.getCursorScreenPoint(), b = panel.getBounds(), over = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
+  if (over && !has) keyboard(true); if (!over && has && !typing) keyboard(false);
+}
 const PAGE = `<title>Lootsmith test panel</title><body style="margin:0;background:#1c4f8a;color:#fff;font:16px sans-serif;border-radius:12px;height:100vh;box-sizing:border-box;padding:20px">
 <div id=drag style="-webkit-app-region:drag;height:40px;background:#123">Drag me</div><p id=out>Hover an item and press Ctrl+D</p>
 <button id=b style="width:200px;height:40px" onclick="this.textContent='clicked '+(window.c=(window.c||0)+1)">Click me</button><br><br>
@@ -76,14 +85,12 @@ function show(text) {
 }
 // Clicking a box gives the panel the keyboard; Enter hands it back to the game.
 function type(on) {
-  if (on === typing) return; typing = on;
-  if (process.env.PROOF_TYPING === 'windows') { panel.setFocusable(on); on ? panel.focus() : panel.blur(); } // how Lootsmith does it on Windows
-  else { X.SetInputFocus(on ? panelId : gameId, 1); if (on) panel.webContents.focus(); }
+  typing = on; if (!on) keyboard(false); // it comes back while the mouse stays here
   log('typing', { on, panelId, gameId });
 }
 
 app.whenReady().then(async () => {
-  panel = new BrowserWindow({ width: 440, height: 400, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false, show: false, fullscreenable: false, backgroundColor: '#00000000' });
+  panel = new BrowserWindow({ ...{ hidden: { focusable: false }, normal: {}, notification: { type: 'notification' } }[process.env.PROOF_KIND || 'notification'], title: 'Lootsmith test panel', width: 440, height: 400, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, show: false, fullscreenable: false, backgroundColor: '#00000000' });
   panel.on('page-title-updated', (e, t) => { if (t === 'type') type(true); if (t === 'done') { type(false); panel.webContents.executeJavaScript(`document.title='x';i.value`).then(v => log('typed', { value: v })); } });
   panel.webContents.on('console-message', e => log('page', { said: e.message }));
   await panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(PAGE));
@@ -91,7 +98,7 @@ app.whenReady().then(async () => {
   uIOhook.on('keyup', e => { if (e.keycode === K.D) { down = false; log('key let go'); } });
   uIOhook.on('keydown', e => { if (e.keycode === K.Escape && panel.isVisible()) { panel.hide(); log('hidden'); } });
   uIOhook.on('mousedown', e => log('mouse', { x: e.x, y: e.y }));
-  uIOhook.start(); connect(); log('ready', { panelId, platform: process.platform, scale: screen.getPrimaryDisplay().scaleFactor });
+  setInterval(hover, 50); uIOhook.start(); connect(); log('ready', { panelId, platform: process.platform, scale: screen.getPrimaryDisplay().scaleFactor });
 });
 app.on('window-all-closed', () => {});
 app.on('will-quit', () => { globalShortcut.unregisterAll(); uIOhook.stop(); log('quit'); });

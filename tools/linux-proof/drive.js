@@ -20,7 +20,7 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
 
 (async () => {
   const kids = [spawn('wine', [exe, 'Z:' + GAME.replace(/\//g, '\\')], { stdio: ['ignore', 'ignore', fs.openSync(path.join(dir, 'wine.txt'), 'w')] })];
-  say('the pretend game started', await until(() => game(/^ready/).length, 60000)); if (!results[0].ok) { shot('nogame'); process.exit(1); }
+  say('the pretend game started', await until(() => game(/^ready/).length, 60000)); if (!results[0].ok) { shot('nogame'); fs.writeFileSync(path.join(dir, 'programs.txt'), execFileSync('ps', ['axfww', '-o', 'pid,etime,args'], { encoding: 'utf8' })); process.exit(1); }
   const env = { ...process.env, PROOF_LOG: LOG }, app = spawn(prog, args, { env, stdio: ['ignore', fs.openSync(path.join(dir, 'app.txt'), 'w'), fs.openSync(path.join(dir, 'app-errors.txt'), 'w')] }); kids.push(app);
   say('the test program started', await until(() => probe('ready').length, 40000));
   const starts = probe('start'); say('it restarted itself once in X11 mode', starts.length === 2 && !starts[0].x11 && starts[1].x11, starts.map(s => s.x11 ? 'x11' : 'default').join(' then '));
@@ -38,20 +38,21 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
   say('holding the key for 3 seconds made one copy', game(/^asked/).length === 21, `${game(/^asked/).length - 20} copies, the key repeated ${probe('shortcut').length - s0} times`);
   await press(); say('the next press works after holding', game(/^asked/).length === 22);
 
+  say('opening the panel leaves the keyboard with the game', game(/^focus/).pop() === 'focus');
   const p = probe('panel').pop(); shot('panel');
   say('the panel is above the game', p && colour(p.x + 420, p.y + 380) === '#1C4F8A', p && colour(p.x + 420, p.y + 380));
   if (p) {
     const lost = game(/^focus lost/).length;
     const wid = at(); await click(p.x + 120, p.y + 145); shot('clicked');
     say('clicks reach the panel', probe('page').some(e => e.said === 'click b'), `panel is ${probe('ready').pop().panelId}, under the mouse ${at()}, the game got ${game(/^click/).length}`);
-    say('clicking the panel leaves the keyboard with the game', game(/^focus lost/).length === lost); await press();
+    x('mousemove', 300, 300); await sleep(500); say('the game has the keyboard again when the mouse leaves', game(/^focus/).pop() === 'focus', `${game(/^focus lost/).length - lost} switches`); await press();
     say('a price check works after clicking the panel', game(/^asked/).length === 23);
     const keys = game(/^key /).length;
     await click(p.x + 120, p.y + 205); x('type', '--delay', '60', '905'); await sleep(300); shot('typing'); x('key', 'Return');
-    const v = await until(() => probe('typed').pop(), 4000); await sleep(600);
+    x('mousemove', 300, 300); const v = await until(() => probe('typed').pop(), 4000); await sleep(600);
     say('typing in the panel works', v?.value === '905', JSON.stringify(v?.value ?? null)); say('the game saw none of the typing', game(/^key /).length === keys, game(/^key /).length - keys);
     await press(); say('a price check works after typing', game(/^asked/).length === 24, game(/^asked/).length);
-    x('mousemove', p.x + 120, p.y + 40, 'mousedown', 1); await sleep(150); x('mousemove', p.x + 20, p.y + 90); await sleep(150); x('mousemove', p.x - 180, p.y + 140); await sleep(300); x('mouseup', 1); await sleep(500); await press();
+    x('mousemove', p.x + 120, p.y + 40, 'mousedown', 1); await sleep(150); x('mousemove', p.x + 20, p.y + 90); await sleep(150); x('mousemove', p.x - 180, p.y + 140); await sleep(300); x('mouseup', 1); await sleep(500); x('mousemove', 300, 300); await sleep(300); await press();
     const q = probe('panel').pop(); say('the panel can be dragged', Math.abs(q.x - (p.x - 300)) < 40, `moved ${q.x - p.x}, ${q.y - p.y}`); shot('dragged');
   }
 
