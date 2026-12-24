@@ -2,8 +2,8 @@
 // price-check overlay: hover an item in Path of Exile 2 and press Ctrl+D.
 // How the overlay works (same approach as Exiled Exchange 2):
 //  1. A keyboard hook (uiohook-napi) sees Ctrl+D. It only acts while the Path of Exile 2 window is in front.
-//  2. It presses Ctrl+C for you; PoE2 copies the hovered item's text to the clipboard.
-//  3. Your previous clipboard is put back, and the overlay asks the official trade site for prices.
+//  2. It presses Ctrl+Alt+C for you, once; PoE2 copies the hovered item's text to the clipboard.
+//  3. The clipboard is read once, and the overlay asks the official trade site for prices.
 const { app, BrowserWindow, clipboard, screen, shell, ipcMain, dialog, Tray, Menu, globalShortcut } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
@@ -82,7 +82,9 @@ function plog(msg) {
 // ---------- price check hotkey ----------
 // Exactly like Exiled Exchange 2: the price check key is registered only while Path of Exile 2 is the window in front
 // (so it goes to Lootsmith, not the game, and works nowhere else). On a press, every key of the shortcut is released,
-// then Ctrl+C is pressed so the game copies the hovered item, and the clipboard is polled for the item text.
+// then the copy keys are pressed so the game copies the hovered item, and its text is read from the clipboard.
+// GGG's rules (pathofexile.com/developer/docs): one action in the game and one read of the clipboard for each key press.
+// So: never a second copy, and the clipboard is emptied first instead of read, which also means your old text isn't put back.
 // One addition: Windows sometimes stops delivering a registered key after the first use. The keyboard hook sees every
 // press anyway, so if the shortcut is pressed in game and the registered key doesn't arrive, Lootsmith registers it
 // again and runs the check itself.
@@ -161,6 +163,7 @@ function onHookKey(e) {
 // Text on the clipboard, or '' (works whether clipboard.readText answers directly or with a promise).
 const readClip = async () => { const t = await clipboard.readText(); return typeof t === 'string' ? t : ''; };
 const isItem = t => /^\uFEFF?\s*(Item Class|Rarity): /.test(t); // a stray BOM or blank line first is fine
+let missed = null; // where the mouse was and when, if the last press copied nothing
 async function priceCheck(how, kind = 'price') {
   if (busy) return; busy = true;
   const release = setTimeout(() => { busy = false; }, 3000); // never stay stuck if something hangs
@@ -173,25 +176,24 @@ async function priceCheck(how, kind = 'price') {
     // tier and roll range, which the panel shows.
     if (typing) { stopTyping(); await sleep(50); } // a box in the panel had the keyboard: the copy keys must reach the game
     for (const k of [hk.key, ...(hk.shift ? ['Shift', 'ShiftRight'] : []), ...(hk.alt ? ['Alt', 'AltRight'] : []), ...(hk.ctrl ? ['Ctrl', 'CtrlRight'] : [])]) hook.keyToggle(hookKeys[k], 'up');
-    let before = await readClip();
-    if (isItem(before)) { before = ''; clipboard.writeText(''); } // an old item on the clipboard must not be mistaken for this one
+    // Some items (currency was one) gave nothing back to the advanced copy: pressing the key again on the same spot tries a plain Ctrl+C.
+    const at = screen.getCursorScreenPoint(), plain = !!missed && Date.now() - missed.t < 4000 && Math.abs(at.x - missed.x) + Math.abs(at.y - missed.y) < 12; missed = null;
+    await clipboard.clear(); // so whatever is on it next is this item
     const copy = async alt => {
       hook.keyToggle(hookKeys.Ctrl, 'down'); if (alt) hook.keyToggle(hookKeys.Alt, 'down');
       hook.keyTap(hookKeys.C);
       setTimeout(() => { if (alt) hook.keyToggle(hookKeys.Alt, 'up'); hook.keyToggle(hookKeys.Ctrl, 'up'); }, 10);
-      let t = '';
-      for (let waited = 0; waited < 500 && !isItem(t); waited += 48) { await sleep(48); t = await readClip(); } // EE2: every 48 ms for 0.5 s
-      return t;
+      // Only asks whether there is any text yet, which doesn't read it; then it is read, once
+      for (let waited = 0; waited < 700; waited += 48) { await sleep(48); if (await clipboard.has('text/plain')) return readClip(); }
+      return '';
     };
-    // Some items (currency was one) gave nothing back to the advanced copy: then a plain Ctrl+C is tried.
-    let text = await copy(true), plain = false;
-    if (!isItem(text) && kind !== 'mine') { await sleep(60); text = await copy(false); plain = true; }
-    if (before) clipboard.writeText(before); // give your clipboard back
+    let text = await copy(!plain);
+    if (!isItem(text) && !plain) missed = { t: Date.now(), ...at };
     if (!isItem(text) && kind === 'mine') return showOverlay('', kind); // no item under the mouse: just show what is saved
     if (!isItem(text)) {
       // only the label of an unexpected first line is logged, never other clipboard text
       const label = (text.match(/^\s*([A-Za-z' ]{2,30}):/) || [])[1];
-      plog(!text ? 'nothing was copied (no item under the mouse?)' : text === before ? 'the game copied nothing (tried Ctrl+Alt+C, then Ctrl+C): is the mouse over the item?' : 'copied text was not an item' + (label ? ` (it starts with "${label}:")` : ''));
+      plog(!text ? 'the game copied nothing: is the mouse over the item? If it is, press the key again' : 'copied text was not an item' + (label ? ` (it starts with "${label}:")` : ''));
       showOverlay('', kind); // the gear check says so; the price check shows your last one again
       return;
     }

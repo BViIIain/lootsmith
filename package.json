@@ -1,6 +1,6 @@
 {
   "name": "lootsmith",
-  "version": "1.9.101",
+  "version": "1.9.102",
   "private": true,
   "description": "Path of Exile 2 loot filter maker, market and price-check overlay",
   "main": "app.js",

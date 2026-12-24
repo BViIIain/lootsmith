@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 const URL_BASE = 'https://web.poecdn.com/api/currency-exchange/poe2/';
-const UA = 'Lootsmith/1.0 (loot filter and price check tool)';
+const UA = 'Lootsmith/1.0 (contact: https://github.com/BViIIain/lootsmith-releases/issues)';
 const EX = 'Metadata/Items/Currency/CurrencyAddModToRare', DIV = 'Metadata/Items/Currency/CurrencyModValues', CHAOS = 'Metadata/Items/Currency/CurrencyRerollRare';
 const HOUR = 3600, DAY = 86400;
 const FILE = () => path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'exchange.json');

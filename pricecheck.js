@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SITE = 'https://www.pathofexile.com';
-const UA = 'Lootsmith/1.0 (local loot filter and price check tool)';
+const UA = 'Lootsmith/1.0 (contact: https://github.com/BViIIain/lootsmith-releases/issues)';
 const CACHE_DIR = path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache');
 const DAY = 24 * 3600 * 1000;
 
