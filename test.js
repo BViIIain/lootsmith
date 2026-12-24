@@ -631,6 +631,21 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
   p = C.switchChar(p, 'B'); p.mode = 'hc'; p = C.switchChar(p, 'A');
   assert.deepStrictEqual([p.mode, p.gear.cls], ['ssf', 'Ranger'], 'switching back restores A');
 }
+// Steam can leave an old log behind after a move.
+{
+  const { latestClientLog } = require('./server.js');
+  const stale = require('path').join(TEST_DATA, 'old-client.txt');
+  const active = require('path').join(TEST_DATA, 'current-client.txt');
+  const logs = [TEST_DATA, stale, active];
+  assert.strictEqual(latestClientLog(logs), undefined);
+  fs.writeFileSync(stale, 'old character');
+  assert.strictEqual(latestClientLog(logs), stale);
+  fs.utimesSync(stale, 1000, 1000);
+  fs.writeFileSync(active, 'current character');
+  assert.strictEqual(latestClientLog(logs), active, 'switch to the newer log even while the old one exists');
+  fs.unlinkSync(active);
+  assert.strictEqual(latestClientLog(logs), stale);
+}
 // Saving: only plain .filter names, only into the game folder (here a temporary one).
 {
   const dir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'lootsmith-save-'));
