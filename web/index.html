@@ -9,6 +9,7 @@
 <meta property="og:title" content="Lootsmith: the free loot filter that keeps up with the market"><meta property="og:description" content="Path of Exile 2 loot filter ranked by live prices, price checks and gear checks in game, a crafting simulator and guides. Try it in your browser or get the free Windows app.">
 <meta property="og:image" content="https://lootsmith.app/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Lootsmith: a loot filter that follows the market, price check and gear check in game, a crafting simulator and guides">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#1a120d">
+<!--LANG-->
 <link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
@@ -38,7 +39,9 @@
   .top::after { content:""; position:absolute; inset:auto 0 0; height:90px; background:linear-gradient(transparent, var(--slate)); pointer-events:none; }
   header.wrap { position:relative; z-index:3; display:flex; align-items:center; gap:12px; padding-top:20px; padding-bottom:20px; }
   header .name { display:flex; align-items:center; gap:12px; margin-right:auto; font:700 28px var(--display); color:var(--gold); text-decoration:none; }
+  header select { min-height:44px; padding:8px 10px; border:2px solid #ffffff2e; border-radius:12px; background:#0f0b09; color:var(--bone); font:700 16px var(--text); cursor:pointer; } header select:hover { border-color:var(--gold); } header select:focus-visible { outline:3px solid #7fe0f4; outline-offset:3px; }
   header .btn { min-height:44px; padding:8px 18px; font-size:17px; }
+  .beta { position:relative; z-index:3; } .beta p { margin:0; padding:10px 16px; border:1px solid #7fe0f4; border-radius:12px; background:#12505e66; }
   .hero { position:relative; min-height:560px; display:flex; align-items:center; }
   .say { position:relative; z-index:2; width:46%; padding:28px 0 90px; }
   h1 { font-size:clamp(40px, 4.3vw, 58px); line-height:1.04; margin-bottom:20px; }
@@ -102,20 +105,23 @@
   .note { max-width:44em; margin:24px 0 0; }
 
   #download { background:var(--slate); padding:76px 0; --num:var(--gold); } #download .steps { margin-top:40px; } #download .steps p { color:var(--mist); }
+  #language { background:linear-gradient(100deg, #12343d, #15262b 60%, #17201f); padding:56px 0; } #language p { color:#cfe0e3; margin:0 0 22px; max-width:38em; } #language .btn + p { margin:18px 0 0; }
   footer { background:var(--deep); padding:34px 0 48px; color:var(--mist); font-size:16px; } footer p { margin:0 0 6px; }
 
   @media (max-width:1000px) { .ways, .pair { grid-template-columns:1fr; } .pair { gap:44px; } .tools { grid-template-columns:repeat(2, 1fr); } .lead, .row, .row.flipped { grid-template-columns:1fr; gap:24px; } .row.flipped .shot { order:0; } }
   @media (max-width:820px) {
     .wrap { padding:0 20px; } .hero { display:block; } .say { width:auto; padding:16px 0 8px; } .ground { position:relative; inset:auto; height:410px; margin:0 -20px; overflow:hidden; } .flip { bottom:14px; left:50%; flex-direction:column; gap:6px; }
-    .drop { font-size:13px; } .on .drop:not(.junk) { font-size:16px; padding:4px 12px; } .steps { grid-template-columns:1fr; } header .win { display:none; } #browser-or-app, #features, #app, #console, #download { padding:52px 0; } }
-  @media (max-width:560px) { .tools { grid-template-columns:1fr; } .ctas .btn { width:100%; } header .name { font-size:23px; } header .btn { padding:8px 14px; } }
+    .drop { font-size:13px; } .on .drop:not(.junk) { font-size:16px; padding:4px 12px; } .steps { grid-template-columns:1fr; } header .win { display:none; } #browser-or-app, #features, #app, #console, #download, #language { padding:52px 0; } }
+  @media (max-width:560px) { .tools { grid-template-columns:1fr; } .ctas .btn { width:100%; } header .name { font-size:23px; } header .btn { display:none; } }
   @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } .drop, .drop i { transition:none; } }
 </style>
 </head>
 <body>
 <div class="top">
   <header class="wrap"><a class="name" href="./"><img src="icon.svg" width="42" height="42" alt="">Lootsmith</a>
+    <select id="lang" translate="no" aria-label="Language"><option value="en">English</option><option value="ru">Русский (бета)</option></select>
     <a class="btn cyan" href="app/">Open in browser</a><a class="btn gold win" href="https://github.com/BViIIain/lootsmith-releases/releases/latest" data-exe>Download the app</a></header>
+  <div class="wrap beta" id="beta" hidden><p>The Russian version is a beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app">hello@lootsmith.app</a>.</p></div>
   <div class="wrap hero">
     <div class="say">
       <h1>See the loot worth picking up</h1>
@@ -246,11 +252,19 @@
   <a href="https://github.com/BViIIain/lootsmith-releases/releases/latest">What’s new, and older versions</a>
 </div></section>
 
+<section id="language"><div class="wrap">
+  <h2>Want Lootsmith in your language?</h2>
+  <p>It speaks English and Russian so far. Tell us which one you’d like next.</p>
+  <a class="btn cyan" href="mailto:hello@lootsmith.app?subject=Lootsmith%20in%20my%20language">Suggest a language</a>
+  <p>Or write to <a href="mailto:hello@lootsmith.app?subject=Lootsmith%20in%20my%20language">hello@lootsmith.app</a>.</p>
+</div></section>
+
 <footer><div class="wrap">
   <p>Lootsmith is a free fan project. This product isn’t affiliated with or endorsed by Grinding Gear Games in any way. Path of Exile is a trademark of Grinding Gear Games, and pictures of the game are theirs. <a href="THIRD-PARTY-NOTICES.txt">Credits</a>.</p>
   <p>Contact <a href="mailto:hello@lootsmith.app">hello@lootsmith.app</a>, or find <a href="https://github.com/BViIIain/lootsmith-releases">Lootsmith on GitHub</a>. The <a href="https://github.com/BViIIain/lootsmith">source code</a> is public. <a href="policy.html#privacy">Privacy</a> and <a href="policy.html#signing">code signing policy</a>.</p>
 </div></footer>
 <script>
+  { const l = document.getElementById('lang'); l.value = window.Lang ? 'ru' : 'en'; document.getElementById('beta').hidden = !window.Lang; l.onchange = () => { try { localStorage.setItem('lootsmith.lang', l.value); } catch {} location.href = location.pathname; }; } // the browser version uses the same choice
   { const ground = document.getElementById('ground'), flip = document.getElementById('flip'), b = flip.querySelector('button'), all = ground.querySelectorAll('.drop').length, good = ground.querySelectorAll('.drop:not(.junk)').length;
     const set = on => { ground.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? 'Turn the filter off' : 'Turn the filter on'; flip.lastElementChild.textContent = on ? good + ' of ' + all + ' drops left' : all + ' drops on the ground'; };
     let mine = false; b.onclick = () => { mine = true; set(!ground.classList.contains('on')); }; flip.hidden = false;

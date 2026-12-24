@@ -5,7 +5,7 @@
 <title>Lootsmith</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!--TOKEN-->
+<!--TOKEN--><!--LANG-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
@@ -307,7 +307,7 @@
     color:var(--ash); background:none; border:1px solid transparent; box-shadow:none; }
   html.web [data-desk] { display:none !important; }
   /* website: a slim bar back to the homepage, "App" badges on what only the desktop app does, and the Character teaser */
-  .constep { padding-left:22px; margin:14px 0; } .constep li { margin-bottom:12px; } .constep p { margin:4px 0 0; } .constep a { color:var(--gold); } @media (max-width:640px) { .webbar span { flex:1 1 0; min-width:0; height:0; overflow:hidden; visibility:hidden; } .webbar a { white-space:nowrap; } } #conDone { margin-left:8px; color:#8fd18a; }
+  .constep { padding-left:22px; margin:14px 0; } .constep li { margin-bottom:12px; } .constep p { margin:4px 0 0; } .constep a { color:var(--gold); } @media (max-width:640px) { .webbar:not(.beta) span { flex:1 1 0; min-width:0; height:0; overflow:hidden; visibility:hidden; } .webbar a { white-space:nowrap; } } #conDone { margin-left:8px; color:#8fd18a; }
   .webbar { display:flex; align-items:center; gap:16px; padding:6px 22px; background:#0f0b09; border-bottom:1px solid var(--line); font-size:14px; }
   .webbar a { color:var(--gold); text-decoration:none; } .webbar a:hover { color:var(--gold-hi); }
   .webbar span { color:var(--ash); margin-right:auto; }
@@ -939,6 +939,8 @@
   <div class="dhead"><h3 id="setTitle">Settings</h3><button class="dx" onclick="dlgSettings.close()" aria-label="Close settings">✕</button></div>
   <div class="dbody">
     <h4 class="grp">Display</h4>
+    <label class="srow"><div><span class="sl">Language · Язык</span><p>The Russian version is a beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app" target="_blank" rel="noopener">hello@lootsmith.app</a>.</p></div>
+      <select id="setLang" translate="no" aria-label="Language"><option value="en">English</option><option value="ru">Русский (бета)</option></select></label>
     <div class="srow col" data-desk><div><span class="sl">Display size</span><p>Text, pictures and the in-game price check. Go bigger on 4K screens.</p></div>
       <div class="seg" id="setZoom" role="group" aria-label="Display size"></div></div>
     <label class="srow"><div><span class="sl">Ember animation</span><p>The drifting embers in the title bar. They already pause while you play.</p></div>
@@ -1012,7 +1014,7 @@
   <form method="dialog"><button>Close</button></form>
 </dialog>
 <dialog id="dlgMenu">
-  <h3 style="margin-top:0;color:var(--gold)">More</h3>
+  <h3 style="margin-top:0;color:var(--gold)" data-say="More…">More</h3>
   <p><button id="dl">Download .filter file</button> <button id="exp">Back up my settings</button> <button id="imp">Restore a backup…</button></p>
   <p><button id="shareCopy">Copy a share code</button> <button id="shareOpen">Load a share code…</button> <span class="hint">Send your filter to a friend: they paste the code into their Lootsmith.</span></p>
   <div id="shareBox" hidden><textarea id="shareIn" rows="3" placeholder="Paste a share code (it starts with LS1:)" aria-label="Share code" style="height:auto"></textarea>
@@ -1118,6 +1120,8 @@ const WEB_FILES = { iteminfo: 'data/iteminfo.json', history: 'data/history.json'
 const GET_APP = 'needs the desktop app. <a href="../#download">Get Lootsmith for Windows</a>, it\'s free.';
 if (WEB) { document.documentElement.classList.add('web');
   addEventListener('DOMContentLoaded', () => document.body.insertAdjacentHTML('afterbegin', '<div class="webbar"><a href="../">← lootsmith.app</a><span>You\'re using the browser version. The app adds price checks and keeps your filter updated by itself.</span><a class="getapp" href="../#download">Download the app</a></div>')); }
+if (window.Lang && !localStorage.getItem('lootsmith.betaSeen')) addEventListener('DOMContentLoaded', () => { document.body.insertAdjacentHTML('afterbegin', '<div class="webbar beta"><span>The Russian version is a beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app" target="_blank" rel="noopener">hello@lootsmith.app</a>.</span><button>Got it</button></div>');
+  const bar = document.querySelector('.webbar.beta'); bar.querySelector('button').onclick = () => { localStorage.setItem('lootsmith.betaSeen', 1); bar.remove(); }; });
 async function api(p, body, more) {
   if (WEB) { const f = !body && WEB_FILES[p]; if (!f) throw new Error('This needs the desktop app'); const r = await fetch(f); if (!r.ok) throw new Error(r.status); return r.json(); }
   const r = await fetch('/api/' + p, { method: body ? 'POST' : 'GET', headers: { 'x-lootsmith-token': TOKEN, 'content-type': 'application/json' }, body: body && JSON.stringify(body), ...more });
@@ -1129,6 +1133,7 @@ const previewArea = () => ({ camp: 30, early: 68, late: 80 })[$('#previewAt').va
 const hiddenNow = it => Core.isHidden(profile, it, previewArea());
 const BEAM = { Red:'#ff3a3a', Yellow:'#ffe23a', Blue:'#3a9aff', Green:'#3aee5a', White:'#ffffff', Pink:'#ff66cc', Orange:'#ff9a3a', Purple:'#aa55ff', Brown:'#b06a30', Cyan:'#3aeeee', Grey:'#999' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const seek = l => [].concat(l).map(window.Lang ? Lang.both : String).join(' ').toLowerCase(); // what a search box looks through: the English words and, in another language, those too
 const css = c => c ? `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(2)})` : 'transparent';
 const toHex = c => '#' + c.slice(0, 3).map(n => n.toString(16).padStart(2, '0')).join('');
 const fromHex = (h, a = 255) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).concat(a);
@@ -1265,9 +1270,9 @@ const ownChips = t => Object.keys(own()).filter(n => own()[n] === t).map(n => na
 function renderResults() {
   const term = $('#search').value.trim().toLowerCase(), box = $('#results');
   if (term.length < 2) { box.innerHTML = ''; $('#findHint').textContent = 'Type a name, then drag an item into any tier (or click it).'; return; }
-  const all = db.all.filter(i => i.kind !== 'unique' && i.name.toLowerCase().includes(term)), listed = all.slice(0, 40);
+  const all = db.all.filter(i => i.kind !== 'unique' && seek(i.name).includes(term)), listed = all.slice(0, 40);
   const onBoard = new Set(db.all.filter(i => !i.kind).map(i => i.name));
-  const names = [...gameNames].filter(n => n.toLowerCase().includes(term) && !onBoard.has(n)).sort((a, b) => a.length - b.length || a.localeCompare(b)), more = names.splice(40).length + all.length - listed.length;
+  const names = [...gameNames].filter(n => seek(n).includes(term) && !onBoard.has(n)).sort((a, b) => a.length - b.length || a.localeCompare(b)), more = names.splice(40).length + all.length - listed.length;
   box.innerHTML = listed.map(chip).join('') + names.map(n => nameChip(n, false)).join('');
   $('#findHint').textContent = listed.length + names.length ? `${listed.length + names.length + more} found${more ? `, showing ${listed.length + names.length}: type more of the name` : ''}. Drag one into any tier, or click it.` : `Nothing called "${$('#search').value.trim()}". Try part of the name.`;
 }
@@ -1331,12 +1336,12 @@ const itemInfo = () => INFO || (INFO = api('iteminfo').catch(() => ({})).then(j 
 // Game keywords in item text: the word forms the game marks ("Ignited" -> Ignite) and what each keyword means, from the item data.
 let KW = null, kwRe = null;
 function kwLoad(inf) {
-  const k = inf?.__kw; if (!k?.alias || KW === k) return; KW = k;
-  const forms = Object.keys(k.alias).filter(f => /^[A-Z][A-Za-z -]+$/.test(f)).sort((a, b) => b.length - a.length);
-  kwRe = forms.length ? new RegExp('\\b(' + forms.join('|') + ')\\b', 'g') : null;
+  const k = inf?.__kw; if (!k?.alias || KW === k) return; KW = k; if (window.LANG_GAME) Object.assign(k.alias, LANG_GAME.marks);
+  const forms = Object.keys(k.alias).filter(f => /^([A-Z][A-Za-z -]+|[а-яё -]+)$/i.test(f) && !/^[a-z]/.test(f) && (!/[а-яё]/i.test(f) || k.def[k.alias[f]])).sort((a, b) => b.length - a.length);
+  kwRe = forms.length ? new RegExp('(?<![\\wа-яё])(' + forms.join('|') + ')(?![\\wа-яё])', 'g') : null;
 }
 // Escapes the text, then marks its keywords. Words only (no HTML in a word form), so it never breaks the escaped text.
-const kwHtml = t => { const h = esc(t); return kwRe ? h.replace(kwRe, m => `<span class="kw" data-kw="${esc(KW.alias[m])}">${m}</span>`) : h; };
+const kwHtml = t => { const h = esc(window.Lang ? Lang.T(t) : t); return kwRe ? h.replace(kwRe, m => `<span class="kw" data-kw="${esc(KW.alias[m])}">${m}</span>`) : h; };
 const kwDef = t => `<b>${esc(t)}</b>${esc(KW?.def?.[t] || '')}`;
 // Hover a keyword for the game's explanation: on cards on the page, and on an item card once Shift has pinned it.
 document.addEventListener('mouseover', e => { const k = e.target.closest?.('.kw'), box = $('#kwtip'); if (box.classList.contains('pinned')) return;
@@ -1725,7 +1730,7 @@ function renderMarket() {
   $('#mcatlist').innerHTML = cats.map(c => (c.group !== lastGroup ? `<div class="mgroup">${esc(lastGroup = c.group)}</div>` : '') +
     `<button class="${c.name === mcat && !term ? 'on' : ''}" data-mcat="${esc(c.name)}">${catPic(c)}<span>${esc(c.name)}</span> <small>${c.live && !uniqueList ? '' : c.items.length}</small></button>`).join('');
   const cur = cats.find(c => c.name === mcat) || cats[0];
-  let rows = term ? cats.flatMap(c => c.items.map(i => ({ ...i, mc: c }))).filter(i => i.name.toLowerCase().includes(term) || (i.base || '').toLowerCase().includes(term)) : cur.items.map(i => ({ ...i, mc: cur }));
+  let rows = term ? cats.flatMap(c => c.items.map(i => ({ ...i, mc: c }))).filter(i => seek([i.name, i.base || '']).includes(term)) : cur.items.map(i => ({ ...i, mc: cur }));
   if (term) rows = rows.filter((i, n, a) => !i.mc.live || !a.some(j => !j.mc.live && j.name === i.name)); // priced rows win over the plain live list
   const live = !term && cur.live, uq = !term && cur.uniques;
   if ((live || term) && !uniqueList) loadUniques();
@@ -1775,8 +1780,8 @@ async function renderGuide() {
     : sort === 'cheap' ? [...rows].sort((p, q) => (p.top ?? Infinity) - (q.top ?? Infinity) || p.b.localeCompare(q.b))
     : rows;
   // Search: bases or uniques whose name contains the text move to the top, outlined.
-  const term = $('#gSearch').value.trim().toLowerCase(), hit = r => term && (r.b.toLowerCase().includes(term) || r.us.some(x => x.n.toLowerCase().includes(term)));
-  const hits = list.filter(hit), others = term ? list.filter(r => !hit(r)) : list, freshHits = term ? fresh.filter(x => (x.name + ' ' + x.base).toLowerCase().includes(term)) : [];
+  const term = $('#gSearch').value.trim().toLowerCase(), hit = r => term && seek([r.b, ...r.us.map(x => x.n)]).includes(term);
+  const hits = list.filter(hit), others = term ? list.filter(r => !hit(r)) : list, freshHits = term ? fresh.filter(x => seek([x.name, x.base]).includes(term)) : [];
   let html = term ? `<h3>Matches<small>${hits.length + freshHits.length ? (hits.length + freshHits.length) + ' for “' + esc(term) + '”' : 'nothing matches “' + esc(term) + '”'}</small></h3>` +
     (hits.map(block).join('') + freshHits.map(freshBlock).join('')).replace(/<div class="gb(?=[ "])/g, '<div class="gb hit') : '';
   if (sort === 'value') { const hot = others.filter(sought), rest = others.filter(r => !sought(r));
@@ -1807,7 +1812,7 @@ function renderAnoints() {
   $('#aEmo').innerHTML = [...info].sort((p, q) => (p.ex ?? Infinity) - (q.ex ?? Infinity) || p.i - q.i).map(e => `<button data-emo="${e.i}" aria-pressed="${anointPick.has(e.i)}" title="${esc(e.n)}"><b class="sk">${pic(e)}</b><span>${esc(emoShort(e.n))}<small>${e.ex != null ? priceHtml(e.ex) : 'not priced'}</small></span></button>`).join('');
   const cost = r => r[1].some(i => info[i].ex == null) ? null : r[1].reduce((t, i) => t + info[i].ex, 0);
   const term = $('#aSearch').value.trim().toLowerCase();
-  const rows = A.rows.filter(r => (!anointOnly || r[3]) && [...anointPick].every(i => r[1].includes(i)) && (!term || (r[0] + ' ' + r[2].join(' ')).toLowerCase().includes(term)))
+  const rows = A.rows.filter(r => (!anointOnly || r[3]) && [...anointPick].every(i => r[1].includes(i)) && (!term || seek([r[0], ...r[2]]).includes(term)))
     .map(r => ({ r, c: cost(r) }));
   rows.sort(anointSort === 'az' ? (p, q) => p.r[0].localeCompare(q.r[0])
     : anointSort === 'dear' ? (p, q) => (q.c ?? -1) - (p.c ?? -1) || p.r[0].localeCompare(q.r[0])
@@ -1840,7 +1845,7 @@ async function renderSockets() {
   if (!all.length) { $('#sBody').innerHTML = '<p class="hint">The socket finder is being prepared. It appears after Lootsmith\'s next refresh, usually within a few minutes.</p>'; return; }
   const rows = all.map(([n, v]) => {
     let secs = v.aug.filter(([slot]) => !gear || gear.test(slot)); // [slot, lines, bonded]
-    if (term && !n.toLowerCase().includes(term)) secs = secs.filter(([, l, b]) => [...l, ...b].join(' ').toLowerCase().includes(term));
+    if (term && !seek(n).includes(term)) secs = secs.filter(([, l, b]) => seek([...l, ...b]).includes(term));
     return { n, secs, ex: priced[n]?.ex ?? null, icon: priced[n]?.icon };
   }).filter(r => r.secs.length);
   rows.sort(socketSort === 'az' ? (p, q) => p.n.localeCompare(q.n)
@@ -1873,7 +1878,7 @@ async function renderUniquesGuide() {
   if (sel.options.length < 2) sel.insertAdjacentHTML('beforeend', [...new Set(U.map(u => u.cat).filter(Boolean))].sort().map(c => `<option>${esc(c)}</option>`).join(''));
   const term = $('#uSearch').value.trim().toLowerCase(), lvl = +$('#uLvl').value || 0, cap = uqCap * (db.divine || 0), slot = sel.value;
   const rows = U.filter(u => (!slot || u.cat === slot) && (!cap || (u.ex != null && u.ex <= cap)) && (!lvl || (u.lvl || 0) <= lvl)
-    && (!term || [u.name, u.base, ...(u.mods || [])].join(' ').toLowerCase().includes(term))).map(u => ({ ...u, n: u.name })).sort(byPrice(uqSort));
+    && (!term || seek([u.name, u.base, ...(u.mods || [])]).includes(term))).map(u => ({ ...u, n: u.name })).sort(byPrice(uqSort));
   const card = u => `<div class="ar"><div class="ah">${u.icon ? `<img class="tall" src="${esc(u.icon)}" alt="" loading="lazy">` : ''}${dbLink(u.n)}</div>` +
     `<div class="ak">${esc(u.base || '')}${u.cat && u.cat !== u.base ? ' · ' + esc(u.cat) : ''}${u.lvl ? ' · Level ' + u.lvl : ''}</div><div class="sep"></div>` +
     `<div class="as">${(u.mods || []).map(t => kwHtml(t).replace(/\n/g, '<br>')).join('<br>') || '<span class="hint">No details yet</span>'}</div>` +
@@ -1925,7 +1930,7 @@ async function renderCrafting() {
   const inf = await itemInfo(), alloys = (await modList())?.craft.alloys, term = $('#cSearch').value.trim().toLowerCase();
   const priced = {}; for (const c of marketCats()) for (const it of c.items) priced[it.name] = it;
   const all = craftCards(inf, n => ({ n, ex: priced[n]?.ex ?? null, icon: priced[n]?.icon }), (marketCats().find(c => c.name === 'Currency')?.items || []).map(i => i.name), alloys);
-  const has = (...t) => !term || t.join(' ').toLowerCase().includes(term), sort = byPrice(crSort), px = r => `<span class="px">${r.ex != null ? priceHtml(r.ex) : '—'}</span>`;
+  const has = (...t) => !term || seek(t).includes(term), sort = byPrice(crSort), px = r => `<span class="px">${r.ex != null ? priceHtml(r.ex) : '—'}</span>`;
   const rows = all.map(c => has(c.n, c.what, c.d, c.note) ? c : { ...c, gear: c.gear.filter(g => has(...g)), om: c.om.filter(o => has(o.n, o.d)), part: true }).filter(c => !c.part || c.gear.length || c.om.length);
   const card = r => `<div class="ar"><div class="ah">${r.icon ? `<img src="${esc(r.icon)}" alt="" loading="lazy">` : ''}${r.group ? esc(r.n) : dbLink(r.n)}</div>${r.what ? `<div class="ak">${esc(r.what)}</div>` : ''}${r.d || r.what ? '<div class="sep"></div>' : ''}${r.d ? `<div class="as">${kwHtml(r.d)}</div>` : ''}` +
     r.gear.map(([g, t]) => `<div class="sl">${esc(g)}</div><div class="as">${kwHtml(t).replace(/\n/g, '<br>')}</div>`).join('') + (r.note ? `<p class="hint">${esc(r.note)}</p>` : '') +
@@ -2193,7 +2198,7 @@ async function renderOdds(p, part) { // part: only the ways and the result, so w
   if (mine && document.activeElement === document.body) { const x = box.querySelector(mine); if (x) { x.focus({ preventScroll: true }); if (/^od(White|Find)$/.test(x.id)) { x.value = typed; x.setSelectionRange(caret, caret); } } }
 }
 function odListFill(p, kinds = Craft.kinds(p, odItem(p)), wants = odWants(p)) {
-  const words = odFind.toLowerCase().split(/\s+/).filter(Boolean), l = kinds.filter(k => odFits(p, k, wants) && words.every(w => k.text.toLowerCase().includes(w))).sort((a, b) => a.slot.localeCompare(b.slot) || simName(a.text).localeCompare(simName(b.text)));
+  const words = odFind.toLowerCase().split(/\s+/).filter(Boolean), l = kinds.filter(k => odFits(p, k, wants) && words.every(w => seek(k.text).includes(w))).sort((a, b) => a.slot.localeCompare(b.slot) || simName(a.text).localeCompare(simName(b.text)));
   $('#odList').innerHTML = l.map(k => `<button data-odadd="${esc(odKey(k))}"><span class="${k.slot}">${oneLine(k.text)}</span></button>`).join('') || `<p class="hint">${words.length ? 'Nothing matches, or there is no room for it next to the others.' : 'No room for more.'}</p>`;
 }
 // Something changed: the ways it matters for have to be tried again
@@ -2256,7 +2261,7 @@ function simStash(p, inf, priced) {
   if (simTab === 'quality') return wrap('Rings and amulets', T.filter(n => /Catalyst$/.test(n) && !/^Refined/.test(n))) + wrap('Jewels', T.filter(n => /^Refined/.test(n))) + wrap('Weapons and armour', ["Armourer's Scrap", "Blacksmith's Whetstone", "Arcanist's Etcher"]) + wrap('Life and mana flasks', ["Glassblower's Bauble"]) + wrap('Past the maximum', T.filter(n => /Infuser$/.test(n))) + '<p class="hint" style="margin-top:6px">For items at full quality: up to 10% more, but each use can corrupt the item. How often isn’t published.</p>';
   if (simTab === 'marks') return '<p class="hint">Click a material, then click the modifier you want to replace. Mark as many as you like, then reforge them all at once at the Reforging Bench.</p>' + head(['Normal', 'Greater', 'Perfect']) + [['Weapons, quivers', 'Crimson Iron', 'Sanguine Iron', 'Sovereign Iron'], ['Armour, belts', 'Scarlet Hide', 'Incurable Hide', 'Undying Hide'], ['Amulets, rings', 'Vermilion Gold', 'Auric Gold', 'Eternal Gold'], ['Jewels', 'Raw Bloodstone', null, null]].map(([l, ...x]) => row(l, x)).join('') +
     '<h5>Not in the simulator</h5><p class="hint"><b>Bloodvials</b> put one Bloodmark in place of a suffix. The Reforging Bench turns it into a Bloodforged modifier. Which ones and how often isn’t published.</p><p class="hint"><b>Runeforging</b> adds Runic Ward to armour at the Verisium Anvil. To craft on one, pick a Runeforged base.</p>';
-  const cls = sim?.item.cls, word = simRune.toLowerCase(), l = Object.keys(inf).filter(n => inf[n].aug && n !== 'Legacy of Kingsguard' && (!cls || inf[n].aug.some(a => Craft.gearFits(a[0], cls))) && (n + ' ' + inf[n].aug.filter(a => !cls || Craft.gearFits(a[0], cls)).flatMap(a => a[1]).join(' ')).toLowerCase().includes(word)).sort((a, b) => (priced[b]?.ex || 0) - (priced[a]?.ex || 0));
+  const cls = sim?.item.cls, word = simRune.toLowerCase(), l = Object.keys(inf).filter(n => inf[n].aug && n !== 'Legacy of Kingsguard' && (!cls || inf[n].aug.some(a => Craft.gearFits(a[0], cls))) && seek([n, ...inf[n].aug.filter(a => !cls || Craft.gearFits(a[0], cls)).flatMap(a => a[1])]).includes(word)).sort((a, b) => (priced[b]?.ex || 0) - (priced[a]?.ex || 0));
   return `<input type="search" id="simRune" placeholder="Find a rune or what it does…" aria-label="Find a rune, soul core or idol" value="${esc(simRune)}"><p class="hint">${sim && !Craft.socketsMost(sim.item) && !sim.item.sockets?.length ? 'This kind of item can’t have sockets.' : `${l.length} fit${sim ? ' this item' : ''}. They need a socket: add one with an Artificer’s Orb.`}</p><div class="st-w">${l.map(tile).join('')}</div>`;
 }
 // The Liquid Emotions that work on this jewel. They take the place of the alloys, which never fit one.
@@ -2302,7 +2307,7 @@ async function renderSim(done) {
 }
 const SIM_SKIP = /^Golden (Blade|Visage|Bracers|Greaves|Plate|Shield)$/; // prize items, not normal drops
 function simBases(p, inf) {
-  const words = $('#simFind').value.toLowerCase().split(/\s+/).filter(Boolean), list = Object.keys(p.bases).filter(b => p.bases[b][1] === simCls && db.artOf(b) && !SIM_SKIP.test(b) && words.every(w => b.toLowerCase().includes(w)));
+  const words = $('#simFind').value.toLowerCase().split(/\s+/).filter(Boolean), list = Object.keys(p.bases).filter(b => p.bases[b][1] === simCls && db.artOf(b) && !SIM_SKIP.test(b) && words.every(w => seek(b).includes(w)));
   list.sort((a, b) => (inf[b]?.req?.[0] || 0) - (inf[a]?.req?.[0] || 0) || a.localeCompare(b)); // the highest bases first
   $('#simBases').innerHTML = list.flatMap(b => simImps(inf[b]).map((l, k, all) => `<button data-simbase="${esc(b)}" data-imp="${k}">${simArt(b)}<span>${esc(b)}${inf[b]?.req?.[0] ? `<small> level ${inf[b].req[0]}</small>` : ''}${all.length > 1 ? `<br><small>${oneLine(l.join('\n'))}</small>` : ''}</span></button>`)).join('') || '<p class="hint">No base matches.</p>';
 }
@@ -2512,7 +2517,7 @@ async function renderCharacter() {
   let r; try { r = await api('journal' + (charName ? '?char=' + encodeURIComponent(charName) : '')); } catch (e) { if (turn === charTurn) $('#charView').innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
   if (turn !== charTurn) return;
   if (r.none) { $('#charView').innerHTML = '<p class="hint">Lootsmith couldn’t find Path of Exile 2’s game log (the file logs\\Client.txt in the game’s folder). Start the game once with this PC’s Steam or standalone client, then come back here.</p>'; return; }
-  if (!r.character) { $('#charView').innerHTML = '<p class="hint">The game log was found, but no character in it yet. Log in to a character and level up once, then come back here. (The log has to be in English: set Path of Exile 2’s language to English.)</p>'; return; }
+  if (!r.character) { $('#charView').innerHTML = '<p class="hint">The game log was found, but no character in it yet. Log in to a character and level up once, then come back here. (Lootsmith can read the log in English or Russian.)</p>'; return; }
   setHtml($('#charPick'), r.characters.map(c => `<option value="${esc(c.name)}" ${c.name === r.character.name ? 'selected' : ''}>${esc(c.name)}, level ${c.level} ${esc(c.cls)}</option>`).join(''));
   const c = r.character, m = r.maps, se = r.session, t = r.totals, maxLv = Math.max(...r.perLevel.map(l => l.time), 1);
   const groups = PLACE_GROUPS.map(([name, col, test]) => ({ name, col, time: r.places.filter(p => test(p.place)).reduce((n, p) => n + p.time, 0) })).filter(g => g.time > 0);
@@ -2620,7 +2625,7 @@ async function saveSettings(patch) {
   catch (e) { $('#hotkeyMsg').textContent = e.message; return false; }
 }
 async function renderSettings() {
-  $('#setPName').value = profile.pName || '';
+  $('#setLang').value = window.Lang ? 'ru' : 'en'; $('#setPName').value = profile.pName || '';
   $('#setEmbers').checked = localStorage.getItem('lootsmith.embers') !== 'off';
   $('#setPerChar').checked = profile.perChar; $('#setPerChar').disabled = !TOKEN;
   $('#setAfk').checked = settings.afkScreen !== false; $('#setAfk').disabled = !window.lootsmith; $('#setKeySound').checked = settings.keySound !== false; $('#setKeySound').disabled = !window.lootsmith; $('#setSimilar').checked = settings.similar !== false; $('#setAutoUpd').checked = settings.autoUpdate !== false;
@@ -2669,6 +2674,7 @@ for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('click', e => { if (downOutside && e.target === d && outside(d, e)) d.close(); downOutside = false; });
 }
 $('#setZoom').onclick = e => { const b = e.target.closest('[data-zoom]'); if (b) saveSettings({ zoom: +b.dataset.zoom }); };
+$('#setLang').onchange = async e => { const lang = e.target.value; if (WEB) try { localStorage.setItem('lootsmith.lang', lang); } catch {} else if (!await saveSettings({ lang })) return; location.reload(); };
 $('#setLeague').onchange = async e => { await saveSettings({ league: e.target.value || null }); toast('Loading prices for ' + (e.target.value || 'the current league') + '…', 4000); };
 $('#openHelp').onclick = () => { dlgSettings.close(); LootsmithHelp.open(); };
 const stopCapture = () => { capturing = false; for (const box of Object.keys(KEY_BOX)) $(box).classList.remove('listening'); $('#hotkeyMsg').textContent = ''; };

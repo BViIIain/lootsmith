@@ -16,7 +16,7 @@ let fgStarted = 0, server, main, overlay, afkWin, hook, fg, tray, quitting = fal
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const POE_TITLE = 'Path of Exile'; // the game window's title starts with this
 // Only these sites open in your browser from the app; everything else is blocked.
-const SAFE_LINK = /^https:\/\/((www\.pathofexile\.com|www\.poe2wiki\.net|poe2db\.tw)\/|lootsmith\.app\/(policy\.html|LICENSE\.txt|THIRD-PARTY-NOTICES\.txt)$|ko-fi\.com\/bvillain$|github\.com\/BViIIain\/lootsmith-releases\/issues\/new\?)/; // + Ko-fi and the feedback forms
+const SAFE_LINK = /^mailto:hello@lootsmith\.app$|^https:\/\/((www\.pathofexile\.com|www\.poe2wiki\.net|poe2db\.tw)\/|lootsmith\.app\/(policy\.html|LICENSE\.txt|THIRD-PARTY-NOTICES\.txt)$|ko-fi\.com\/bvillain$|github\.com\/BViIIain\/lootsmith-releases\/issues\/new\?)/; // + Ko-fi and the feedback forms
 
 function guard(win) {
   win.webContents.setWindowOpenHandler(({ url }) => { const c = cardWindow(win, url); if (c) return c; if (SAFE_LINK.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -163,7 +163,7 @@ function onHookKey(e) {
 }
 // Text on the clipboard, or '' (works whether clipboard.readText answers directly or with a promise).
 const readClip = async () => { const t = await clipboard.readText(); return typeof t === 'string' ? t : ''; };
-const isItem = t => /^\uFEFF?\s*(Item Class|Rarity): /.test(t); // a stray BOM or blank line first is fine
+const isItem = t => /^\uFEFF?\s*(Item Class|Rarity|Класс предмета|Редкость): /.test(t); // a stray BOM or blank line first is fine
 let missed = null; // where the mouse was and when, if the last press copied nothing
 async function priceCheck(how, kind = 'price') {
   if (busy) return; busy = true;
@@ -270,12 +270,13 @@ function createWindows() {
   main.on('close', e => {
     if (quitting) return;
     e.preventDefault(); closeCards(main); main.hide();
-    if (!toldAboutTray && tray) { toldAboutTray = true; tray.displayBalloon({ iconType: 'info', title: 'Lootsmith is still running', content: `${keyName()} price checks keep working in game. Right-click the Lootsmith icon here to quit.` }); }
+    if (!toldAboutTray && tray) { toldAboutTray = true; tray.displayBalloon({ iconType: 'info', title: server.say('Lootsmith is still running'), content: server.say(`${keyName()} price checks keep working in game. Right-click the Lootsmith icon here to quit.`) }); }
   });
   tray = new Tray(icon);
-  const tip = () => tray.setToolTip(`Lootsmith: hover an item in game and press ${keyName()}`);
-  tip(); server.onSettings(tip);
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Lootsmith', click: showMain }, { type: 'separator' }, { label: 'Quit Lootsmith', click: () => { quitting = true; app.quit(); } }]));
+  const tip = () => tray.setToolTip(server.say(`Lootsmith: hover an item in game and press ${keyName()}`));
+  const menu = () => tray.setContextMenu(Menu.buildFromTemplate([{ label: server.say('Open Lootsmith'), click: showMain }, { type: 'separator' }, { label: server.say('Quit Lootsmith'), click: () => { quitting = true; app.quit(); } }]));
+  tip(); menu(); server.onSettings(tip);
+  let langWas = server.settings().lang; server.onSettings(() => { const l = server.settings().lang; if (l === langWas) return; langWas = l; menu(); overlay.reload(); afkWin.reload(); }); // the main window reloads itself
   tray.on('click', showMain);
   main.loadURL(server.APP_URL);
 
@@ -350,9 +351,9 @@ async function askToRestart() {
   if (asking || updateState.status !== 'ready') return;
   if (gameInFront) return setTimeout(askToRestart, 30 * 1000); // not mid-game
   asking = true;
-  const { response } = await dialog.showMessageBox(main && main.isVisible() ? main : null, { type: 'info', title: 'Lootsmith update',
-    message: `Lootsmith ${updateState.version} is ready to install`, detail: 'Restart now to update, or choose Later and it installs the next time Lootsmith closes.',
-    buttons: ['Restart now', 'Later'], defaultId: 0, cancelId: 1 });
+  const { response } = await dialog.showMessageBox(main && main.isVisible() ? main : null, { type: 'info', title: server.say('Lootsmith update'),
+    message: server.say(`Lootsmith ${updateState.version} is ready to install`), detail: server.say('Restart now to update, or choose Later and it installs the next time Lootsmith closes.'),
+    buttons: [server.say('Restart now'), server.say('Later')], defaultId: 0, cancelId: 1 });
   asking = false;
   if (response === 0) installUpdate();
 }

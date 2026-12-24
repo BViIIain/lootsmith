@@ -11,12 +11,12 @@ const { exec } = require('child_process');
 const { refresh, readOld, dataFile, readHistory, leagueList, INFO_FILE, infoStale, ANOINTS_FILE, ESSENCES_FILE } = require('./update-prices.js');
 const pc = require('./pricecheck.js');
 const exchange = require('./exchange.js');
-const { createJournal, said, LEVEL_UP, JOINED } = require('./journal.js');
+const { createJournal, said, LEVEL_UP, JOINED, heroClass } = require('./journal.js');
 const mygear = require('./mygear.js');
 
 const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
 const TOKEN = crypto.randomBytes(16).toString('hex');
-const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/lang.js': 'lang.js', '/lang/ru.js': 'lang/ru.js', '/lang/ru-game.js': 'lang/ru-game.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
 const REFRESH_MS = 15 * 60 * 1000; // market refresh; unchanged data costs almost nothing (see update-prices.js)
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -41,7 +41,7 @@ const PREFS_SCRIPT = prefs => `<script>(() => { const P = ${JSON.stringify(prefs
   addEventListener('pagehide', () => { if (t) send(); });
   if (!Object.keys(P).length) t = setTimeout(send, 2000); // first start with this version: copy what this window already remembers
 })();</script>`;
-const DEFAULT_SETTINGS = { zoom: 1, league: null, afkScreen: true, keySound: true, similar: true, autoUpdate: true, gearHotkey: null, mineHotkey: null, panelAt: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
+const DEFAULT_SETTINGS = { zoom: 1, lang: 'en', league: null, afkScreen: true, keySound: true, similar: true, autoUpdate: true, gearHotkey: null, mineHotkey: null, panelAt: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
 const HOTKEY_KEYS = /^([A-Z0-9]|F([1-9]|1[0-2]))$/;
 let settings = (() => { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { return { ...DEFAULT_SETTINGS }; } })();
 try { settings.hotkey = checkHotkey(settings.hotkey); } catch { settings.hotkey = DEFAULT_SETTINGS.hotkey; } // a saved key that isn't allowed goes back to Ctrl+D
@@ -66,9 +66,13 @@ function checkHotkey(h) {
   if (k.ctrl && !k.alt && ['C', 'V', 'X', 'A', 'Z'].includes(k.key)) throw new Error('Ctrl+' + k.key + ' is needed for copying and pasting. Pick another key.');
   return k;
 }
+const LANG_TAGS = '<script src="/lang/ru-game.js"></script><script src="/lang/ru.js"></script><script src="/lang.js"></script><script>Lang.start("ru")</script>';
+// The same for the texts Windows shows (tray, update question)
+let ruWords; const say = s => settings.lang !== 'ru' ? s : (ruWords ??= require('./lang.js').make(require('./lang/ru-game.js').LANG_GAME, require('./lang/ru.js').LANG_UI)).T(s);
 function setSettings(patch) {
   const next = { ...settings };
   if (patch.zoom !== undefined) { const z = Number(patch.zoom); if (!(z >= 0.6 && z <= 2.5)) throw new Error('bad size'); next.zoom = Math.round(z * 100) / 100; }
+  if (patch.lang !== undefined) { if (!['en', 'ru'].includes(patch.lang)) throw new Error('bad language'); next.lang = patch.lang; }
   if (patch.hotkey !== undefined) next.hotkey = patch.hotkey === null ? DEFAULT_SETTINGS.hotkey : checkHotkey(patch.hotkey);
   if (patch.gearHotkey !== undefined) next.gearHotkey = patch.gearHotkey === null ? null : checkHotkey(patch.gearHotkey);
   if (patch.mineHotkey !== undefined) next.mineHotkey = patch.mineHotkey === null ? null : checkHotkey(patch.mineHotkey);
@@ -149,7 +153,7 @@ function readPlayer() {
       const l = lines[i];
       // e.g. "[INFO Client 29736] : Exile_Name (Warrior) is now level 29"
       const m1 = !lvl && said(l).match(LEVEL_UP);
-      if (m1 && !friends.has(m1[1])) lvl = { name: m1[1], cls: m1[2], level: +m1[3] };
+      if (m1 && !friends.has(m1[1])) lvl = { name: m1[1], cls: heroClass(m1[2]), level: +m1[3] };
       // e.g. 'Generating level 28 area "G2_8" with seed 3801279260' (towns and hideouts don't count)
       const m2 = !area && said(l).match(/^Generating level (\d+) area "([^"]+)"/);
       if (m2 && !/town|hideout/i.test(m2[2])) area = { areaLevel: +m2[1], areaId: m2[2], at: l.slice(0, 19) };
@@ -356,7 +360,7 @@ const server = http.createServer(async (req, res) => {
       const fetched = { 'anoints.js': ANOINTS_FILE, 'essences.js': ESSENCES_FILE }[STATIC[url.pathname]];
       let body = fs.readFileSync(STATIC[url.pathname] === 'data.js' ? dataFile() : fetched && fs.existsSync(fetched) ? fetched : path.join(__dirname, STATIC[url.pathname]));
       if (STATIC[url.pathname].endsWith('.html')) body = body.toString('utf8').replace('<!--TOKEN-->', () => `<meta name="lootsmith-token" content="${TOKEN}">` +
-        PREFS_SCRIPT(readPrefs()) + (STATIC[url.pathname] === 'index.html' ? `<script>window.SAVED_PROFILE = ${readProfile().replace(/</g, '\\u003c')};</script>` : ''));
+        PREFS_SCRIPT(readPrefs()) + (STATIC[url.pathname] === 'index.html' ? `<script>window.SAVED_PROFILE = ${readProfile().replace(/</g, '\\u003c')};</script>` : '')).replace('<!--LANG-->', settings.lang === 'ru' ? LANG_TAGS : '');
       return send(res, 200, body, url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.svg') ? 'image/svg+xml' : url.pathname.endsWith('.jpg') ? 'image/jpeg' : 'text/html; charset=utf-8');
     }
     const snd = url.pathname.match(/^\/sounds\/(lootsmith_(?!my_)[a-z_]+\.(mp3|wav))$/);
@@ -460,7 +464,7 @@ async function start({ embedded: inApp = false } = {}) {
 }
 // When you went AFK (seconds), or null: read from the game log, for the AFK screen.
 const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
-module.exports = { server, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, onSettings: f => settingsListeners.push(f) };
+module.exports = { server, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
 if (require.main === module) start().catch(e => {
   if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
   else { log('Could not start:', e.message); process.exit(1); }

@@ -2,7 +2,7 @@
 // straight after a game patch; tools/make-anoints.js uses the same code to refresh the copy shipped with the app.
 // Every result is checked against the trade site's "Allocates ..." list, so a changed page can never replace a good copy.
 const PAGE = 'https://poe2db.tw/us/Liquid_Emotions';
-const strip = h => h.replace(/<[^>]+>/g, '').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const strip = h => h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 
 function parse(s) {
   const onlyAt = s.indexOf('id="LiquidEmotionsOnlyPassives"'), endAt = s.indexOf('id="LiquidEmotions" class="tab-pane');

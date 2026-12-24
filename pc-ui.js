@@ -442,7 +442,7 @@
     const n = Object.keys(want).length, g = n && gearScore(c, want);
     return `<div class="pc-val pc-verdict ${n && c.own.length ? g.cls : ''}" data-verdict>${!n ? `<b>No list yet</b><span>Mark the modifiers you want on ${esc(it.cls)}. Every one you check is then rated by them.</span>`
       : !c.own.length ? `<b>Nothing on it yet</b><span>You want ${n} modifier${n > 1 ? 's' : ''} on ${esc(it.cls)}.</span>`
-      : `<b>${g.word}</b><span>${g.hits} of ${g.most} you want${n > g.most ? `, the most it can hold of the ${n} you marked` : ''}</span>`}</div>`;
+      : `<b data-say="Verdict: ${g.word}">${g.word}</b><span>${g.hits} of ${g.most} you want${n > g.most ? `, the most it can hold of the ${n} you marked` : ''}</span>`}</div>`;
   }
   // the chance of getting it at the tier you accept (0 = any) or better; null when it isn't known
   function chanceAt(m, t) {
@@ -593,7 +593,7 @@
     // both boxes ask for the keyboard only when clicked, and give it back when left; Esc leaves the box, it doesn't close the panel
     const box = (q, show) => { q.addEventListener('mousedown', e => { if (document.activeElement !== q && e.button === 0) { e.preventDefault(); takeKeys(q); } }); q.addEventListener('blur', freeKeys);
       q.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') q.blur(); }); q.addEventListener('input', show); };
-    const hits = (q, t) => q.value.toLowerCase().split(/\s+/).filter(Boolean).every(x => t.toLowerCase().includes(x));
+    const hits = (q, t) => q.value.toLowerCase().split(/\s+/).filter(Boolean).every(x => (window.Lang ? Lang.both(t) : t).toLowerCase().includes(x));
     const add = $('.pc-add input'), ul = $('.pc-add ul');
     const list = () => { const want = mine(), hit = r.all.filter(m => hits(add, m.text)); ul.hidden = false;
       ul.innerHTML = hit.length ? hit.map(m => `<li><i class="${m.slot}">${m.slot}</i><span>${esc(flat(m.text))}</span>${starBtn(m.key in want, m.key, m.of, m.text)}</li>`).join('') : '<p>No modifier matches.</p>'; };
@@ -708,7 +708,7 @@
       <div class="pc-val${dirty ? ' dim' : ''}" data-est>
         ${r.market ? `<div class="vt"><span class="big">${html(est.typical)}</span><span class="pc-tagx high"><i></i>Exchange</span>${unitBtn}</div>
           <div class="sub"><span>each, on the Currency Exchange</span>${r.stackValue ? `<span>your ${r.stack}: <b>${html(r.stackValue)}</b></span>` : ''}</div><div data-trend></div>`
-        : est ? `<div class="vt"><span class="big">${html(est.typical)}</span><span class="pc-tagx ${est.reliability}" title="Reliability: how much there is to go on, and how closely the cheapest prices agree"><i></i>${REL[est.reliability]}</span>${r.autoBroad ? '<span class="pc-tagx broad" title="No close matches, so this used Broad: rolls at least 80% as good as yours, and one modifier may be missing">Broad</span>' : ''}${unitBtn}</div>
+        : est ? `<div class="vt"><span class="big">${html(est.typical)}</span><span class="pc-tagx ${est.reliability}" title="Reliability: how much there is to go on, and how closely the cheapest prices agree"><i></i><span data-say="Reliability: ${REL[est.reliability]}">${REL[est.reliability]}</span></span>${r.autoBroad ? '<span class="pc-tagx broad" title="No close matches, so this used Broad: rolls at least 80% as good as yours, and one modifier may be missing">Broad</span>' : ''}${unitBtn}</div>
           ${strip(r.listings, est)}
           <div class="sub"><span>${est.high > est.low ? `${html(est.low)} – ${html(est.high)}` : 'all at ' + html(est.low)}</span>${est.reliability !== 'low' ? `<span title="Just under the cheapest matching listings, so yours is among the first a buyer sees">Sell fast: <b>${html(listAt(est.low))}</b></span>` : ''}<span><b>${r.about ? 'about ' : ''}${r.total >= 10000 ? '10,000+' : r.total.toLocaleString()}</b> listed${r.cached ? ' · < 5 min ago' : ''}</span></div>${near}
 `
@@ -720,7 +720,7 @@
         ${tileRows.length ? `<div class="pc-rows pc-base">${levels.length ? `<div class="pc-pair">${levels.map(row).join('')}</div>` : ''}${stats.length ? `<div class="pc-grid">${stats.map(row).join('')}</div>` : ''}</div>` : ''}` : ''}
       ${it.trialGuide ? (() => { const x = rows.find(x => x.m.id === 'misc.area_level'); return trialBlock(it, x && val(mins, x.i, x.m.min), x && val(maxes, x.i, x.m.max)); })() : ''}
       ${mainRows.length && !r.market ? `
-        <div class="pc-sec"><span>Modifiers</span><span class="pc-seg"><button data-swap class="${swapMode ? 'on' : ''}" title="When on, click a modifier to replace it with another one in the search">Swap</button></span><span class="seg pc-seg"><button data-mode="close" class="${broad ? '' : 'on'}" title="Rolls at least 90% as good as yours">Close</button><button data-mode="broad" class="${broad ? 'on' : ''}" title="Rolls at least 80% as good as yours, and one of your modifiers may be missing. Never one you swapped in or typed a number for">Broad</button></span></div>
+        <div class="pc-sec"><span>Modifiers</span><span class="pc-seg"><button data-swap class="${swapMode ? 'on' : ''}" title="When on, click a modifier to replace it with another one in the search">Swap</button></span><span class="seg pc-seg"><button data-mode="close" data-say="Close match" class="${broad ? '' : 'on'}" title="Rolls at least 90% as good as yours">Close</button><button data-mode="broad" class="${broad ? 'on' : ''}" title="Rolls at least 80% as good as yours, and one of your modifiers may be missing. Never one you swapped in or typed a number for">Broad</button></span></div>
         <div class="pc-rows">${mainRows.map((x, k) => (k && grp(mainRows[k - 1]) !== grp(x) ? '<i class="pc-split"></i>' : '') + row(x)).join('')}</div>
         ` : ''}
       ${r.market ? '' : `<div class="pc-mores">${hiddenCount && mainRows.length ? `<button class="pc-more" data-more>▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}</button>` : ''}</div>`}
@@ -789,7 +789,7 @@
       list.catch(() => { delete statLists[lk]; }); // a failed answer isn't kept: opening the list again asks again
       const show = async () => { let all; try { all = await list; } catch { ul.innerHTML = '<p>The list could not be loaded. Click the line twice to try again.</p>'; return; }
         const w = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-        const hit = all.filter(e => w.every(x => e.text.toLowerCase().includes(x))).slice(0, 80);
+        const hit = all.filter(e => w.every(x => (window.Lang ? Lang.both(e.text) : e.text).toLowerCase().includes(x))).slice(0, 80);
         ul.innerHTML = (swaps[i] ? '<li class="back" data-back>↶ Back to this item’s own line</li>' : '') + (hit.length ? hit.map(e => `<li data-id="${esc(e.id)}">${esc(e.text)}</li>`).join('') : '<p>No modifier matches.</p>'); };
       q.addEventListener('input', show); q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); p.remove(); freeKeys(); } });
       ul.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; const back = 'back' in li.dataset; p.remove(); freeKeys(); const own = m.own || m.text, now = back ? own : li.textContent, pd = it.mods.findIndex(x => x.id === 'equipment.pdps' && !x.optional); rw.querySelector('.tx').textContent = now;

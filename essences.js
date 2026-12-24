@@ -1,5 +1,6 @@
-// What each essence adds, made by tools/make-anoints.js on 2026-12-18. Row: [essence, what it does, [[gear, effect], ...]]
-window.ESSENCES = [["Essence of Abrasion","Upgrades a Magic item to a Rare item, adding a guaranteed modifier",[["One Handed Melee Weapon or Bow","Adds (10–15) to (18–26) Physical Damage"],
+// What each essence adds, made by tools/make-anoints.js on 2026-12-24. Row: [essence, what it does, [[gear, effect], ...]]
+window.ESSENCES = [["Bloodbound Essence","Removes a random modifier and augments a Rare Martial Weapon with a new guaranteed modifier",[["Martial Weapon","Critical Hits with this weapon inflicts Corrupted Blood onHit equal to (21–27)% of Damage Dealt"]]],
+["Essence of Abrasion","Upgrades a Magic item to a Rare item, adding a guaranteed modifier",[["One Handed Melee Weapon or Bow","Adds (10–15) to (18–26) Physical Damage"],
 ["Two Handed Melee Weapon, Trap or Crossbow","Adds (13–20) to (23–34) Physical Damage"]]],
 ["Essence of Alacrity","Upgrades a Magic item to a Rare item, adding a guaranteed modifier",[["Focus or Wand","(16–18)% increased Cast Speed"],
 ["Staff","(24–28)% increased Cast Speed"]]],
@@ -45,6 +46,7 @@ window.ESSENCES = [["Essence of Abrasion","Upgrades a Magic item to a Rare item,
 ["Essence of the Infinite","Upgrades a Magic item to a Rare item, adding a guaranteed modifier",[["Equipment","+(17–20) to Strength, Dexterity or Intelligence"]]],
 ["Essence of the Mind","Upgrades a Magic item to a Rare item, adding a guaranteed modifier",[["Belt, Boots, Gloves or Helmet","+(65–79) to maximum Mana"],
 ["Jewellery","+(80–89) to maximum Mana"]]],
+["Essence of the Sanguar","Removes a random modifier and augments a Rare Caster Weapon with a new guaranteed modifier",[["Staff or Wand","Empowered Spells inflict Corrupted Blood onHit equal to (20–30)% of Damage Dealt"]]],
 ["Greater Essence of Abrasion","Upgrades a Magic item to a Rare item, adding a guaranteed modifier",[["One Handed Melee Weapon or Bow","Adds (16–24) to (28–42) Physical Damage"],
 ["Two Handed Melee Weapon, Trap or Crossbow","Adds (21–32) to (36–54) Physical Damage"]]],
 ["Greater Essence of Alacrity","Upgrades a Magic item to a Rare item, adding a guaranteed modifier",[["Focus or Wand","(22–24)% increased Cast Speed"],

@@ -4,6 +4,7 @@
 //  - check({ text } | { name, type }): finds the cheapest live listings and an estimate in exalted orbs.
 const fs = require('fs');
 const path = require('path');
+const ru = require('./lang/ru-item.js');
 
 const SITE = 'https://www.pathofexile.com';
 const UA = 'Lootsmith/1.0 (contact: https://github.com/BViIIain/lootsmith-releases/issues)';
@@ -123,6 +124,7 @@ async function leagueFor(preferred) {
 const LOCAL_CLASSES = /bows?|crossbows?|claws?|daggers?|wands?|maces?|sceptres?|staves|staff|quarterstaves|spears?|flails?|axes?|swords?|body armours?|helmets?|gloves|boots|shields?|targes?|bucklers?|foci|talismans?|traps?/i;
 const TAGS = ['implicit', 'rune', 'enchant', 'desecrated', 'fractured', 'crafted', 'sanctum', 'skill'];
 function parseItem(text) {
+  if (ru.isItem(text)) text = ru.toEnglish(text, n => !!modPools().bases[n]); // copied from the Russian game
   const t = String(text || '').replace(/\r/g, '').trim();
   if (!/^Item Class: /m.test(t) || !/^Rarity: /m.test(t)) throw new Error('That is not item text. In game, hover an item and press Ctrl+C.');
   const sections = t.split(/\n-{8}\n?/).map(s => s.split('\n').map(l => l.trim()).filter(Boolean));
@@ -198,7 +200,7 @@ function looksLikeMod(line, sec, item) {
   // e.g. "+25% to Cold Resistance") describe what the item does when used; they are not modifiers.
   if (sec.some(l => /^(Lasts [\d.]+ Seconds?|Consumes \d+ of \d+ Charges|Currently has \d+ Charges?|Recovers )/.test(l))) return false;
   if (line === item.name || line === item.base) return false;
-  return /[a-z]/.test(line) && !line.startsWith('"');
+  return (/[a-z]/.test(line) || sec[0].startsWith('{') && /[а-яё]/.test(line)) && !/^["«]/.test(line); // Russian: a modifier the word list doesn't know, shown as it is
 }
 // Like the trade site's "pseudo" stats and EE2: resistances and life are compared as totals, so a belt with
 // 31% fire + 25% cold matches any belt with 56% total elemental resistance.
