@@ -38,7 +38,7 @@ A copy run this way doesn't update itself. Close the installed Lootsmith first: 
 - **Presses:** the game's own copy keys, once each time you press a Lootsmith key. Nothing else.
 - **Sends:** searches to the official trade site, and requests for public prices, item data and updates. No account, no tracking.
 - **Trade site:** price checks use the same search as the trade website. Grinding Gear Games doesn't document it for apps. Lootsmith keeps to its rate limits and never logs in.
-- **Installer:** it isn't digitally signed yet, so Windows may warn you when you run it.
+- **Installer:** it isn't digitally signed yet, so Windows may warn you when you run it. See the [code signing policy](https://lootsmith.app/policy.html#signing) and [privacy policy](https://lootsmith.app/policy.html#privacy).
 
 ## Bugs and ideas
 Please [open an issue here](https://github.com/BViIIain/lootsmith-releases/issues/new/choose).

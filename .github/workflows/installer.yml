@@ -1,0 +1,22 @@
+# Builds the Windows installer from this public code, on GitHub's own computers. Started by hand; it publishes nothing.
+# Signing: once SignPath accepts the project, add their submit step after "Keep the installer".
+name: Installer
+on: workflow_dispatch
+permissions: { contents: read, actions: read }
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npx electron-builder --win nsis --publish never
+      - name: Fingerprint
+        run: Get-FileHash dist/*.exe | Format-List
+      - name: Keep the installer
+        id: installer
+        uses: actions/upload-artifact@v4
+        with: { name: installer, path: "dist/Lootsmith-Setup-*.exe\ndist/Lootsmith-Setup-*.exe.blockmap\ndist/latest.yml", if-no-files-found: error, retention-days: 14 }
