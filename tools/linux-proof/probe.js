@@ -47,6 +47,8 @@ async function check() {
     // Not emptied: KDE puts the old text back into an empty clipboard. A format that isn't text leaves no text to find.
     const mark = process.env.PROOF_MARK || 'custom';
     if (mark === 'custom') await clipboard.write([new ClipboardItem({ 'web application/x-lootsmith': 'waiting' })]); else clipboard.clear();
+    // the game still hears that it lost the clipboard: copying before it has, it drops its own copy again (every second press failed)
+    await sleep(+(process.env.PROOF_GAP ?? 100));
     const at = Date.now();
     uIOhook.keyToggle(K.Ctrl, 'down'); uIOhook.keyToggle(K.Alt, 'down'); uIOhook.keyTap(K.C);
     setTimeout(() => { uIOhook.keyToggle(K.Alt, 'up'); uIOhook.keyToggle(K.Ctrl, 'up'); }, 10);
