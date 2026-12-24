@@ -95,7 +95,7 @@ function setSettings(patch) {
 // ---------- live data ----------
 // When the game last patched on this PC: Steam and the standalone client update these files before you can play.
 function gameTime() {
-  const f = logFile || logCandidates().find(x => fs.existsSync(x)); if (!f) return 0;
+  const f = clientLog(); if (!f) return 0;
   const dir = path.dirname(path.dirname(f)); let t = 0;
   for (const n of [path.join('Bundles2', '_.index.bin'), 'PathOfExile.exe', 'PathOfExile_x64.exe', 'PathOfExileSteam.exe', 'PathOfExile_x64Steam.exe']) try { t = Math.max(t, fs.statSync(path.join(dir, n)).mtimeMs); } catch {}
   return t;
@@ -139,9 +139,30 @@ function logCandidates() {
   return [...where.games.map(d => path.join(d, 'logs', 'Client.txt')), ...libs.map(l => path.join(l, 'steamapps', 'common', 'Path of Exile 2', 'logs', 'Client.txt')),
     path.join(pf86, 'Grinding Gear Games', 'Path of Exile 2', 'logs', 'Client.txt'), path.join(pf, 'Grinding Gear Games', 'Path of Exile 2', 'logs', 'Client.txt')];
 }
-let logFile, player = null;
+// Old Steam libraries can retain Client.txt after the game moves to another drive.
+function latestClientLog(files) {
+  let newest, modified = -Infinity;
+  for (const file of new Set(files)) {
+    try {
+      const stat = fs.statSync(file);
+      if (stat.isFile() && stat.mtimeMs > modified) { newest = file; modified = stat.mtimeMs; }
+    } catch {} // missing or inaccessible library
+  }
+  return newest;
+}
+
+let logFile, player = null, nextLogCheck = 0;
+function clientLog() {
+  const now = Date.now();
+  if (now >= nextLogCheck || (logFile && !fs.existsSync(logFile))) {
+    logFile = latestClientLog(logCandidates());
+    nextLogCheck = now + 5000;
+  }
+  return logFile;
+}
+
 function readPlayer() {
-  logFile = logFile && fs.existsSync(logFile) ? logFile : logCandidates().find(f => fs.existsSync(f));
+  const logFile = clientLog();
   if (!logFile) return (player = null);
   try {
     const size = fs.statSync(logFile).size, len = Math.min(size, 3 * 1024 * 1024), fd = fs.openSync(logFile, 'r');
@@ -167,7 +188,7 @@ let journal = null, jFile = null, jOffset = 0, jBusy = null;
 function updateJournal() {
   if (jBusy) return jBusy;
   jBusy = (async () => {
-    const f = logFile && fs.existsSync(logFile) ? logFile : logCandidates().find(x => fs.existsSync(x));
+    const f = clientLog();
     if (!f) return null;
     const size = fs.statSync(f).size;
     if (!journal || f !== jFile || size < jOffset) { journal = createJournal(); jFile = f; jOffset = 0; } // first read, or the log was cleared
@@ -464,7 +485,7 @@ async function start({ embedded: inApp = false } = {}) {
 }
 // When you went AFK (seconds), or null: read from the game log, for the AFK screen.
 const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
-module.exports = { server, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
+module.exports = { latestClientLog, server, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
 if (require.main === module) start().catch(e => {
   if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
   else { log('Could not start:', e.message); process.exit(1); }
