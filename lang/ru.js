@@ -2677,6 +2677,8 @@
   "ES": "Энерг. щит",
   "Explicit": "Свойство предмета",
   "Want Lootsmith in your language?": "Нужен Lootsmith на вашем языке?",
+  "It speaks English and Russian so far. Vote for the next one, or add yours if it isn’t on the list.": "Пока он говорит по-английски и по-русски. Проголосуйте за следующий язык или добавьте свой, если его нет в списке.",
+  "Vote for a language": "Проголосовать за язык",
   "New league items": "Предметы новой лиги",
   "Rune · Limited to: {0}": "Руна · Не больше: {0}",
   "Idol · Limited to: {0}": "Идол · Не больше: {0}",
@@ -2710,8 +2712,6 @@
   "Price alerts and live trade listings are in the app": "Оповещения о цене и предложения с торгового сайта есть в приложении",
   "One modifier with several lines, joined here. It takes one slot. Tier 1 is the best": "Одно свойство из нескольких строк, здесь они объединены. Оно занимает одно место. Уровень 1 — лучший",
   "The Russian version is a beta. Found a translation mistake? Write to <1>hello@lootsmith.app</1>.": "Русская версия пока в бета-тестировании. Нашли ошибку в переводе? Напишите нам: <1>hello@lootsmith.app</1>.",
-  "It speaks English and Russian so far. Tell us which one you’d like next.": "Пока он говорит по-английски и по-русски. Напишите, какой язык добавить следующим.",
-  "Suggest a language": "Предложить язык",
-  "Or write to <1>hello@lootsmith.app</1>.": "Или напишите на <1>hello@lootsmith.app</1>.",
-  "The game log was found, but no character in it yet. Log in to a character and level up once, then come back here. (Lootsmith can read the log in English or Russian.)": "Журнал игры найден, но персонажей в нём пока нет. Зайдите в игру персонажем, получите один уровень и вернитесь сюда. (Lootsmith читает журнал на английском и русском языках.)"
+  "The game log was found, but no character in it yet. Log in to a character and level up once, then come back here. (Lootsmith can read the log in English or Russian.)": "Журнал игры найден, но персонажей в нём пока нет. Зайдите в игру персонажем, получите один уровень и вернитесь сюда. (Lootsmith читает журнал на английском и русском языках.)",
+  "Voting is on GitHub and needs a free account. Without one, write to <1>hello@lootsmith.app</1>.": "Голосование проходит на GitHub, для него нужна бесплатная учётная запись. Если её нет, напишите на <1>hello@lootsmith.app</1>."
 };
