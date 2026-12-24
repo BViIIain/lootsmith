@@ -65,7 +65,7 @@ async function ninja(league, log) {
   // (no longer listed) falls back to it too, so its prices don't freeze when a new league starts.
   const ids = (await get(`${API}/economy/leagues`)).map(l => l.id);
   if (!league || !ids.includes(league)) { if (league) log(`${league} has ended: using ${ids[0]}.`); league = ids[0]; }
-  const categories = [];
+  const categories = [], failed = []; // failed: what could not be downloaded this time
   let divine = null, ninjaUnit = null;
   const rates = {}; // trade-site currency id -> exalted orbs, to price live listings
   for (const [type, name] of TYPES) {
@@ -84,11 +84,11 @@ async function ninja(league, log) {
       });
       if (items.length) categories.push({ name, items });
       log(`  ${name}: ${items.length} items`);
-    } catch (e) { log(`  ${name}: skipped (${e.message})`); }
+    } catch (e) { failed.push(name); log(`  ${name}: skipped (${e.message})`); }
   }
   const total = categories.reduce((n, c) => n + c.items.length, 0);
   if (total < 20) throw new Error(`only ${total} items for ${league}`);
-  return { league, divine: divine && +divine.toFixed(1), categories, rates, uniques: await uniques(league, rates, log), ninjaUnit: ninjaUnit || 'exalted' };
+  return { league, divine: divine && +divine.toFixed(1), categories, rates, uniques: await uniques(league, rates, log, failed), ninjaUnit: ninjaUnit || 'exalted', failed };
 }
 
 // Unique items with prices, art and 7-day trends, grouped like PoE Overlay II: Armour, Weapons, Accessories, Flasks, Other.
@@ -96,17 +96,17 @@ const UNIQUE_TYPES = [['UniqueArmours', 'Armour'], ['UniqueWeapons', 'Weapons'],
   ['UniqueJewels', 'Other'], ['UniqueSanctumRelics', 'Other'], ['UniqueTablets', 'Other']];
 const plainText = t => t ? t.replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1').trim() : ''; // "[Tag|Text]" and "[Text]" game markup -> Text
 const modText = list => { const t = (list || []).map(m => plainText(m.text)).filter(Boolean); return t.length ? t : null; };
-async function uniques(league, rates, log) {
+async function uniques(league, rates, log, failed) {
   const out = [];
   for (const [type, group] of UNIQUE_TYPES) {
     try {
       const j = await get(`${API}/economy/stash/current/item/overview?league=${encodeURIComponent(league)}&type=${type}`);
       const toEx = toExalted(j.core).exPer ?? rates[j.core?.primary] ?? null;
-      for (const l of j.lines || []) out.push({ name: l.name, base: l.baseType, icon: l.icon, group, cat: String(l.category || '').replace(/^\[|\]$/g, '').split('|').pop(),
+      for (const l of j.lines || []) out.push({ type, name: l.name, base: l.baseType, icon: l.icon, group, cat: String(l.category || '').replace(/^\[|\]$/g, '').split('|').pop(),
         ex: l.primaryValue != null && toEx ? +(l.primaryValue * toEx).toPrecision(3) : null, chg: l.sparkLine?.totalChange ?? null, spark: l.sparkLine?.data || null, listings: l.listingCount ?? null, corrupted: !!l.corrupted,
         // What the item says in game, for the loot board's hover card.
         lvl: l.levelRequired || null, req: modText(l.requirementModifiers), imp: modText(l.implicitModifiers), mods: modText(l.explicitModifiers), flavour: l.flavourText ? l.flavourText.replace(/\r/g, '') : null });
-    } catch (e) { log(`  ${type}: skipped (${e.message})`); }
+    } catch (e) { failed.push(type); log(`  ${type}: skipped (${e.message})`); }
   }
   log(`  Uniques: ${out.length}`);
   return out;
@@ -257,7 +257,11 @@ async function itemInfo(log = () => {}) {
   for (const [w, what] of Object.entries(WOMBGIFTS)) if (info[w + ' Wombgift']) Object.assign(info[w + ' Wombgift'], { desc: 'Can grow into ' + what + ' on the Genesis Tree',
     use: 'Place this item into the ' + what.replace(/^an? /, '').replace(/ item$/, '').toLowerCase() + ' womb on the Genesis Tree. Right click to retrieve from the Genesis Tree.' });
   try { await wikiText(info); if (Object.values(info.__uniques || {}).some(u => u.ch)) info.__wiki = 1; }
-  catch (e) { log('Item details from the wiki: skipped (' + e.message + ')'); }
+  catch (e) { log('Item details from the wiki: skipped (' + e.message + ')');
+    try { const was = JSON.parse(fs.readFileSync(INFO_FILE, 'utf8')); // keep what the wiki said last time
+      if (Object.values(was.__uniques || {}).some(u => u.ch)) info.__uniques = was.__uniques;
+      for (const [n, o] of Object.entries(info)) if (!n.startsWith('__')) for (const k of ['desc', 'use', 'fl']) if (was[n]?.[k] && !o[k]) o[k] = was[n][k];
+    } catch {} }
   info.__v = INFO_VERSION;
   info.__kw = keywords(kws, mods, augs);
   exchange.writeSafe(INFO_FILE, JSON.stringify(info));
@@ -343,7 +347,7 @@ function gearBlocks(texts) {
   if (!files.every(f => f.length === base.length && f.every((b, i) => b.k === base[i].k && b.c.join('|') === base[i].c.join('|')))) throw new Error('NeverSink strictness files differ in layout');
   return base.map((b, i) => ({ k: b.k, c: b.c, st: files.map(f => f[i].st).join(''), cont: b.cont, type: b.type }))
     // + special bases' item-level variants (e.g. Breach Ring 82+, shown longer than the plain list Lootsmith tiers)
-    .filter(b => !b.cont && (GEAR_SECTIONS.test(b.type) || b.type === 'exoticbases' && b.c.some(c => /^ItemLevel/.test(c))) && b.st !== '.......').map(({ k, c, st }) => ({ k, c, st }));
+    .filter(b => !b.cont && (GEAR_SECTIONS.test(b.type) || b.type === 'exoticbases' && b.c.some(c => /^ItemLevel/.test(c)) || /^uniques (twicecorrupted|overquality|oversocket|corrupted|vaaltype)/.test(b.k)) && b.st !== '.......').map(({ k, c, st }) => ({ k, c, st }));
 }
 
 async function neverSink() {
@@ -390,18 +394,17 @@ function useExchange(db, fresh = true) {
   for (const it of items) {
     const g = p[it.name];
     if (g) { it.ex = +g.ex.toPrecision(3); it.src = 'exchange'; fromGGG++; }
-    else if (it.ex != null && scale !== 1) { it.ex = +(it.ex * scale).toPrecision(3); rescaled++; }
+    else if (it.ex != null && scale !== 1 && !it.kept) { it.ex = +(it.ex * scale).toPrecision(3); rescaled++; }
     it.few = (g ? g.few : it.ex != null) || undefined; // undefined isn't saved
     it.vol = g && g.vol != null ? Math.round(g.vol) : null;
     if (it.id && it.ex != null) db.rates[it.id] = it.ex;
   }
   capShards();
-  for (const u of db.uniques || []) if (u.ex != null && scale !== 1) u.ex = +(u.ex * scale).toPrecision(3);
+  for (const u of db.uniques || []) if (u.ex != null && scale !== 1 && !u.kept) u.ex = +(u.ex * scale).toPrecision(3);
   const hist = exchange.history();
-  if (fresh && db.ninjaUnit === 'divine' && hist['Divine Orb']) for (const x of [...items, ...(db.uniques || [])]) trendInEx(x, hist['Divine Orb']);
+  if (fresh && db.ninjaUnit === 'divine' && hist['Divine Orb']) for (const x of [...items, ...(db.uniques || [])]) if (!x.kept) trendInEx(x, hist['Divine Orb']);
   for (const it of items) { const h = it.name === 'Exalted Orb' ? [[0, 1], [0, 1]] : hist[it.name]; if (h) it.chg = (h[h.length - 1][1] / h[0][1] - 1) * 100; } // the same as the line drawn from it
   db.divine = +p['Divine Orb'].ex.toFixed(1); db.rates.divine = db.divine; db.rates.exalted = 1;
-  db.priceSource = 'exchange';
   return `Exchange prices: ${fromGGG} items from Grinding Gear Games' Currency Exchange, ${rescaled} from the market at GGG's Divine rate`;
 }
 // The market's trend (one point a day, % change over the week) is measured in Divine Orbs; prices are shown in Exalted Orbs.
@@ -503,14 +506,21 @@ async function refreshMods(log) {
 
 // Uniques an Orb of Chance can't make, by the same rule as its guide (a Runemastered copy isn't on the base you chance). Ones the wiki doesn't know yet stay as they are.
 function markNoChance(uniques, info) {
-  for (const u of uniques || []) { const x = (info.__uniques || {})[u.name]; if (x && (x.nr || (info.__wiki && (!x.ch || (x.b && x.b !== u.base))))) u.nr = 1; }
+  const wiki = info.__wiki || Object.values(info.__uniques || {}).some(u => u.ch); // also when this is the wiki's last known answer
+  for (const u of uniques || []) { const x = (info.__uniques || {})[u.name]; if (x && (x.nr || (wiki && (!x.ch || (x.b && x.b !== u.base))))) u.nr = 1; }
 }
 
+// A category that could not be downloaded keeps its last prices, instead of vanishing from the filter and the Market. kept: already in GGG's prices, so not rescaled again.
+function keepFailed(prices, old) {
+  const { failed = [], ...p } = prices; if (!failed.length || old.league !== p.league) return p;
+  const kept = x => ({ ...x, kept: true }), of = l => (l || []).filter(x => failed.includes(x.type || x.name));
+  return { ...p, rates: { ...old.rates, ...p.rates }, categories: [...p.categories, ...of(old.categories).map(c => ({ ...c, items: c.items.map(kept) }))], uniques: [...p.uniques, ...of(old.uniques).map(kept)] };
+}
 // gameTime: when the game's files last changed on this PC (a patch); the trade item list must be newer than that.
 async function refresh(league, log = console.log, gameTime = 0) {
   const old = parseData() || {}; // its own copy: it is changed below
   let prices = null, gear = null;
-  try { prices = await ninja(league, log); } catch (e) { log('Prices: kept old (' + e.message + ')'); }
+  try { prices = keepFailed(await ninja(league, log), old); } catch (e) { log('Prices: kept old (' + e.message + ')'); }
   try { gear = await neverSink(); log(`  NeverSink ${gear.version}: ${Object.keys(gear.hideAt).length} blocks, ${Object.keys(gear.names).length} items with strictness data`); }
   catch (e) { log('Gear tiers: kept old (' + e.message + ')'); }
   if (!prices && !gear) throw new Error('nothing could be downloaded');
@@ -529,7 +539,7 @@ async function refresh(league, log = console.log, gameTime = 0) {
   try { const ids = JSON.parse(fs.readFileSync(IDS_FILE, 'utf8')); await exchange.update(db.league, ids, log); log('  ' + useExchange(db, !!prices)); }
   catch (e) { log('Exchange prices: kept market prices (' + e.message + ')'); }
   let names = []; try { names = Object.values(JSON.parse(fs.readFileSync(IDS_FILE, 'utf8'))); } catch {} // every item name the game knows
-  db.gameNames = await liveNames(names, Math.max(0, Math.min(15 * 60 * 1000, gameTime ? Date.now() - gameTime : Infinity)), log, gear && gear.bases);
+  db.gameNames = !names.length ? old.gameNames : await liveNames(names, Math.max(0, Math.min(15 * 60 * 1000, gameTime ? Date.now() - gameTime : Infinity)), log, gear && gear.bases);
   if (gear) delete gear.bases;
   db.itemChange = lastChange();
   await refreshAnoints(gameTime, log); await refreshEssences(gameTime, db.gameNames || [], log); await refreshMods(log);
@@ -546,5 +556,5 @@ async function refresh(league, log = console.log, gameTime = 0) {
 // Leagues with market data, current one first (documented endpoint).
 async function leagueList() { return (await get(`${API}/economy/leagues`)).map(l => l.id); }
 
-module.exports = { markNoChance, addVersion, refreshMods, keywords, liveNames, lastChange, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, INFO_VERSION, infoStale, leagueList, useExchange, curatedTiers, toExalted, refresh, parseNeverSink, strictnessData, readOld, dataFile, readHistory, recordHistory };
+module.exports = { ninja, keepFailed, markNoChance, addVersion, keywords, liveNames, lastChange, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, infoStale, leagueList, useExchange, toExalted, refresh, parseNeverSink, readOld, dataFile, readHistory, recordHistory };
 if (require.main === module) refresh(process.argv[2]).catch(e => console.log('Could not update, keeping the old data: ' + e.message));

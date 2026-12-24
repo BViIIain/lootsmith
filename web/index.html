@@ -4,182 +4,259 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lootsmith: free loot filter, price check and crafting simulator for Path of Exile 2</title>
-<meta name="description" content="A free loot filter for Path of Exile 2, ranked by live market prices. Try crafts in the crafting simulator, look up prices, anoints and runes, or get the Windows app for price checks and gear checks in game.">
+<meta name="description" content="A free loot filter for Path of Exile 2, ranked by live market prices. Build it in your browser for PC, PlayStation or Xbox, or get the Windows app for price checks and gear checks in game.">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Lootsmith"><meta property="og:url" content="https://lootsmith.app/">
 <meta property="og:title" content="Lootsmith: the free loot filter that keeps up with the market"><meta property="og:description" content="Path of Exile 2 loot filter ranked by live prices, price checks and gear checks in game, a crafting simulator and guides. Try it in your browser or get the free Windows app.">
 <meta property="og:image" content="https://lootsmith.app/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Lootsmith: a loot filter that follows the market, price check and gear check in game, a crafting simulator and guides">
-<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#c9a86a">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#1a120d">
 <link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <style>
-  :root { --gold:#e9c27a; --ink:#f1e6cf; --dim:#b9ab93; --bg:#0d0907; --panel:#17100b; --line:#3a2a1a; --display:"Alegreya SC", Georgia, serif; --text:"Alegreya Sans", "Segoe UI", sans-serif; }
+  :root { --night:#15100d; --deep:#0f0b09; --slate:#1c1512; --line:#ffffff17; --mist:#bcae9d; --bone:#f3ecdd; --gold:#e9c27a; --display:"Alegreya SC", Georgia, serif; --text:"Alegreya Sans", "Segoe UI", sans-serif; }
   * { box-sizing:border-box; }
-  html { background:var(--bg); color:var(--ink); font:18px/1.55 var(--text); }
-  body { margin:0; background:radial-gradient(ellipse 90% 50% at 50% 0%, #3a2412 0%, transparent 70%) no-repeat; }
+  html { background:var(--night); color:var(--bone); font:18px/1.55 var(--text); scroll-behavior:smooth; }
+  body { margin:0; }
   a { color:var(--gold); }
-  a:focus-visible, button:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
-  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
-  header.top { display:flex; align-items:center; gap:12px; padding:20px 0; }
-  header.top b { font:700 26px var(--display); color:var(--gold); letter-spacing:.5px; }
-  header.top nav { margin-left:auto; display:flex; gap:22px; font-size:16px; }
-  header.top nav a { color:var(--dim); text-decoration:none; } header.top nav a:hover { color:var(--ink); }
-  .hero { display:grid; grid-template-columns:1fr 1.15fr; gap:48px; align-items:center; padding:40px 0 64px; }
-  h1 { font:700 clamp(40px, 5.4vw, 64px)/1.02 var(--display); margin:0 0 18px; color:var(--ink); }
-  .lede { font-size:21px; color:var(--dim); margin:0 0 28px; max-width:30em; }
-  .ctas { display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
-  .btn { display:inline-flex; align-items:center; gap:10px; padding:14px 24px; border-radius:8px; font:700 18px var(--text); text-decoration:none; border:2px solid var(--gold); }
-  .btn.main { background:var(--gold); color:#1d140c; } .btn.main:hover { background:#f4d496; }
-  .btn.alt { color:var(--gold); } .btn.alt:hover { background:#e9c27a1a; }
-  .small { font-size:15px; color:var(--dim); margin-top:14px; }
-  .video { position:relative; aspect-ratio:16/9; border-radius:10px; overflow:hidden; border:1px solid var(--line); box-shadow:0 20px 60px #000a; background:#000; }
-  .video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
-  section { padding:56px 0; border-top:1px solid var(--line); }
-  h2 { font:700 36px/1.1 var(--display); margin:0 0 10px; color:var(--gold); }
-  .sub { color:var(--dim); margin:0 0 36px; max-width:40em; }
-  .feature { display:grid; grid-template-columns:1fr 1.3fr; gap:44px; align-items:center; margin-bottom:56px; }
-  .feature:nth-of-type(even) { grid-template-columns:1.3fr 1fr; } .feature:nth-of-type(even) .pic { order:-1; }
-  .feature h3 { font:700 28px var(--display); margin:0 0 10px; }
-  .feature p { margin:0 0 10px; color:var(--dim); } .feature p b { color:var(--ink); font-weight:500; }
-  .pic img { width:100%; height:auto; display:block; border-radius:8px; border:1px solid var(--line); }
-  .three { display:grid; grid-template-columns:repeat(3, 1fr); gap:40px 28px; }
-  .three h3 { font:700 21px var(--display); margin:16px 0 6px; } .three p { margin:0 0 8px; color:var(--dim); font-size:17px; }
-  .try { font-weight:700; }
-  .big { display:grid; gap:56px; } .big h3 { font:700 28px var(--display); margin:20px 0 6px; } .big p { margin:0 0 8px; color:var(--dim); max-width:68ch; } .big p b { color:var(--ink); font-weight:500; }
-  .three .pic { overflow:hidden; aspect-ratio:16/10; } .three .pic img { width:200%; max-width:none; margin:-26% 0 0 -25%; } /* close enough to read: the first two cards of each guide */
-  table { width:100%; border-collapse:collapse; font-size:17px; }
-  th, td { text-align:left; padding:12px 14px; border-bottom:1px solid var(--line); }
-  th { font:700 17px var(--display); color:var(--gold); } td:not(:first-child), th:not(:first-child) { text-align:center; width:22%; }
-  .y { color:#8fd18a; font-weight:700; } .n { color:#7d7266; }
-  .steps { counter-reset:s; list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(3, 1fr); gap:28px; }
-  .steps li { counter-increment:s; } .steps li::before { content:counter(s); display:block; font:700 30px var(--display); color:var(--gold); }
-  footer { padding:36px 0 50px; color:var(--dim); font-size:15px; border-top:1px solid var(--line); }
-  @media (max-width:560px) { .three { grid-template-columns:1fr !important; } }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline:3px solid #7fe0f4; outline-offset:3px; }
+  .wrap { max-width:1160px; margin:0 auto; padding:0 28px; }
+  h1, h2, h3 { font-family:var(--display); font-weight:700; margin:0; text-wrap:balance; }
+  h2 { font-size:clamp(32px, 3.6vw, 44px); line-height:1.08; margin-bottom:12px; }
+  h3 { font:700 23px/1.25 var(--text); margin-bottom:8px; }
+  .sub { color:var(--mist); font-size:20px; margin:0 0 36px; max-width:38em; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:12px 24px; border-radius:12px; font:700 18px/1.2 var(--text); text-decoration:none; border:2px solid transparent; text-align:center; }
+  .gold { background:var(--gold); color:#1c1406; border-color:#fff3d0; } .gold:hover { background:#ffdf9c; }
+  .cyan { background:#12505e; color:#fff; border-color:#7fe0f4; } .cyan:hover { background:#19697b; }
+  .violet { background:#6a25d9; color:#fff; border-color:#d9c3ff; } .violet:hover { background:#7d39ee; }
+
+  /* the top: what lies on the ground, with the filter off and on */
+  .top { position:relative; overflow:hidden; background:
+    radial-gradient(ellipse 34% 60% at 74% 62%, #2e6170 0%, transparent 70%),
+    radial-gradient(ellipse 30% 46% at 93% 34%, #54318a88 0%, transparent 70%),
+    radial-gradient(ellipse 30% 40% at 54% 94%, #a8511f77 0%, transparent 70%),
+    linear-gradient(#0f0b09, #1a120d 60%, #1f1611); }
+  .top::after { content:""; position:absolute; inset:auto 0 0; height:90px; background:linear-gradient(transparent, var(--slate)); pointer-events:none; }
+  header.wrap { position:relative; z-index:3; display:flex; align-items:center; gap:12px; padding-top:20px; padding-bottom:20px; }
+  header .name { display:flex; align-items:center; gap:12px; margin-right:auto; font:700 28px var(--display); color:var(--gold); text-decoration:none; }
+  header .btn { min-height:44px; padding:8px 18px; font-size:17px; }
+  .hero { position:relative; min-height:560px; display:flex; align-items:center; }
+  .say { position:relative; z-index:2; width:46%; padding:28px 0 90px; }
+  h1 { font-size:clamp(40px, 4.3vw, 58px); line-height:1.04; margin-bottom:20px; }
+  .lede { font-size:21px; color:#e2d6c6; margin:0 0 28px; max-width:27em; }
+  .ctas { display:flex; flex-wrap:wrap; gap:14px; }
+  .also { margin:18px 0 0; color:var(--mist); }
+  .ground { position:absolute; inset:0 calc(50% - 50vw) 0 48%; }
+  .drop { position:absolute; left:var(--x); top:var(--y); transform:translate(-50%, -50%); padding:3px 11px; border:1px solid transparent; font:500 15px/1.35 var(--display); white-space:nowrap; background:#05090bd9; color:#c8c8c8; transition:opacity .5s, transform .5s, background .4s, color .4s; }
+  .drop.m { color:#8f8fff; } .drop.r { color:#ffff77; }
+  .drop i { position:absolute; left:50%; bottom:100%; width:16px; height:70vh; margin-left:-8px; opacity:0; transition:opacity .6s .15s; pointer-events:none; background:linear-gradient(transparent, var(--beam) 75%); filter:blur(3px); }
+  .on .drop.junk { opacity:0; transform:translate(-50%, -30%) scale(.94); }
+  .on .drop:not(.junk) { font-size:19px; font-weight:700; padding:5px 16px; z-index:1; }
+  .on .drop i { opacity:.85; }
+  .on .s { --beam:#ff4a3d; background:#fff; color:#f00; border-color:#f00; } .on .a { --beam:#ff4a3d; background:#d20000; color:#fff; border-color:#fff; }
+  .on .b { --beam:#ffd23c; background:#ffd23c; color:#000; border-color:#000; } .on .c { --beam:#ffd23c; background:#2a2000; color:#ffd23c; border-color:#ffd23c; }
+  .on .p { --beam:#9b57ff; background:#7a1fff; color:#fff; border-color:#fff; }
+  .flip { position:absolute; z-index:3; left:76%; bottom:44px; transform:translateX(-50%); display:flex; align-items:center; gap:14px; }
+  .flip button { min-height:46px; padding:8px 20px; border:2px solid var(--gold); border-radius:12px; background:#0f0b09; color:var(--gold); font:700 17px var(--text); cursor:pointer; white-space:nowrap; } .flip button:hover { background:#3d2c1e; }
+  .flip span { color:#e2d6c6; white-space:nowrap; text-shadow:0 1px 4px #000; }
+
+  /* three ways to use it: each its own colour, like a drop */
+  #browser-or-app { background:var(--slate); padding:64px 0 72px; }
+  .ways { display:grid; grid-template-columns:repeat(3, 1fr); gap:24px; }
+  .way { --c:#7fe0f4; position:relative; display:flex; flex-direction:column; padding:34px 26px 26px; background:linear-gradient(color-mix(in srgb, var(--c) 15%, #17110d), #17110d 230px); border:1px solid color-mix(in srgb, var(--c) 45%, #ffffff10); border-radius:16px; }
+  .way.w { --c:#ffd23c; } .way.k { --c:#a86bff; }
+  .way h3 { font-family:var(--display); align-self:flex-start; padding:4px 16px; margin:0 0 14px; font-size:24px; border:1px solid; }
+  .way h3 { background:#12505e; color:#fff; border-color:#7fe0f4; } .way.w h3 { background:#ffd23c; color:#000; border-color:#fff3d0; } .way.k h3 { background:#7a1fff; color:#fff; border-color:#fff; }
+  .way > p { margin:0 0 14px; font-size:19px; }
+  .way ul { list-style:none; margin:0 0 24px; padding:0; color:#ddd0bf; } .way li { padding:7px 0 7px 26px; position:relative; border-top:1px solid #ffffff14; }
+  .way li::before { content:""; position:absolute; left:4px; top:15px; width:9px; height:9px; transform:rotate(45deg); background:var(--c); }
+  .way li.no { color:#998b7b; } .way li.no::before { background:none; border:1px solid #998b7b; }
+  .way .btn { margin-top:auto; } .way small { display:block; margin-top:10px; font-size:15px; color:var(--mist); text-align:center; }
+  details { margin-top:28px; } summary { cursor:pointer; font-weight:700; color:var(--gold); width:fit-content; padding:8px 0; }
+  .scroll { overflow-x:auto; } table { width:100%; min-width:640px; border-collapse:collapse; font-size:17px; margin-top:10px; }
+  th, td { text-align:left; padding:11px 14px; border-bottom:1px solid var(--line); } thead th { font:700 18px var(--display); } tbody th { font-weight:400; }
+  td { color:#ddd0bf; } td.n { color:#998b7b; }
+
+  /* open now, in the browser */
+  #features { background:radial-gradient(ellipse 60% 420px at 88% 0, #2e617066, transparent 72%), radial-gradient(ellipse 50% 380px at 0 6%, #7a351466, transparent 72%), linear-gradient(#1c1512, #15100d); padding:76px 0; }
+  .shot { display:block; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#0f0b09; } .shot img { display:block; width:100%; height:auto; }
+  a.shot { transition:border-color .2s; } a.shot:hover { border-color:#7fe0f4; }
+  .lead { display:grid; grid-template-columns:1.5fr 1fr; gap:40px; align-items:center; margin-bottom:64px; }
+  .lead p, .pair p, .tools p { color:var(--mist); margin:0 0 14px; } .lead h3 { font-size:32px; }
+  .pair { display:grid; grid-template-columns:repeat(3, 1fr); gap:28px; margin-bottom:64px; } .pair h3 { margin-top:18px; }
+  .pair .shot { aspect-ratio:16/9; } .pair .shot img { height:100%; object-fit:cover; transform:scale(var(--z)); transform-origin:var(--at); }
+  .tools { display:grid; grid-template-columns:repeat(3, 1fr); border-top:1px solid var(--line); }
+  .tools a { display:block; padding:22px 24px 22px 0; text-decoration:none; color:inherit; border-bottom:1px solid var(--line); } .tools h3 { color:var(--gold); } .tools a:hover h3 { text-decoration:underline; } .tools p { margin:0; }
+
+  /* the app */
+  #app { background:linear-gradient(100deg, #3a1d10, #20160f 55%, #14181a); padding:76px 0; }
+  #app .sub, #app p { color:#d6c7b4; }
+  .film { position:relative; aspect-ratio:16/9; background:#000; border-radius:14px; overflow:hidden; border:1px solid #6b4326; } .film iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .row { display:grid; grid-template-columns:1fr 1.25fr; gap:44px; align-items:center; margin-top:60px; } .row.flipped { grid-template-columns:1.25fr 1fr; } .row.flipped .shot { order:-1; } .row h3 { font-size:30px; } .row .shot { border-color:#6b4326; } .row p { margin:0 0 12px; }
+  kbd { font:700 16px var(--text); padding:2px 8px; border:1px solid #a8835c; border-radius:4px; background:#0006; color:var(--bone); }
+
+  /* consoles */
+  #console { background:linear-gradient(120deg, #2a1753, #1a1436 60%, #121a2c); padding:76px 0; }
+  #console .sub, #console p { color:#cfc6e6; } #console a:not(.btn) { color:#dcc6ff; }
+  .steps { list-style:none; counter-reset:s; margin:0 0 32px; padding:0; display:grid; grid-template-columns:repeat(3, 1fr); gap:32px; }
+  .steps li { counter-increment:s; } .steps li::before { content:counter(s); display:block; font:700 46px/1 var(--display); color:var(--num, #b98aff); margin-bottom:10px; } .steps p { margin:0; }
+  .note { max-width:44em; margin:24px 0 0; }
+
+  #download { background:var(--slate); padding:76px 0; --num:var(--gold); } #download .steps { margin-top:40px; } #download .steps p { color:var(--mist); }
+  footer { background:var(--deep); padding:34px 0 48px; color:var(--mist); font-size:16px; } footer p { margin:0 0 6px; }
+
+  @media (max-width:1000px) { .ways, .pair { grid-template-columns:1fr; } .pair { gap:44px; } .tools { grid-template-columns:repeat(2, 1fr); } .lead, .row, .row.flipped { grid-template-columns:1fr; gap:24px; } .row.flipped .shot { order:0; } }
   @media (max-width:820px) {
-    .hero, .feature, .feature:nth-of-type(even) { grid-template-columns:1fr; gap:24px; } .feature:nth-of-type(even) .pic { order:0; }
-    .steps { grid-template-columns:1fr; } .three { grid-template-columns:repeat(2, 1fr); } header.top nav { display:none; }
-  }
+    .wrap { padding:0 20px; } .hero { display:block; } .say { width:auto; padding:16px 0 8px; } .ground { position:relative; inset:auto; height:410px; margin:0 -20px; overflow:hidden; } .flip { bottom:14px; left:50%; flex-direction:column; gap:6px; }
+    .drop { font-size:13px; } .on .drop:not(.junk) { font-size:16px; padding:4px 12px; } .steps { grid-template-columns:1fr; } header .win { display:none; } #browser-or-app, #features, #app, #console, #download { padding:52px 0; } }
+  @media (max-width:560px) { .tools { grid-template-columns:1fr; } .ctas .btn { width:100%; } header .name { font-size:23px; } header .btn { padding:8px 14px; } }
+  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } .drop, .drop i { transition:none; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top"><img src="icon.svg" width="40" height="40" alt=""><b>Lootsmith</b>
-    <nav><a href="#features">Features</a><a href="#crafting">Crafting simulator</a><a href="#guides">Guides</a><a href="#browser-or-app">Browser or app</a><a href="#download">Download</a></nav></header>
-
-  <div class="hero">
-    <div>
-      <h1>The loot filter that keeps up with the market</h1>
-      <p class="lede">Lootsmith ranks every Path of Exile 2 drop by what it's worth right now, so the loot that matters stands out and the junk stays quiet. Free, and no account needed.</p>
-      <div class="ctas"><a class="btn main" href="https://github.com/BViIIain/lootsmith-releases/releases/latest" data-exe>Download for Windows</a><a class="btn alt" href="app/">Build a filter in your browser</a></div>
-      <p class="small">Windows 10 and 11. Windows may warn you the first time; <a href="#download">here's what to click</a>. The browser version has the filter, the prices, the guides and the crafting simulator. The app adds price checks and gear checks in game, and keeps your filter updated by itself.</p>
+<div class="top">
+  <header class="wrap"><a class="name" href="./"><img src="icon.svg" width="42" height="42" alt="">Lootsmith</a>
+    <a class="btn cyan" href="app/">Open in browser</a><a class="btn gold win" href="https://github.com/BViIIain/lootsmith-releases/releases/latest" data-exe>Download the app</a></header>
+  <div class="wrap hero">
+    <div class="say">
+      <h1>See the loot worth picking up</h1>
+      <p class="lede">Lootsmith is a free Path of Exile 2 loot filter that follows the market. What sells stands out. The junk is gone.</p>
+      <div class="ctas"><a class="btn cyan" href="app/">Build your filter in the browser</a><a class="btn gold" href="https://github.com/BViIIain/lootsmith-releases/releases/latest" data-exe>Download for Windows</a></div>
+      <p class="also">Playing on PlayStation or Xbox? <a href="#console">It works there too.</a></p>
     </div>
-    <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/eKt7_LeauGA?rel=0" title="Lootsmith in two minutes" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+    <div class="ground" id="ground" role="img" aria-label="Drops on the ground in Path of Exile 2. With the filter on, only the valuable ones are left, each with a coloured label and a beam of light.">
+      <span class="drop s" style="--x:34%; --y:34%"><i></i>Divine Orb</span>
+      <span class="drop s" style="--x:76%; --y:58%"><i></i>Headhunter</span>
+      <span class="drop a" style="--x:56%; --y:70%"><i></i>Chaos Orb</span>
+      <span class="drop b" style="--x:20%; --y:60%"><i></i>Exalted Orb</span>
+      <span class="drop c" style="--x:52%; --y:20%"><i></i>Uncut Skill Gem</span>
+      <span class="drop p" style="--x:80%; --y:31%"><i></i>Heavy Belt</span>
+      <span class="drop junk" style="--x:20%; --y:20%">Adherent Cuffs</span>
+      <span class="drop junk m" style="--x:37%; --y:25%">Acrid Wand</span>
+      <span class="drop junk" style="--x:73%; --y:24%">Abyssal Cuirass</span>
+      <span class="drop junk" style="--x:90%; --y:21%">Crude Bow</span>
+      <span class="drop junk m" style="--x:17%; --y:41%">Rusted Cuirass</span>
+      <span class="drop junk" style="--x:49%; --y:42%">Iron Ring</span>
+      <span class="drop junk" style="--x:64%; --y:35%">Orb of Augmentation</span>
+      <span class="drop junk r" style="--x:91%; --y:41%">Linen Belt</span>
+      <span class="drop junk" style="--x:32%; --y:48%">Rawhide Boots</span>
+      <span class="drop junk m" style="--x:59%; --y:49%">Bone Wand</span>
+      <span class="drop junk" style="--x:74%; --y:45%">Shortsword</span>
+      <span class="drop junk" style="--x:42%; --y:56%">Wooden Club</span>
+      <span class="drop junk m" style="--x:90%; --y:52%">Stocky Mitts</span>
+      <span class="drop junk r" style="--x:12%; --y:71%">Twig Focus</span>
+      <span class="drop junk" style="--x:42%; --y:65%">Rusted Greathelm</span>
+      <span class="drop junk" style="--x:70%; --y:66%">Shrouded Vest</span>
+      <span class="drop junk m" style="--x:90%; --y:68%">Suede Bracers</span>
+      <span class="drop junk" style="--x:29%; --y:71%">Hooded Mask</span>
+      <span class="drop junk" style="--x:77%; --y:74%">Frayed Shoes</span>
+      <span class="drop junk" style="--x:44%; --y:76%">Tattered Robe</span>
+    </div>
+    <div class="flip" id="flip" hidden><button type="button" aria-pressed="false">Turn the filter on</button><span role="status"></span></div>
   </div>
 </div>
 
-<section id="features"><div class="wrap">
-  <h2>What it does</h2>
-  <p class="sub">The filter, the prices, your gear and your crafting, all in one place.</p>
-
-  <div class="feature">
-    <div><h3>A loot filter ranked by live prices</h3>
-      <p>Every item gets a tier from today's market price. <b>Drag anything between tiers</b>, pin the bases you're hunting, and pick your own colours, light beams and sounds.</p>
-      <p><b>Auto strictness</b> tightens the filter as you go from the campaign into maps. In the app, each character can have its own filter.</p></div>
-    <div class="pic"><img src="shot-filter.jpg" width="1600" height="900" alt="The Lootsmith filter board, with items sorted into tiers and an in-game preview of how drops look" loading="lazy"></div>
-  </div>
-
-  <div class="feature">
-    <div><h3>Price check in one key</h3>
-      <p>Hover an item in game and press <b>Ctrl+D</b>. A panel opens beside the game with a price estimate, the cheapest listings, and every modifier with its tier.</p>
-      <p><b>Swap</b> a modifier for another one to see what the item would sell for with it.</p>
-      <p>Windows app only, because a website can't see your game.</p></div>
-    <div class="pic"><img src="shot-price.jpg" width="1600" height="1091" alt="The Lootsmith price check panel open over Path of Exile 2, showing a sword with its price, its modifiers and the cheapest listings" loading="lazy"></div>
-  </div>
-
-  <div class="feature">
-    <div><h3>Is it better than yours?</h3>
-      <p><b>Gear check</b> gives an item a verdict for your build. Mark the modifiers you want once, and every item after that is judged by them. It also shows what the item can still roll, and the chance of each.</p>
-      <p>Save what you wear in <b>My gear</b> and new items are compared with it, line by line.</p>
-      <p>Check a <b>waystone</b> and Lootsmith warns you about the modifiers you avoid.</p>
-      <p>In the Windows app.</p></div>
-    <div class="pic"><img src="shot-gear.jpg" width="1000" height="1080" alt="Three Lootsmith panels: the gear check of a ring compared with the one worn, My gear laid out like the inventory, and a waystone with two modifiers to avoid" loading="lazy"></div>
-  </div>
-
-  <div class="feature">
-    <div><h3>The market at a glance</h3>
-      <p>Live prices for currency, uniques, runes, omens and more, with <b>seven-day trends</b>. Currency prices based on only a few trades are marked, so you know which ones to trust.</p>
-      <p>In the app, set an alert and get a Windows notification when a price crosses your mark.</p>
-      <p><a class="try" href="app/#market">See today's prices</a></p></div>
-    <div class="pic"><img src="shot-market.jpg" width="1600" height="900" alt="The Lootsmith market page: a price list with seven-day trend lines" loading="lazy"></div>
-  </div>
-
-  <div class="feature">
-    <div><h3>Your character, in numbers</h3>
-      <p>Play time, deaths, maps per hour and where your time went, read from the game's own log. Your saved gear is there too, <b>added up for each weapon set</b>.</p>
-      <p>In the Windows app. Your log stays on your PC.</p></div>
-    <div class="pic"><img src="shot-character.jpg" width="1600" height="900" alt="The Lootsmith character page for a level 92 Ranger: play time, deaths, maps per hour and saved gear" loading="lazy"></div>
-  </div>
-</div></section>
-
-<section id="crafting"><div class="wrap">
-  <h2>Try a craft before you pay for it</h2>
-  <p class="sub">The crafting simulator works like the game: drag a currency onto the item and see what happens. Nothing real is spent, and it runs in your browser.</p>
-  <div class="big">
-    <div><div class="pic"><img src="shot-guide-me.jpg" width="1600" height="700" alt="Guide me: a Magic Sapphire Ring in the middle, the currency around it, and the next step explained on the right" loading="lazy"></div>
-      <h3>Guide me</h3><p>New to crafting? Say what you're after, and Lootsmith shows you <b>one step at a time</b>: which currency to use, what it does and why. It looks at what you rolled and tells you when to stop.</p>
-      <p><a class="try" href="app/#guide-me">Start a guided craft</a></p></div>
-    <div><div class="pic"><img src="shot-simulator.jpg" width="1600" height="780" alt="Craft it yourself: every crafting currency on the left, a Rare Sapphire Ring in the middle, and the chances of each modifier on the right" loading="lazy"></div>
-      <h3>Craft it yourself</h3><p>Orbs, essences, alloys, omens, desecration, runes and Forgemarks. See <b>the chance of every modifier</b> before you click, and what the whole craft would cost at today's prices.</p>
-      <p><a class="try" href="app/#sim">Open the simulator</a></p></div>
-  </div>
-</div></section>
-
-<section id="guides"><div class="wrap">
-  <h2>Guides with today's prices</h2>
-  <p class="sub">Five guides you can search, all free to use in your browser. Hover an item for its full card, and press Shift to keep the card open.</p>
-  <div class="three">
-    <div><div class="pic"><img src="shot-chance.jpg" width="1600" height="900" alt="The Orb of Chance guide with the card of a Headhunter belt open" loading="lazy"></div><h3>Orb of Chance</h3><p>Every white base that can turn into a unique, and what those uniques sell for.</p><p><a class="try" href="app/#chance">Open Orb of Chance</a></p></div>
-    <div><div class="pic"><img src="shot-anoints.jpg" width="1600" height="900" alt="The anoint guide: the price of each emotion, and recipe cards" loading="lazy"></div><h3>Anoints</h3><p>Every amulet recipe, with the three emotions in order and what they cost.</p><p><a class="try" href="app/#anoint">Open Anoints</a></p></div>
-    <div><div class="pic"><img src="shot-sockets.jpg" width="1600" height="900" alt="The socket finder, searching for fire resistance" loading="lazy"></div><h3>Socket finder</h3><p>Every rune, soul core and idol by what it does. Search for an effect and pick your gear.</p><p><a class="try" href="app/#socket">Open Socket finder</a></p></div>
-    <div><div class="pic"><img src="shot-uniques.jpg" width="1600" height="900" alt="The budget uniques guide, searching for movement speed" loading="lazy"></div><h3>Budget uniques</h3><p>Uniques by what they do. Set the most you want to pay and the level you can use.</p><p><a class="try" href="app/#uniques">Open Budget uniques</a></p></div>
-    <div><div class="pic"><img src="shot-crafting.jpg" width="1600" height="900" alt="The crafting guide: a card for each currency, with the omens that change it" loading="lazy"></div><h3>Crafting</h3><p>What every orb, omen, essence and bone does, and what it costs today.</p><p><a class="try" href="app/#craft">Open Crafting</a></p></div>
-  </div>
-</div></section>
-
 <section id="browser-or-app"><div class="wrap">
-  <h2>Browser or app?</h2>
-  <p class="sub">Try it here first. Get the app when you want it to work alongside the game.</p>
-  <table>
-    <thead><tr><th scope="col">Feature</th><th scope="col">In your browser</th><th scope="col">Windows app</th></tr></thead>
+  <h2>Three ways to use it, all free</h2>
+  <p class="sub">Start in your browser. Get the Windows app when you want help while you play.</p>
+  <div class="ways">
+    <div class="way"><h3>In your browser</h3>
+      <p>Nothing to install, no account.</p>
+      <ul><li>Build and style your loot filter</li><li>Look up prices, updated through the day</li><li>Try crafts in the crafting simulator</li><li>Five guides, from anoints to Orb of Chance</li><li class="no">You put the filter in the game yourself</li></ul>
+      <a class="btn cyan" href="app/">Open Lootsmith</a><small>Works on a computer, tablet or phone</small></div>
+    <div class="way w"><h3>Windows app</h3>
+      <p>Everything in the browser, plus help while you play.</p>
+      <ul><li>Check any item’s price with one key</li><li>See if a drop is better than what you wear</li><li>Your filter saves itself and follows new prices</li><li>Price alerts and waystone warnings</li><li>Play time, deaths and maps per hour</li></ul>
+      <a class="btn gold" href="https://github.com/BViIIain/lootsmith-releases/releases/latest" data-exe>Download the app</a><small>Windows 10 and 11, about 120 MB</small></div>
+    <div class="way k"><h3>PlayStation and Xbox</h3>
+      <p>Build your filter here, play with it on your console.</p>
+      <ul><li>The same filter, colours and strictness</li><li>Goes through your Path of Exile account</li><li>You can do it all on your phone</li><li class="no">No price checks in game</li><li class="no">You update it yourself when prices change</li></ul>
+      <a class="btn violet" href="app/#console">Build a console filter</a><small><a href="#console">How it works</a></small></div>
+  </div>
+  <details><summary>Compare everything side by side</summary><div class="scroll"><table>
+    <thead><tr><th scope="col">What you can do</th><th scope="col">Browser</th><th scope="col">Windows app</th><th scope="col">Console</th></tr></thead>
     <tbody>
-      <tr><td>Build and style your loot filter</td><td class="y">Yes</td><td class="y">Yes</td></tr>
-      <tr><td>Market prices and trends</td><td>Updated every hour</td><td>Updated every 15 minutes</td></tr>
-      <tr><td>Crafting simulator and Guide me</td><td class="y">Yes</td><td>Yes, with your own items too</td></tr>
-      <tr><td>All five guides and item cards</td><td class="y">Yes</td><td class="y">Yes</td></tr>
-      <tr><td>Getting the filter into the game</td><td>Download, then move it</td><td>Saved for you</td></tr>
-      <tr><td>Filter keeps itself updated with prices</td><td class="n">No</td><td class="y">Yes</td></tr>
-      <tr><td>Price check and gear check in game</td><td class="n">No</td><td class="y">Yes</td></tr>
-      <tr><td>Waystone warnings</td><td class="n">No</td><td class="y">Yes</td></tr>
-      <tr><td>Price alerts</td><td class="n">No</td><td class="y">Yes</td></tr>
-      <tr><td>Follows your class and zone, character page</td><td class="n">No</td><td class="y">Yes</td></tr>
-    </tbody>
-  </table>
+      <tr><th scope="row">Build and style your loot filter</th><td>Yes</td><td>Yes</td><td>Yes, in your browser</td></tr>
+      <tr><th scope="row">Getting the filter into the game</th><td>Download it, then move it</td><td>Saved for you</td><td>Paste it into your account</td></tr>
+      <tr><th scope="row">Filter follows new prices by itself</th><td class="n">No</td><td>Yes</td><td class="n">No</td></tr>
+      <tr><th scope="row">Lootsmith’s own drop sounds</th><td>Only the game’s sounds</td><td>Yes, and your own</td><td>Only the game’s sounds</td></tr>
+      <tr><th scope="row">Market prices and trends</th><td>Updated several times a day</td><td>Updated every 15 minutes</td><td>In your browser</td></tr>
+      <tr><th scope="row">Crafting simulator</th><td>Yes</td><td>Yes, with your own items too</td><td>In your browser</td></tr>
+      <tr><th scope="row">Five guides and item cards</th><td>Yes</td><td>Yes</td><td>In your browser</td></tr>
+      <tr><th scope="row">Price check and gear check in game</th><td class="n">No</td><td>Yes</td><td class="n">No</td></tr>
+      <tr><th scope="row">Price alerts and waystone warnings</th><td class="n">No</td><td>Yes</td><td class="n">No</td></tr>
+      <tr><th scope="row">Follows your character and zone</th><td class="n">No</td><td>Yes</td><td class="n">No</td></tr>
+    </tbody></table></div></details>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <h2>Open any of these now</h2>
+  <p class="sub">They all run in your browser. Pick one and start.</p>
+  <div class="lead">
+    <a class="shot" href="app/"><img src="shot-filter.jpg" width="1600" height="900" alt="The loot filter page: items sorted into tiers, with a preview of how drops look in the game"></a>
+    <div><h3>Loot filter</h3><p>Every item starts in a tier set by today’s price. Drag anything up or down, pin the bases you’re hunting, and choose your own colours, beams and sounds.</p><p>With Auto strictness, it gets tighter by itself as you go from the campaign into maps.</p><a class="btn cyan" href="app/">Build your filter</a></div>
+  </div>
+  <div class="pair" id="crafting">
+    <div><a class="shot" href="app/#guide-me"><img style="--z:1.6; --at:11% 22%" src="shot-guide-me.jpg" width="1600" height="700" alt="Guide me: a ring in the middle, the currency around it and the next step on the right" loading="lazy"></a><h3>Learn to craft</h3><p>Guide me shows one step at a time, what to use and why. Nothing real is spent.</p><a href="app/#guide-me">Start a guided craft</a></div>
+    <div><a class="shot" href="app/#sim"><img style="--z:1.7; --at:12% 30%" src="shot-simulator.jpg" width="1600" height="780" alt="Craft it yourself: currency on the left, a rare ring in the middle and the chances on the right" loading="lazy"></a><h3>Craft it yourself</h3><p>Use any currency in any order. See the chance of every modifier and what the craft costs.</p><a href="app/#sim">Open the simulator</a></div>
+    <div><a class="shot" href="app/#my-chances"><img style="--z:1.9; --at:51% 14%" src="shot-chances.jpg" width="1600" height="780" alt="What are my chances: ways to craft a ring, with how often each works and what it costs" loading="lazy"></a><h3>What are my chances?</h3><p>Pick the modifiers you want. Lootsmith tries common ways thousands of times and shows the cheapest.</p><a href="app/#my-chances">Work out your chances</a></div>
+  </div>
+  <div class="tools" id="guides">
+    <a href="app/#market"><h3>Market</h3><p>Prices for currency, uniques, runes and omens, with seven-day trends.</p></a>
+    <a href="app/#chance"><h3>Orb of Chance</h3><p>Which white bases can turn into a unique, and what it sells for.</p></a>
+    <a href="app/#anoint"><h3>Anoints</h3><p>Every amulet recipe, with its three emotions in order and the cost.</p></a>
+    <a href="app/#socket"><h3>Socket finder</h3><p>Every rune, soul core and idol, by what it does for your gear.</p></a>
+    <a href="app/#uniques"><h3>Budget uniques</h3><p>Uniques by what they do, up to the price you want to pay.</p></a>
+    <a href="app/#craft"><h3>Crafting guide</h3><p>What every orb, omen, essence and bone does, and what it costs.</p></a>
+  </div>
+</div></section>
+
+<section id="app"><div class="wrap">
+  <h2>What the Windows app adds</h2>
+  <p class="sub">A website can’t see your game. The app sits next to it, and never touches the game’s memory.</p>
+  <div class="film"><iframe src="https://www.youtube-nocookie.com/embed/eKt7_LeauGA?rel=0" title="Lootsmith in two minutes" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+  <div class="row"><div><h3>What is it worth?</h3><p>Hover an item in game and press <kbd>Ctrl</kbd> + <kbd>D</kbd>. You get a price, the cheapest listings, and every modifier with its tier.</p><p>Swap one modifier for another to see what the item would sell for with it.</p></div>
+    <div class="shot"><img src="shot-price.jpg" width="1600" height="1091" alt="The price check panel open over Path of Exile 2, with a sword’s price, modifiers and the cheapest listings" loading="lazy"></div></div>
+  <div class="row flipped"><div><h3>Is it better than mine?</h3><p>Star the modifiers you want once. Every item after that gets a verdict for your build, compared line by line with what you wear.</p><p>It also shows what the item can still roll, and warns you about waystone modifiers you avoid.</p></div>
+    <div class="shot"><img src="shot-gear.jpg" width="1000" height="1080" alt="Three panels: the gear check of a ring, My gear laid out like the inventory, and a waystone with two modifiers to avoid" loading="lazy"></div></div>
+  <div class="row"><div><h3>How is my character doing?</h3><p>Play time, deaths, maps per hour and your saved gear added up for each weapon set. It’s read from the game’s own log, and stays on your PC.</p><a class="btn gold" href="#download">Get the app</a></div>
+    <div class="shot"><img src="shot-character.jpg" width="1600" height="900" alt="The character page for a level 87 Ranger: play time, deaths, maps per hour and saved gear" loading="lazy"></div></div>
+</div></section>
+
+<section id="console"><div class="wrap">
+  <h2>On PlayStation or Xbox</h2>
+  <p class="sub">A console can’t load a filter from a file or a USB stick. It reads the ones saved to your Path of Exile account, so that’s where yours goes.</p>
+  <ol class="steps">
+    <li><h3>Build and copy</h3><p>Make your filter in the browser version, then press <b>Use on console</b> and <b>Copy the filter</b>.</p></li>
+    <li><h3>Save it to your account</h3><p>Open <a href="https://www.pathofexile.com/item-filter/create">Create Filter on pathofexile.com</a>, signed in to the account you play on. Choose <b>PoE 2</b> as the platform, paste your filter and save.</p></li>
+    <li><h3>Pick it in the game</h3><p>On your console, open Options, then Game, and choose it under Item Filter. Not there? Reload the list or restart the game.</p></li>
+  </ol>
+  <a class="btn violet" href="app/#console">Build a console filter</a>
+  <p class="note"><b>Before you start:</b> the PlayStation or Xbox account you play with has to be connected to that Path of Exile account. When prices change, copy your filter again and paste it over the old one.</p>
 </div></section>
 
 <section id="download"><div class="wrap">
-  <h2>Get Lootsmith for Windows</h2>
-  <p class="sub">Free. No account. It never touches the game's memory, and it updates itself.</p>
-  <p><a class="btn main" href="https://github.com/BViIIain/lootsmith-releases/releases/latest" data-exe>Download the latest version</a> <a class="small" href="https://github.com/BViIIain/lootsmith-releases/releases/latest" style="margin-left:14px">Release notes and older versions</a></p>
+  <h2>Get the Windows app</h2>
+  <p class="sub">Free, with no account. It updates itself.</p>
+  <a class="btn gold" href="https://github.com/BViIIain/lootsmith-releases/releases/latest" data-exe>Download the latest version</a>
   <ol class="steps">
-    <li><b>Download</b><br>The button downloads <b>Lootsmith-Setup</b> (about 120 MB), the newest version.</li>
-    <li><b>Run it</b><br>Windows may say it protected your PC, because the app is new. Click <b>More info</b>, then <b>Run anyway</b>.</li>
-    <li><b>Play</b><br>Press Save to Path of Exile 2 in the app, then choose the filter in the game's options.</li>
+    <li><h3>Download</h3><p>You get one file, <b>Lootsmith-Setup</b>, about 120 MB.</p></li>
+    <li><h3>Run it</h3><p>Windows may say it protected your PC, because the app is new. Click <b>More info</b>, then <b>Run anyway</b>.</p></li>
+    <li><h3>Play</h3><p>Press <b>Save to Path of Exile 2</b> in the app, then choose the filter in the game’s options.</p></li>
   </ol>
+  <a href="https://github.com/BViIIain/lootsmith-releases/releases/latest">What’s new, and older versions</a>
 </div></section>
 
 <footer><div class="wrap">
-  Lootsmith is a free fan project. It isn't affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.
-  <br>Contact: <a href="mailto:hello@lootsmith.app">hello@lootsmith.app</a> &nbsp;·&nbsp; <a href="https://github.com/BViIIain/lootsmith-releases">Lootsmith on GitHub</a>
+  <p>Lootsmith is a free fan project. It isn’t affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.</p>
+  <p>Contact <a href="mailto:hello@lootsmith.app">hello@lootsmith.app</a>, or find <a href="https://github.com/BViIIain/lootsmith-releases">Lootsmith on GitHub</a>.</p>
 </div></footer>
+<script>
+  { const ground = document.getElementById('ground'), flip = document.getElementById('flip'), b = flip.querySelector('button'), all = ground.querySelectorAll('.drop').length, good = ground.querySelectorAll('.drop:not(.junk)').length;
+    const set = on => { ground.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? 'Turn the filter off' : 'Turn the filter on'; flip.lastElementChild.textContent = on ? good + ' of ' + all + ' drops left' : all + ' drops on the ground'; };
+    let mine = false; b.onclick = () => { mine = true; set(!ground.classList.contains('on')); }; flip.hidden = false;
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) set(true); else { set(false); setTimeout(() => { if (!mine) set(true); }, 1600); } }
+  // The download starts by itself; show what to click when Windows warns about it
+  document.querySelectorAll('[data-exe]').forEach(a => a.addEventListener('click', () => { if (/\.exe$/.test(a.href)) setTimeout(() => document.getElementById('download').scrollIntoView(), 400); }));
+</script>
 </body>
 </html>

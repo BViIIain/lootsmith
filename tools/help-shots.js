@@ -6,7 +6,7 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
 const OUT = process.argv[2], ONLY = process.argv[3], URL = 'http://127.0.0.1:47811/';
 const wait = ms => new Promise(r => setTimeout(r, ms));
-process.on('uncaughtException', e => { console.error('ERR', e); app.exit(1); });
+for (const k of ['uncaughtException', 'unhandledRejection']) process.on(k, e => { console.error('ERR', e); app.exit(1); });
 
 // in-page: replace any character/account name with a placeholder, wherever it shows (Exile is the made-up one)
 const SCRUB = `(() => { if (typeof player !== 'undefined' && player?.name === 'Exile') return true;
@@ -16,11 +16,11 @@ const SCRUB = `(() => { if (typeof player !== 'undefined' && player?.name === 'E
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = walk.nextNode());) for (const nm of names) if (n.nodeValue.includes(nm)) n.nodeValue = n.nodeValue.split(nm).join('Your_Character');
   return true; })()`;
-const SELLERS = `document.querySelectorAll('.pc-list .who').forEach((e, i) => { const t = e.querySelector('i'); e.textContent = ' Seller_' + (i + 1); if (t) e.prepend(t); }); true`;
+const SELLERS = `document.querySelectorAll('.pc-list .who').forEach((e, i) => { const t = e.querySelector('i'), m = e.querySelector('small'); e.textContent = ' Seller_' + (i + 1); if (t) e.prepend(t); if (m) e.append(m); }); true`;
 const rectsOf = (sel) => `(() => { const o = {}; for (const [k, s] of Object.entries(${JSON.stringify(sel)})) { const e = typeof s === 'string' ? document.querySelector(s) : null; if (!e) continue; const r = e.getBoundingClientRect(); o[k] = [r.left, r.top, r.width, r.height].map(Math.round); } return o; })()`;
 
 async function shot(w, name, clip, sel) {
-  await w.webContents.executeJavaScript(SCRUB + ';' + SELLERS); await new Promise(r => setTimeout(r, 120));
+  await w.webContents.executeJavaScript("document.querySelectorAll('#toast').forEach(t => t.style.display = 'none');" + SCRUB + ';' + SELLERS); await new Promise(r => setTimeout(r, 120));
   const rects = await w.webContents.executeJavaScript(rectsOf(sel));
   w.webContents.invalidate(); await new Promise(r => setTimeout(r, 400));
   const k = w.webContents.isOffscreen() ? 1.5 : 1, img = await w.webContents.capturePage({ x: clip.x * k, y: clip.y * k, width: clip.width * k, height: clip.height * k });
@@ -42,7 +42,7 @@ app.whenReady().then(async () => {
   await w.loadURL(URL); w.webContents.setZoomFactor(1.5); await wait(3000);
   const js = s => w.webContents.executeJavaScript(s);
   await js(`document.getElementById('dlgWelcome')?.close(); true`); // first-run setup: a new window counts as a new user
-  if (ONLY === 'sim') { await simPics(js, (n, sel) => shot(w, n, { x: 0, y: 64, width: 1400, height: n === 'sim' ? 720 : 640 }, sel).then(m => meta.push(m))); return done(meta); }
+  if (ONLY === 'sim') { await simPics(js, (n, sel) => shot(w, n, { x: 0, y: 64, width: 1400, height: n === 'guideme' ? 640 : 720 }, sel).then(m => meta.push(m))); return done(meta); }
   // pictures show a new user's look, whatever the test profile was left with (in memory only, never saved)
   await js(`for (const t of Core.STYLED) profile.styles[t] = Core.normStyle(null, Core.THEMES.Classic[t]); true`);
   await js(`localStorage.setItem('lootsmith.sceneMin','0'); document.querySelector('nav.sub [data-view=board]').click(); $('#previewAt').value='early'; document.querySelector('#seg button').click(); ${SCRUB}`); await wait(1200);
@@ -70,20 +70,20 @@ app.whenReady().then(async () => {
   meta.push(await shot(w, 'guides', { x: 0, y: gy, width: 1400, height: 800 }, {
     tabs: '#area-guides .gtabs', chance: '[data-guide=chance]', steps: '.asteps', emo: '#aEmo button', search: '#aSearch', sort: '#aSort', only: '[data-aonly]', card: '#aBody .ar', name: '#aBody .ar .ah a', price: '#aBody .ar .af .px', order: '#aBody .ar .ae' }));
   if (ONLY === 'market') return done(meta);
-  await simPics(js, (n, sel) => shot(w, n, { x: 0, y: 64, width: 1400, height: n === 'sim' ? 720 : 640 }, sel).then(m => meta.push(m)));
+  await simPics(js, (n, sel) => shot(w, n, { x: 0, y: 64, width: 1400, height: n === 'guideme' ? 640 : 720 }, sel).then(m => meta.push(m)));
   await pricecheck(meta);
 });
 
 // the price check panel, with a rare body armour that has sockets 
 async function pricecheck(meta) {
-  const o = new BrowserWindow({ width: 470, height: 900, show: false, transparent: true, frame: false });
+  const o = new BrowserWindow({ width: 434, height: 900, show: false, transparent: true, frame: false });
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1500);
   // advanced copy (tiers), a socketed rune and a fractured modifier, so the picture shows the tags, the rune divider and the Fractured switch
   await o.webContents.executeJavaScript(`lsCheck(${JSON.stringify(['Item Class: Body Armours', 'Rarity: Rare', 'Grim Shell', 'Exquisite Vest', '--------', 'Evasion Rating: 892 (augmented)', '--------', 'Requires: Level 61, 106 (augmented) Dex', '--------', 'Sockets: S S ', '--------', 'Item Level: 79', '--------', '+12% to Fire Resistance (rune)', '--------',
     '{ Fractured Prefix Modifier "Fecund" (Tier: 3) — Life }', '+86(85-99) to maximum Life', '{ Prefix Modifier "Agile" (Tier: 4) — Defences }', '110(101-115)% increased Evasion Rating',
     '{ Suffix Modifier "of the Ice" (Tier: 3) — Elemental, Cold, Resistance }', '+36(36-40)% to Cold Resistance', '{ Suffix Modifier "of the Storm" (Tier: 4) — Elemental, Lightning, Resistance }', '+29(26-30)% to Lightning Resistance',
     '{ Suffix Modifier "of the Fox" (Tier: 5) — Attribute }', '+21(21-24) to Dexterity', '--------', 'Fractured Item'].join('\n'))})`);
-  for (let i = 0; i < 40 && !(await o.webContents.executeJavaScript(`!!document.querySelector('.pc-val, .pc-note')`)); i++) await wait(500);
+  for (let i = 0; i < 40 && !(await o.webContents.executeJavaScript(`!!document.querySelector('.pc-val:not(:has([data-pending])), .pc-note')`)); i++) await wait(500);
   await wait(1000);
   await o.webContents.executeJavaScript(`document.querySelector('[data-go]').click()`);
   for (let i = 0; i < 40 && !(await o.webContents.executeJavaScript(`!!document.querySelector('.pc-list .who')`)); i++) await wait(500);
@@ -91,8 +91,8 @@ async function pricecheck(meta) {
   // keep the first few listings, then fit the window to the panel
   await o.webContents.executeJavaScript(`[...document.querySelectorAll('.pc-list > *')].slice(4).forEach(e => e.remove()); [...document.querySelectorAll('.pc-r')].find(r => /Sockets/.test(r.textContent))?.setAttribute('data-shot', 'sockets'); [...document.querySelectorAll('.pc-flags .pc-r')].find(r => /Fractured/.test(r.textContent))?.setAttribute('data-shot', 'fractured'); document.querySelector('[data-more]')?.click(); true`);
   const ph = await o.webContents.executeJavaScript(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.min(1400, Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40)); })()`);
-  o.setSize(470, ph); await wait(600);
-  meta.push(await shot(o, 'pricecheck', { x: 0, y: 0, width: 470, height: ph }, {
+  o.setSize(434, ph); await wait(600);
+  meta.push(await shot(o, 'pricecheck', { x: 0, y: 0, width: 434, height: ph }, {
     gear: '[data-gear]', swap: '[data-swap]',
     close: '#close', name: '.pc-name', value: '.vt', reliability: '.pc-tagx', unit: '.unit', base: '[data-base]', mode: '[data-mode=close]', row: '.pc-r', box: '.pc-bx', roll: '.roll', tag: '.tg',
     go: '[data-go]', sellers: '.pc-lf', sockets: '[data-shot=sockets]', sell: '.sell', ilvl: '.pc-r .pc-bx', listings: '.pc-list', whisper: '[data-whisper]', spark: '.pc-spark', strip: '.pc-strip', more: '[data-more]', split: '.pc-split', fractured: '[data-shot=fractured]', flags: '.pc-flags', rowOn: '.pc-rows:not(.pc-base) .pc-r.on' }));
@@ -110,20 +110,20 @@ const RING = ['Item Class: Rings', 'Rarity: Rare', 'Dread Band', 'Ruby Ring', '-
 const WANTS = { Rings: { 'P|# to maximum life': [4, 8, '+# to maximum Life'], 'S|#% to fire resistance': [3, 8, '+#% to Fire Resistance'], 'S|#% to cold resistance': [0, 8, '+#% to Cold Resistance'], 'P|# to maximum mana': [0, 12, '+# to maximum Mana'] } };
 // My gear with a ring waiting to be saved
 async function mygear(meta, ring) {
-  const o = new BrowserWindow({ width: 470, height: 900, show: false, transparent: true, frame: false });
+  const o = new BrowserWindow({ width: 434, height: 900, show: false, transparent: true, frame: false });
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1000);
   const js = s => o.webContents.executeJavaScript(s);
   await js(`localStorage.removeItem('lootsmith.wants'); lsMine(${JSON.stringify(ring)})`);
   for (let i = 0; i < 40 && !(await js(`!!document.querySelector('.mg') && [...document.images].every(i => i.complete)`)); i++) await wait(300);
   await wait(500);
   const h = await js(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40); })()`);
-  o.setSize(470, h); await wait(600);
-  meta.push(await shot(o, 'mygear', { x: 0, y: 0, width: 470, height: h }, { top: '.mg-top', who: '.mg-who', sets: '.mg-sets [data-set="1"]', ring: '[data-slot=ring1]', helmet: '[data-slot=helmet]', offhand: '[data-slot=o1]', low: '.mg-low .mg-box' }));
+  o.setSize(434, h); await wait(600);
+  meta.push(await shot(o, 'mygear', { x: 0, y: 0, width: 434, height: h }, { top: '.mg-top', who: '.mg-who', sets: '.mg-sets [data-set="1"]', ring: '[data-slot=ring1]', helmet: '[data-slot=helmet]', offhand: '[data-slot=o1]', low: '.mg-low .mg-box' }));
 }
 
 // the gear check of a ring, for a player who has marked four modifiers
 async function gearcheck(meta) {
-  const o = new BrowserWindow({ width: 470, height: 900, show: false, transparent: true, frame: false });
+  const o = new BrowserWindow({ width: 434, height: 900, show: false, transparent: true, frame: false });
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1500);
   const js = s => o.webContents.executeJavaScript(s);
   for (const [slot, text] of Object.entries(WORN)) await js(`fetch('/api/mygear', { method: 'POST', headers: { 'content-type': 'application/json', 'x-lootsmith-token': document.querySelector('meta[name=lootsmith-token]').content }, body: ${JSON.stringify(JSON.stringify({ slot, text }))} }).then(async r => { if (!r.ok) throw new Error(await r.text()); })`);
@@ -133,8 +133,8 @@ async function gearcheck(meta) {
   for (let i = 0; i < 20 && !(await js(`[...document.images].every(i => i.complete && i.naturalWidth)`)); i++) await wait(500); // icons
   await wait(1000);
   const h = await js(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40); })()`);
-  o.setSize(470, h); await wait(600);
-  meta.push(await shot(o, 'gearcheck', { x: 0, y: 0, width: 470, height: h }, {
+  o.setSize(434, h); await wait(600);
+  meta.push(await shot(o, 'gearcheck', { x: 0, y: 0, width: 434, height: h }, {
     price: '[data-price]', verdict: '[data-verdict]', ok: '.pc-gear li.ok', low: '.pc-gear li.low', miss: '.pc-gear li.miss', tier: '.pc-gear .gt', also: '.pc-gear h4', star: '.pc-gear li:not(.ok):not(.low):not(.miss) .pc-star', add: '.pc-add input', room: '.room', can: '.pc-can > div', chance: '.pc-can em', pick: '.pc-can .pc-star', worn: '.pc-worn', wornat: '[data-wornat]' }));
   await mygear(meta, WORN.ring1.replace('Brood Loop', 'Dread Band').replace('+58(55-64)', '+80(70-84)'));
   await waystone(meta);
@@ -142,7 +142,7 @@ async function gearcheck(meta) {
 
 // a waystone check: the top of the panel, with a new player's avoid list
 async function waystone(meta) {
-  const o = new BrowserWindow({ width: 470, height: 900, show: false, transparent: true, frame: false });
+  const o = new BrowserWindow({ width: 434, height: 900, show: false, transparent: true, frame: false });
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1500);
   const js = s => o.webContents.executeJavaScript(s);
   await js(`localStorage.removeItem('lootsmith.avoid'); lsCheck(${JSON.stringify(WAYSTONE)})`);
@@ -151,7 +151,7 @@ async function waystone(meta) {
   await wait(1000);
   const h = await js(`Math.ceil(document.querySelector('[data-way]').getBoundingClientRect().bottom + 12)`);
   await o.webContents.executeJavaScript('Promise.all([...document.fonts].map(f => f.load())).then(() => true)'); await o.webContents.capturePage(); await wait(800); // the bold font only loads once it is painted
-  meta.push(await shot(o, 'waystone', { x: 0, y: 0, width: 470, height: h }, {
+  meta.push(await shot(o, 'waystone', { x: 0, y: 0, width: 434, height: h }, {
     head: '.pc-way .wh', bonus: '.pc-way .wb', avoided: '.pc-wm.bad button', other: '.pc-wm:not(.bad) button', bonusMod: '.pc-wm:not(:has(button))', value: '.vt' }));
   done(meta);
 }
@@ -163,35 +163,39 @@ async function simPics(js, take) {
   const craft = (base, steps, mode, cur, tab) => js(`(async () => { let s = 5; const was = Math.random; Math.random = () => (s = s * 48271 % 2147483647) / 2147483647;
     const p = await modList(); p.info = await itemInfo(); simStart(Craft.start(p, '${base}', 82, simImps(p.info['${base}'])[0]));
     for (const [name, omens = []] of ${JSON.stringify(steps)}) { sim.omens = omens; const r = Craft.use(p, sim.item, name, omens); simStep(p, name, r); sim.item = r.item; sim.omens = []; }
-    Math.random = was; gdMode = ${mode === 'guide'}; gdSet('best'); simCur = '${cur}'; simTab = '${tab || 'orbs'}'; await renderSim(); return sim.item.mods.map(m => m.text).join(' | '); })()`).then(x => console.log(base, x));
+    Math.random = was; simSetMode('${mode === 'guide' ? 'guide' : 'free'}'); gdSet('best'); simCur = '${cur}'; simTab = '${tab || 'orbs'}'; await renderSim(); return sim.item.mods.map(m => m.text).join(' | '); })()`).then(x => console.log(base, x));
   await craft('Sapphire Ring', [['Orb of Transmutation'], ['Orb of Augmentation'], ['Regal Orb'], ['Exalted Orb']], 'free', 'Exalted Orb');
   await js(`sim.omens = ['Omen of Dextral Exaltation']; renderSim()`); await wait(1500);
   await take('sim', { modes: '#simMode', tabs: '#simBody .cs-tabs', orb: '#simBody .st [data-cur="Exalted Orb"]', omens: '#simBody .cs-obs', art: '#simBody .cs-mid', mods: '#simBody .cs-it ul', undo: '#simBody [data-sim=undo]', change: '#simBody [data-sim=pick]', odds: '#simOdds', use: '#simOdds [data-sim=use]', list: '#simOdds .cs-odds', log: '#simBody .cs-log' });
   await craft('Sapphire Ring', [['Orb of Transmutation'], ['Orb of Augmentation']], 'guide', ''); await wait(1500);
   await take('guideme', { modes: '#simMode', item: '#simBody .cs-it', art: '#simBody .cs-mid', mods: '#simBody .cs-it ul', glow: '#simBody .gd-b .glow', panel: '#simBody .cs-r', goals: '#simBody [data-goal]', ok: '#simBody [data-ok]', undo: '#simBody [data-sim=undo]' });
+  await js(`(async () => { const p = await modList(); let s = 5; Math.random = () => (s = s * 48271 % 2147483647) / 2147483647; simSetMode('odds'); od = null; localStorage.removeItem('craftsim.odds'); localStorage.setItem('lootsmith.wants', JSON.stringify({ Rings: { 'P|# to maximum life': [4, 8, ''], 'S|#% to fire resistance': [4, 8, ''] } }));
+    odTake(p, 'Sapphire Ring', 82, simImps((await itemInfo())['Sapphire Ring'])[0]); odPick = false; await renderSim(); document.querySelector('[data-od=go]').click(); return true; })()`);
+  for (let i = 0; i < 100 && !(i > 2 && await js('!odBusy')); i++) await wait(400); await wait(800);
+  await take('chances', { item: '.od-item', tier: '.od-wants select', add: '.od-add', white: '#odWhite', go: '.od-go', best: '.od-way.on .od-h', step: '.od-steps li', edit: '[data-od=edit]', other: '.od-way:not(.on)', big: '.od-big', wrong: '.od .cs-odds', buy: '.od-buy' });
 }
 
 // The price check over a photo of the game (tools/scene.jpg), the gear check beside My gear, and the picture shown when the site is shared
 async function scenes(board) {
   const uri = i => 'data:image/png;base64,' + i.toPNG().toString('base64'), file = f => 'data:image/' + (/svg/.test(f) ? 'svg+xml' : 'jpeg') + ';base64,' + fs.readFileSync(path.join(__dirname, '..', f)).toString('base64');
   const page = async (name, width, height, html, q = 84) => { const w = new BrowserWindow({ width: width + 20, height: height + 20, show: false, webPreferences: { offscreen: true, zoomFactor: 1 } }); const t = path.join(app.getPath('temp'), 'lootsmith-scene.html');
-    fs.writeFileSync(t, `<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;700&display=swap"><style>*{box-sizing:border-box}body{margin:0;width:${width}px;height:${height}px;overflow:hidden;position:relative;background:#0d0907;color:#f1e6cf;font-family:"Alegreya Sans"}</style>${html}`);
+    fs.writeFileSync(t, `<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;700&display=swap"><style>*{box-sizing:border-box}body{margin:0;width:${width}px;height:${height}px;overflow:hidden;position:relative;background:#0f0b09;color:#f1e6cf;font-family:"Alegreya Sans"}</style>${html}`);
     await w.loadFile(t); await w.webContents.executeJavaScript('document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode()))).then(() => true)'); await wait(700);
     fs.writeFileSync(path.join(OUT, name + '.jpg'), (await w.webContents.capturePage({ x: 0, y: 0, width, height })).toJPEG(q)); fs.unlinkSync(t); };
-  const panel = async (open, ready, more) => { const o = new BrowserWindow({ width: 470, height: 900, show: false, transparent: true, frame: false }), js = s => o.webContents.executeJavaScript(s);
+  const panel = async (open, ready, more) => { const o = new BrowserWindow({ width: 434, height: 900, show: false, transparent: true, frame: false }), js = s => o.webContents.executeJavaScript(s);
     await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1000); await js(open + '; true'); for (let i = 0; i < 40 && !(await js(ready)); i++) await wait(400); await wait(1200); if (more) { await js(more); await wait(4500); await js(`[...document.querySelectorAll('.pc-list > *')].slice(4).forEach(e => e.remove()); true`); }
-    const h = await js(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40); })()`); o.setSize(470, h); await wait(600); await js(SELLERS);
+    const h = await js(`(() => { const p = document.querySelector('.panel'), out = document.getElementById('out'); return Math.ceil(p.offsetHeight - out.clientHeight + out.firstElementChild.offsetHeight + 40); })()`); o.setSize(434, h); await wait(600); await js(SELLERS);
     return { h, img: await o.webContents.capturePage(), js, o }; };
-  const sword = await panel(`lsCheck(${JSON.stringify(SWORD)})`, `!!document.querySelector('.pc-val, .pc-note')`, `document.querySelector('[data-go]').click(); true`);
+  const sword = await panel(`lsCheck(${JSON.stringify(SWORD)})`, `!!document.querySelector('.pc-val:not(:has([data-pending])), .pc-note')`, `document.querySelector('[data-go]').click(); true`);
   const gear = await panel(`localStorage.setItem('lootsmith.wants', JSON.stringify(${JSON.stringify(WANTS)})); lsGear(${JSON.stringify(RING)})`, `!!document.querySelector('[data-verdict]') && [...document.images].every(i => i.complete)`);
   const mine = await panel(`lsMine(${JSON.stringify(RING)})`, `!!document.querySelector('.mg') && [...document.images].every(i => i.complete)`);
   const way = await panel(`localStorage.removeItem('lootsmith.avoid'); lsCheck(${JSON.stringify(WAYSTONE)})`, `!!document.querySelector('[data-way]') && [...document.images].every(i => i.complete && i.naturalWidth)`);
   const bg = file('tools/scene.jpg');
   await page('shot-price', 1600, 1091, `<img src="${bg}" style="position:absolute;inset:0"><div style="position:absolute;left:627px;top:0;width:563px;height:1091px;overflow:hidden"><img src="${bg}" style="position:absolute;left:-1010px;top:0;height:1300px;width:1600px;transform:scaleX(-1)"></div><img src="${uri(sword.img)}" style="position:absolute;left:619px;top:${Math.round((1076 - sword.h * 1.238) / 2)}px;width:582px">`);
-  await page('shot-gear', 1000, 1080, `<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 20%, #2c1b0e, #0d0907 75%)"></div><img src="${uri(gear.img)}" style="position:absolute;left:16px;top:16px;width:480px"><img src="${uri(mine.img)}" style="position:absolute;left:504px;top:16px;width:480px"><div style="position:absolute;left:504px;top:660px;width:480px;height:396px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 78%,transparent 96%)"><img src="${uri(way.img)}" style="width:480px"></div>`);
+  await page('shot-gear', 1000, 1080, `<div style="position:absolute;inset:0;background:radial-gradient(ellipse 70% 60% at 90% 0, #2e617088, transparent 75%),radial-gradient(ellipse at 20% 10%, #3d1f10, #0f0b09 75%)"></div><img src="${uri(gear.img)}" style="position:absolute;left:16px;top:16px;width:480px"><img src="${uri(mine.img)}" style="position:absolute;left:504px;top:16px;width:480px"><div style="position:absolute;left:504px;top:660px;width:480px;height:396px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 78%,transparent 96%)"><img src="${uri(way.img)}" style="width:480px"></div>`);
   const li = t => `<li style="display:flex;gap:14px;align-items:center;margin:0 0 11px"><i style="width:10px;height:10px;transform:rotate(45deg);background:#e8894a"></i>${t}</li>`;
-  await page('og', 1200, 630, `<div style="position:absolute;inset:0;background:radial-gradient(ellipse 80% 90% at 0 100%, #4a2010, transparent 70%),#0d0907"></div><img src="${uri(board)}" style="position:absolute;left:590px;top:84px;width:860px;border:1px solid #6b4f2c;border-radius:8px;box-shadow:0 20px 60px #000">
-    <div style="position:absolute;left:588px;top:80px;width:200px;height:492px;background:linear-gradient(90deg,#0d0907,#0d090700)"></div><img src="${file('build/icon.svg')}" style="position:absolute;left:48px;top:62px;width:96px"><b style="position:absolute;left:168px;top:66px;font:700 72px 'Alegreya SC';color:#e9c27a">Lootsmith</b>
+  await page('og', 1200, 630, `<div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 80% at 80% 0%, #2e617099, transparent 72%),radial-gradient(ellipse 80% 90% at 0 100%, #4a2010, transparent 70%),#0f0b09"></div><img src="${uri(board)}" style="position:absolute;left:590px;top:84px;width:860px;border:1px solid #ffffff22;border-radius:14px;box-shadow:0 20px 60px #000">
+    <img src="${file('build/icon.svg')}" style="position:absolute;left:48px;top:62px;width:96px"><b style="position:absolute;left:168px;top:66px;font:700 72px 'Alegreya SC';color:#e9c27a">Lootsmith</b>
     <div style="position:absolute;left:48px;top:182px;font-size:29px;width:520px">Your free Path of Exile 2 companion</div><ul style="position:absolute;left:52px;top:244px;list-style:none;margin:0;padding:0;font-size:25px;width:530px">${['A loot filter that follows the market', 'Price check and gear check in game', 'A crafting simulator that guides you', 'Orb of Chance, anoint and socket guides', 'Live prices and seven-day trends'].map(li).join('')}</ul>
     <div style="position:absolute;left:48px;top:540px;font-size:22px;color:#b9ab93"><b style="color:#e9c27a">lootsmith.app</b>&ensp;Free, no account needed</div>`);
 }
@@ -212,15 +216,8 @@ async function web() {
     const i = (await w.webContents.capturePage()).resize({ width: 1600, quality: 'best' }).crop({ x: 0, y: 0, width: 1600, height }); fs.writeFileSync(path.join(OUT, name + '.jpg'), i.toJPEG(82)); return i; };
   await js(`document.querySelector('nav.sub [data-view=board]').click(); document.querySelector('#seg button').click(); true`); await wait(1000); await save('shot-filter');
   await js(`document.querySelector('#sceneToggle').click(); true`); await wait(600); const board = await save('shot-filter-board'); await js(`document.querySelector('#sceneToggle').click(); true`);
-  await js(`document.querySelector('[data-area=market]').click(); true`); await wait(2000); await save('shot-market');
-  await js(`document.querySelector('[data-area=guides]').click(); true`); await wait(1500);
-  const point = async q => { const [x, y] = await js(`(r => [r.left + r.width / 2, r.top + r.height / 2])(document.querySelector('${q}').getBoundingClientRect())`); for (const d of [3, 0]) { w.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(x * 1.5) + d, y: Math.round(y * 1.5) }); await wait(150); } await wait(1500); };
-  await js(`document.querySelector('.gview').scrollTop = 150; true`); await wait(800); await point('#gBody [data-tipu="Headhunter"]'); await save('shot-chance');
-  w.webContents.sendInputEvent({ type: 'mouseMove', x: 2390, y: 5 }); await wait(500);
-  for (const [g, name, top, first] of [['anoint', 'shot-anoints', 380, ''], ['socket', 'shot-sockets', 150, "const s=document.querySelector('#sSearch');s.value='fire resistance';s.dispatchEvent(new Event('input',{bubbles:true}))"], ['uniques', 'shot-uniques', 60, "const u=document.querySelector('#uSearch');u.value='movement speed';u.dispatchEvent(new Event('input',{bubbles:true}))"], ['craft', 'shot-crafting', 60, '']]) {
-    await js(`document.querySelector('[data-guide=${g}]').click(); true`); await wait(1200); if (first) await js(`{${first}} true`); await wait(900); await js(`document.querySelector('.gview').scrollTop = ${top}; true`); await wait(900); await save(name); }
-  await simPics(js, name => name === 'sim' ? save('shot-simulator', 780) : save('shot-guide-me', 700));
-  const o = new BrowserWindow({ width: 470, height: 970, show: false, transparent: true, frame: false }), oj = s => o.webContents.executeJavaScript(s);
+  await simPics(js, name => save(...{ sim: ['shot-simulator', 780], guideme: ['shot-guide-me', 700], chances: ['shot-chances', 780] }[name]));
+  const o = new BrowserWindow({ width: 434, height: 970, show: false, transparent: true, frame: false }), oj = s => o.webContents.executeJavaScript(s);
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1200);
   for (const [slot, text] of Object.entries(WORN)) await oj(`fetch('/api/mygear', { method: 'POST', headers: { 'content-type': 'application/json', 'x-lootsmith-token': document.querySelector('meta[name=lootsmith-token]').content }, body: ${JSON.stringify(JSON.stringify({ slot, text }))} }).then(r => r.ok)`);
   await js(`document.querySelector('[data-area=character]').click(); true`); w.webContents.setZoomFactor(1.5); await wait(3500); await save('shot-character');

@@ -17,7 +17,7 @@ const { gameSounds } = require('./game-sounds.js');
 
 const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
 const TOKEN = crypto.randomBytes(16).toString('hex');
-const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/icon.svg': 'build/icon.svg' };
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
 const REFRESH_MS = 15 * 60 * 1000; // market refresh; unchanged data costs almost nothing (see update-prices.js)
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -42,7 +42,7 @@ const PREFS_SCRIPT = prefs => `<script>(() => { const P = ${JSON.stringify(prefs
   addEventListener('pagehide', () => { if (t) send(); });
   if (!Object.keys(P).length) t = setTimeout(send, 2000); // first start with this version: copy what this window already remembers
 })();</script>`;
-const DEFAULT_SETTINGS = { zoom: 1, league: null, afkScreen: true, gearHotkey: null, mineHotkey: null, panelAt: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
+const DEFAULT_SETTINGS = { zoom: 1, league: null, afkScreen: true, keySound: true, similar: true, gearHotkey: null, mineHotkey: null, panelAt: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
 const HOTKEY_KEYS = /^([A-Z0-9]|F([1-9]|1[0-2]))$/;
 let settings = (() => { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { return { ...DEFAULT_SETTINGS }; } })();
 try { settings.hotkey = checkHotkey(settings.hotkey); } catch { settings.hotkey = DEFAULT_SETTINGS.hotkey; } // a saved key that isn't allowed goes back to Ctrl+D
@@ -77,6 +77,8 @@ function setSettings(patch) {
   for (const a of Object.keys(NAMES)) if (patch[a] !== undefined) for (const b of Object.keys(NAMES)) if (a !== b && sameKey(next[a], next[b])) throw new Error(`That is your ${NAMES[b]} key. Pick another one.`);
   if (patch.panelAt !== undefined) { const p = patch.panelAt; if (p !== null && !(Number.isFinite(p?.x) && Number.isFinite(p?.y))) throw new Error('bad place'); next.panelAt = p && { x: Math.round(p.x), y: Math.round(p.y) }; } // where you dragged the pop-up
   if (patch.afkScreen !== undefined) next.afkScreen = !!patch.afkScreen;
+  if (patch.keySound !== undefined) next.keySound = !!patch.keySound;
+  if (patch.similar !== undefined) next.similar = !!patch.similar;
   if (patch.league !== undefined) { if (patch.league !== null && (typeof patch.league !== 'string' || patch.league.length > 80)) throw new Error('bad league'); next.league = patch.league || null; }
   const leagueChanged = next.league !== settings.league;
   settings = next;
@@ -204,7 +206,7 @@ function addSound(name, b) {
   const kind = soundKind(b);
   if (!kind) throw new Error('That isn’t an MP3 or WAV file. Path of Exile 2 only plays those two.');
   if (b.length > MY_MAX) throw new Error('That file is over 5 MB. Use a short sound.');
-  const slug = String(name || '').replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'sound';
+  const slug = String(name || '').replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'sound_' + Date.now().toString(36); // a name in another alphabet
   fs.mkdirSync(MY_SOUNDS, { recursive: true });
   for (const k of ['mp3', 'wav']) try { fs.unlinkSync(path.join(MY_SOUNDS, `my_${slug}.${k}`)); } catch {} // same name again replaces it
   const file = `my_${slug}.${kind}`; fs.writeFileSync(path.join(MY_SOUNDS, file), b);
@@ -263,19 +265,43 @@ function marketPrice(item, d) {
 // { "3": 54 } -> only small line numbers with finite values (they come from the page)
 const numbers = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^\d{1,2}$/.test(k) && Number.isFinite(v)).slice(0, 40));
 async function priceCheck(b) {
+  if (str(b.travel, 100)) return pc.travel(b.travel);
+  if (Number.isInteger(b.more)) return pc.nextPage(b.more, Math.max(1, Math.min(5, b.page | 0)));
   const d = readOld() || {}, opts = { league: d.league, rates: d.rates || {}, sameBase: !!b.sameBase,
-    picked: Array.isArray(b.picked) ? b.picked.filter(Number.isInteger).slice(0, 40) : undefined, broad: !!b.broad,
+    picked: Array.isArray(b.picked) ? b.picked.filter(Number.isInteger).slice(0, 40) : undefined, broad: !!b.broad, near: b.near === true, auto: settings.similar !== false, exact: b.exact === true, quick: b.quick === true,
     mins: numbers(b.mins), maxes: numbers(b.maxes), swaps: Object.fromEntries(Object.entries(b.swaps && typeof b.swaps === 'object' ? b.swaps : {}).filter(([k, v]) => /^\d{1,2}$/.test(k) && str(v, 100)).slice(0, 20)), trade: { status: str(b.status, 20) || undefined, listed: str(b.listed, 20) || undefined } };
   if (str(b.name, 100) && str(b.type, 100)) return pc.check({ ...opts, item: { cls: '', rarity: 'Unique', name: b.name, base: b.type, mods: [] } });
   if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
-  let name = '';
+  let name = ''; const t0 = Date.now();
   try {
     const item = pc.parseItem(b.text); name = item.name || item.base;
     const r = marketPrice(item, d) || await pc.check({ ...opts, item });
     r.icon = artOf(item) || r.icon;
-    pcLog(`priced ${name}: ${r.market ? 'exchange price' : r.total + ' listed'}${r.estimate ? ', about ' + r.estimate.typical + ' ex' : ', no matches'}`);
+    if (!r.pending) pcLog(`priced ${name}: ${r.market ? 'exchange price' : r.total + ' listed'}${r.estimate ? ', about ' + r.estimate.typical + ' ex' : ', no matches'}, in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     return r;
   } catch (e) { pcLog(`pricing ${name || 'item'} failed: ${e.message}`); throw e; }
+}
+// Items saved from the price check, newest first, with the choices they were searched with. A file of their own: the
+// page's own settings can't hold this much (64 KB limit).
+const SAVED_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'saved-checks.json'), SAVED_MAX = 50;
+function savedChecks() {
+  let text = ''; try { text = fs.readFileSync(SAVED_FILE, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw new Error('it could not be read just now. Try again.'); }
+  try { const l = JSON.parse(text); if (Array.isArray(l)) return l; } catch {}
+  if (text) try { fs.writeFileSync(SAVED_FILE + '.bad', text); } catch {} // unreadable: start again, but keep the old file beside it
+  return [];
+}
+function changeSaved(b) {
+  let list = savedChecks();
+  if (b.remove !== undefined) list = list.filter(x => x.id !== b.remove);
+  else {
+    const text = str(b.body?.text, 20000); if (!text) throw new Error('No item to save.');
+    const { picked, mins, maxes, broad, status, listed, sameBase, swaps, wasOff } = b.body, choice = { picked, mins, maxes, broad, status, listed, sameBase, swaps, wasOff };
+    if (JSON.stringify(choice).length > 10000) throw new Error('bad choices');
+    const item = pc.parseItem(text), rest = list.filter(x => x.body.text !== text); // saved again: your new choices replace the old ones
+    if (rest.length >= SAVED_MAX) throw new Error(`Your saved list is full (${SAVED_MAX}). Remove one first.`);
+    list = [{ id: Math.max(Date.now(), ...rest.map(x => x.id + 1)), at: Date.now(), name: item.name || item.base, base: item.name ? item.base : '', rarity: item.rarity, icon: artOf(item), ex: Number.isFinite(b.ex) ? b.ex : null, body: { text, ...choice } }, ...rest];
+  }
+  exchange.writeSafe(SAVED_FILE, JSON.stringify(list)); return list;
 }
 // The item's picture: its unique art, else its base type's
 function artOf(item) {
@@ -353,6 +379,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/data' && req.method === 'GET') return send(res, 200, readOld() || {});
     if (url.pathname === '/api/refresh' && req.method === 'POST') { await refreshData(); return send(res, 200, { updated: (readOld() || {}).updated }); }
     if (url.pathname === '/api/price' && req.method === 'POST') return send(res, 200, await priceCheck(JSON.parse(await readBody(req, 200000))));
+    if (url.pathname === '/api/saved' && req.method === 'GET') return send(res, 200, savedChecks());
+    if (url.pathname === '/api/saved' && req.method === 'POST') return send(res, 200, changeSaved(JSON.parse(await readBody(req, 200000))));
     if (url.pathname === '/api/gear' && req.method === 'POST') { // the gear check: reads the item only, never asks the trade site
       const b = JSON.parse(await readBody(req, 200000)); if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
       let worn = []; try { worn = mygear.compare(mygear.current((await whoAmI()).who), b.text); } catch {} // not something you wear
@@ -368,7 +396,7 @@ const server = http.createServer(async (req, res) => {
       if (typeof b.pick === 'string') { mygear.pick(str(b.pick, 64), who); return send(res, 200, await myGear()); }
       const ask = typeof b.char === 'string' ? str(b.char, 64) : undefined;
       if (b.look) { const i = mygear.read(str(b.look, 20000)); return send(res, 200, { ...await myGear(ask), item: { ...mygear.view(i, artOf, augments()), slots: mygear.slotsFor(i.cls) } }); }
-      const text = b.text == null ? null : str(b.text, 20000); if (text === '') throw new Error('No item text. In game, hover an item and press the key.');
+      const text = b.text == null ? null : str(b.text, 20000); if (text === '' || (b.text != null && !text)) throw new Error('No item text. In game, hover an item and press the key.');
       const was = mygear.save(mygear.current(who, ask), str(b.slot, 10), text);
       return send(res, 200, { ...await myGear(ask), was }); }
     if (url.pathname === '/api/journal' && req.method === 'GET') { const j = await updateJournal(); return send(res, 200, j ? j.summary(str(url.searchParams.get('char'), 64), Date.now() / 1000) : { none: true }); }
@@ -384,7 +412,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/settings' && req.method === 'GET') return send(res, 200, shownSettings());
     if (url.pathname === '/api/settings' && req.method === 'POST') return send(res, 200, setSettings(JSON.parse(await readBody(req, 10000))));
-    if (url.pathname === '/api/stat-list' && req.method === 'GET') return send(res, 200, await pc.statList(['explicit', 'implicit', 'rune', 'enchant'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'explicit', str(url.searchParams.get('base'), 100), ['P', 'S'].includes(url.searchParams.get('slot')) ? url.searchParams.get('slot') : undefined));
+    if (url.pathname === '/api/stat-list' && req.method === 'GET') return send(res, 200, await pc.statList(['explicit', 'implicit', 'rune', 'enchant', 'sanctum'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'explicit', str(url.searchParams.get('base'), 100), ['P', 'S'].includes(url.searchParams.get('slot')) ? url.searchParams.get('slot') : undefined));
     if (url.pathname === '/api/pclog' && req.method === 'GET') { let t = ''; try { t = fs.readFileSync(path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'pricecheck.log'), 'utf8'); } catch {} return send(res, 200, { lines: t.trim().split('\n').filter(Boolean).slice(-6) }); }
     if (url.pathname === '/api/leagues' && req.method === 'GET') return send(res, 200, await leagues());
     if (url.pathname === '/api/history' && req.method === 'GET') return send(res, 200, { ...readHistory((readOld() || {}).league), ...exchange.history() }); // GGG's own history wins
@@ -437,7 +465,7 @@ async function start({ embedded: inApp = false } = {}) {
 }
 // When you went AFK (seconds), or null: read from the game log, for the AFK screen.
 const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
-module.exports = { server, checkHotkey, documentsDir, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, onSettings: f => settingsListeners.push(f) };
+module.exports = { server, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, onSettings: f => settingsListeners.push(f) };
 if (require.main === module) start().catch(e => {
   if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
   else { log('Could not start:', e.message); process.exit(1); }

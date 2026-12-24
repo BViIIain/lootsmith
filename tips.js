@@ -49,6 +49,6 @@ window.LS_TIPS = [
   ['Lootsmith', 'Price check a waystone before you run it: Lootsmith warns you about modifiers you avoid.'],
   ['Lootsmith', 'Items in your Personal tier always show, at every strictness.'],
   ['Lootsmith', 'You can give any tier your own MP3 or WAV drop sound in Style your loot.'],
-  ['Lootsmith', 'Tick “Keep filter updated” and your filter follows new prices by itself. Reload it in game to use the newest one.'],
+  ['Lootsmith', 'Turn on “Keep filter updated” and your filter follows new prices by itself. Reload it in game to use the newest one.'],
   ['Lootsmith', 'The Character page shows your maps per hour, deadliest zones and time spent on each level.'],
 ];

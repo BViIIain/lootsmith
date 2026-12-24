@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'web-dist'), APP = path.join(OUT, 'app');
 // The app page and what it loads. test.js checks every <script src> in index.html is here or made by web-data.js.
-const APP_FILES = ['core.js', 'craft.js', 'pc-ui.js', 'help.js', 'help/filter.jpg', 'help/looks.jpg', 'help/market.jpg', 'help/guides.jpg', 'help/pricecheck.jpg', 'help/gearcheck.jpg', 'help/mygear.jpg', 'help/waystone.jpg', 'help/sim.jpg', 'help/guideme.jpg'];
+const APP_FILES = ['core.js', 'craft.js', 'pc-ui.js', 'help.js', 'help/filter.jpg', 'help/looks.jpg', 'help/market.jpg', 'help/guides.jpg', 'help/pricecheck.jpg', 'help/gearcheck.jpg', 'help/mygear.jpg', 'help/waystone.jpg', 'help/sim.jpg', 'help/guideme.jpg', 'help/chances.jpg'];
 
 const RELEASES = 'BViIIain/lootsmith-releases', EXE_MARK = `href="https://github.com/${RELEASES}/releases/latest" data-exe`;
 // The newest installer's direct link. Its name has the version in it, so it is looked up on every build (hourly).
@@ -29,6 +29,7 @@ function build() {
   for (const f of fs.readdirSync(path.join(ROOT, 'sounds')).filter(f => /^lootsmith_[a-z_]+\.mp3$/.test(f))) fs.copyFileSync(path.join(ROOT, 'sounds', f), path.join(APP, 'sounds', f));
   for (const f of fs.readdirSync(path.join(ROOT, 'web'))) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(OUT, f));
   fs.copyFileSync(path.join(ROOT, 'build/icon.svg'), path.join(OUT, 'icon.svg'));
+  fs.copyFileSync(path.join(ROOT, 'THIRD-PARTY-NOTICES.txt'), path.join(OUT, 'THIRD-PARTY-NOTICES.txt'));
   fs.writeFileSync(path.join(OUT, '.nojekyll'), ''); // GitHub Pages: serve files as they are
 }
 module.exports = { APP_FILES, EXE_MARK };

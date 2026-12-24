@@ -43,7 +43,7 @@ function noteLimits(l, h) {
   if (rules.length) l.rules = rules.map(([max, per], i) => {
     const old = l.rules.find(r => r.per === per), hits = (old ? old.hits : []).filter(t => t > now - per * 1000);
     const [count = 0, , timeout = 0] = state[i] || [];
-    for (let k = hits.length; k < count; k++) hits.push(now); // hits from before a restart or from the browser
+    for (let k = hits.length; k < count; k++) hits.push(now - k); // a time each: saveLimits keeps equal ones once. // hits from before a restart or from the browser
     if (timeout > 0) setTimeout_(l, timeout);
     return { max, per, hits };
   });
@@ -55,25 +55,28 @@ function setTimeout_(l, seconds) {
 // Without the recent hits a restart (e.g. after an update) started counting from zero and could run into a timeout.
 function saveLimits() {
   try {
-    const all = {}, now = Date.now();
+    let all = {}; try { all = JSON.parse(fs.readFileSync(WAIT_FILE, 'utf8')) || {}; } catch {} // keep the limits this run hasn't used yet
+    const now = Date.now();
     for (const [k, v] of Object.entries(lim)) { const keep = Math.max(...v.rules.map(r => r.per)) * 1000; all[k] = { until: v.until, hits: [...new Set(v.rules.flatMap(r => r.hits))].filter(t => t > now - keep).sort((a, b) => a - b).slice(-100) }; }
     fs.mkdirSync(CACHE_DIR, { recursive: true }); fs.writeFileSync(WAIT_FILE, JSON.stringify(all));
   } catch {}
 }
 const busyError = ms => new Error(`The trade site only allows a few searches a minute. Ready again in ${Math.ceil(ms / 1000)} seconds.`);
-async function request(policy, url, body) {
+async function request(policy, url, body, patience = MAX_WAIT) {
   const l = limiter(policy);
   const run = async () => {
     const w = waitTime(l);
-    if (w > MAX_WAIT) throw busyError(w);
+    if (w > patience) throw busyError(w);
     if (w > 0) await new Promise(r => setTimeout(r, w));
     { const t = Date.now(); for (const r of l.rules) r.hits.push(t); saveLimits(); }
     const res = await fetch(url, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(15000),
-      headers: { 'user-agent': UA, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
+      headers: { 'user-agent': UA, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) })
+      .catch(e => { throw new Error(e.name === 'TimeoutError' ? 'The trade site took too long to answer. Try again in a moment.' : 'Could not reach the trade site. Check your internet connection.'); });
     noteLimits(l, res.headers);
     if (res.status === 429) { const s = +res.headers.get('retry-after') || 60; setTimeout_(l, s); throw busyError(s * 1000); }
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(j.error?.message || `trade site answered ${res.status}`);
+    const j = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(j?.error?.message || `trade site answered ${res.status}`);
+    if (!j) throw new Error('The trade site is not answering properly right now. Try again in a few minutes.'); // e.g. a maintenance page
     return j;
   };
   const p = l.chain.then(run, run); // one request at a time per policy
@@ -84,22 +87,19 @@ async function request(policy, url, body) {
 // ---------- trade reference data (stats, base types, leagues), cached for a day ----------
 const ref = {};
 // maxAge: how old a copy may be (update-prices asks for a fresh item list right after a game patch)
-async function tradeData(kind, maxAge = DAY) {
-  if (ref[kind] && Date.now() - ref[kind].at < maxAge) return ref[kind].data;
-  const file = path.join(CACHE_DIR, `trade-${kind}.json`);
-  let data, at = Date.now();
-  try { const c = JSON.parse(fs.readFileSync(file, 'utf8')); if (Date.now() - c.at < maxAge) { data = c.data; at = c.at; } } catch {} // keeps its real age: a saved copy isn't new because it was just read
-  if (!data) {
-    try {
-      data = (await request('data', `${SITE}/api/trade2/data/${kind}`)).result;
-      fs.mkdirSync(CACHE_DIR, { recursive: true }); fs.writeFileSync(file, JSON.stringify({ at: Date.now(), data }));
-    } catch (e) { // offline: fall back to an old copy
-      try { data = JSON.parse(fs.readFileSync(file, 'utf8')).data; } catch { throw e; }
-    }
-  }
-  ref[kind] = { at, data };
-  if (kind === 'stats') ref.statIndex = null;
-  return data;
+// Without it nobody waits: a price check uses the copy it has, and one over a day old is fetched again in the background.
+const fetching = {};
+async function tradeData(kind, maxAge) {
+  const file = path.join(CACHE_DIR, `trade-${kind}.json`), young = () => ref[kind] && Date.now() - ref[kind].at < (maxAge ?? DAY);
+  const keep = (data, at) => { ref[kind] = { at, data }; if (kind === 'stats') ref.statIndex = null; };
+  if (!young()) try { const c = JSON.parse(fs.readFileSync(file, 'utf8')); if (c.data && !(c.at <= ref[kind]?.at)) keep(c.data, c.at); } catch {} // keeps its real age: a saved copy isn't new because it was just read
+  if (young()) return ref[kind].data;
+  const get = fetching[kind] = fetching[kind] || request('data', `${SITE}/api/trade2/data/${kind}`).then(r => {
+    keep(r.result, Date.now()); fs.mkdirSync(CACHE_DIR, { recursive: true }); fs.writeFileSync(file, JSON.stringify({ at: Date.now(), data: r.result }));
+  }).finally(() => { delete fetching[kind]; });
+  if (maxAge == null && ref[kind]) { get.catch(() => {}); return ref[kind].data; }
+  try { await get; } catch (e) { if (!ref[kind]) throw e; } // offline: fall back to an old copy
+  return ref[kind].data;
 }
 const norm = s => s.replace(/[+-]?\d+(?:\.\d+)?/g, '#').replace(/\+#/g, '#').replace(/\s+/g, ' ').trim();
 async function statIndex() {
@@ -107,7 +107,7 @@ async function statIndex() {
   if (ref.statIndex) return ref.statIndex;
   const idx = {}; // "explicit|# to maximum life" -> [entries]
   for (const g of stats) for (const e of g.entries) {
-    const k = `${g.id}|${norm(e.text.replace(/ \(Local\)$/, '')).toLowerCase()}`;
+    const k = `${g.id}|${norm(e.text.replace(/ \((Local|Charm|Flask|Jewel)\)$/, '')).toLowerCase()}`;
     (idx[k] = idx[k] || []).push(e);
   }
   return (ref.statIndex = idx);
@@ -128,6 +128,7 @@ function parseItem(text) {
   const sections = t.split(/\n-{8}\n?/).map(s => s.split('\n').map(l => l.trim()).filter(Boolean));
   const head = sections[0];
   const item = { cls: head[0].replace('Item Class: ', ''), rarity: head[1].replace('Rarity: ', ''), mods: [], quality: 0, props: { pdmg: 0, edmg: 0, cdmg: 0, aug: {} } };
+  if (/^You cannot use this item/.test(head[2] || '')) head.splice(2, 1, ...(sections.splice(1, 1)[0] || [])); // the name then comes in the next part
   const waystone = /Waystone/i.test(item.cls); if (waystone) item.area = []; // its bonuses: "Item Rarity: +30% (augmented)"
   const names = head.slice(2);
   item.name = names[0]; item.base = item.line = names[names.length - 1].replace(item.rarity === 'Currency' ? /^Superior / : /^(Superior|Exceptional) /, ''); // line: as written, base: may be shortened by resolveBase
@@ -173,11 +174,11 @@ function parseItem(text) {
     }
     else if (looksLikeMod(raw, sec, item)) {
       const tag = raw.match(/ \((implicit|rune|enchant|desecrated|fractured|crafted)\)$/);
-      const line = raw.replace(/ \((implicit|rune|enchant|desecrated|fractured|crafted)\)$/, '').replace(/(\d+(?:\.\d+)?)\([\d.]+-[\d.]+\)/g, '$1').replace(/ — Unscalable Value$/, '');
+      const line = raw.replace(/ \((implicit|rune|enchant|desecrated|fractured|crafted)\)$/, '').replace(/(\d+(?:\.\d+)?)\([\d.]+-[\d.]+\)/g, '$1').replace(/ — Unscalable Value$/, '').replace(/\(\.\.\.\)$/, ''); // "Legacy of Gold(...)"
       // "+82(70-84) to maximum Life": how good the roll is within its tier, 0..1
       const r = raw.match(/(\d+(?:\.\d+)?)\(([\d.]+)-([\d.]+)\)/), roll = r && +r[3] > +r[2] ? Math.max(0, Math.min(1, (+r[1] - +r[2]) / (+r[3] - +r[2]))) : null;
       if (affix && !/^(implicit|rune|enchant)$/.test(tag?.[1])) { const a = item.affixes[item.affixes.length - 1]; a.text += (a.text && '\n') + line; }
-      item.mods.push({ text: line, type: tag ? tag[1] : modType, ...(affix && !tag ? { affix: affix.slot, tier: affix.tier } : {}), ...(roll != null ? { roll } : {}), ...(r ? { range: r[2] + '-' + r[3] } : {}), ...(incr && !/^(rune|enchant)$/.test(tag?.[1]) && !/ — Unscalable Value$/.test(raw) ? { incr } : {}) });
+      item.mods.push({ text: line, type: tag ? tag[1] : modType, ...(affix && !/^(implicit|rune|enchant)$/.test(tag?.[1]) ? { affix: affix.slot, tier: affix.tier, part: item.affixes.length - 1 } : {}), ...(roll != null ? { roll } : {}), ...(r ? { range: r[2] + '-' + r[3] } : {}), ...(incr && !/^(rune|enchant)$/.test(tag?.[1]) && !/ — Unscalable Value$/.test(raw) ? { incr } : {}) });
     }
   }
   return item;
@@ -214,27 +215,44 @@ function addPseudo(item) {
   }
 }
 const LOCAL_WARD = /stat_774059442$/; // "# to maximum Runic Ward" is listed twice: this one is an armour's own, the other is for jewellery and weapons
-// Crit chance and attack speed are listed twice as well: a weapon's own, and the one everything else gives you.
-const WEAPON_OWN = /stat_(2375316951|210067635)$/, NOT_WEAPON = /stat_(587431675|681332047)$/;
+// Crit chance, attack speed and accuracy are listed twice as well: a weapon's own, and the one everything else gives you.
+const WEAPON_OWN = /stat_(2375316951|210067635|691932474)$/, NOT_WEAPON = /stat_(587431675|681332047|803737631)$/;
 const sided = (hits, weapon) => { const fit = hits.filter(e => !(weapon ? NOT_WEAPON : WEAPON_OWN).test(e.id)); return fit.length ? fit : hits; };
 // Lines the trade site doesn't mark "(Local)" though the item's own DPS or defences already include them. Exact names: "#% increased maximum Energy Shield" is another line.
 const IN_TOTAL = /^#% increased (Physical Damage|Energy Shield|Armour and Evasion|(Armour|Evasion) and Energy Shield|Armour, Evasion and Energy Shield)$/;
+// The rolled numbers of a line, without the ones that belong to the stat's own text ("per 10 Dexterity"). fits: it has all of those.
+function rolls(text, label) {
+  const nums = (text.match(/[+-]?\d+(?:\.\d+)?/g) || []).map(Number); let fits = true;
+  for (const x of (label || '').match(/\d+(?:\.\d+)?/g) || []) { const i = nums.findLastIndex(n => Math.abs(n) === +x); if (i < 0) fits = false; else nums.splice(i, 1); }
+  return { nums, fits };
+}
 async function matchMods(item) {
   item.mods = item.mods.filter(m => !m.pseudo && m.type !== 'item');
   const idx = await statIndex(), local = LOCAL_CLASSES.test(item.cls);
+  if (item.rarity === 'Gem') item.mods = []; // a gem's text says what it does; the trade site has no modifiers on gems
+  const groupOf = m => /^Grants Skill: /.test(m.text) ? 'skill' : m.type === 'explicit' && /Relics$/.test(item.cls) ? 'sanctum' : m.type; // relics have stats of their own, some with the same text as a normal one
+  // one modifier written on two lines: joined when the trade site lists the two together
+  for (let i = 0; i < item.mods.length - 1; i++) { const [a, b] = item.mods.slice(i, i + 2), text = a.text + '\n' + b.text;
+    if (a.type === b.type && (idx[`${groupOf(a)}|${norm(text).toLowerCase()}`] || idx[`explicit|${norm(text).toLowerCase()}`])) item.mods.splice(i, 2, { ...a, text }); }
   for (const mod of item.mods) {
-    const nums = (mod.text.match(/[+-]?\d+(?:\.\d+)?/g) || []).map(Number);
     let key = norm(mod.text).toLowerCase(), sign = 1;
-    const group = mod.type === 'explicit' && /Relics$/.test(item.cls) ? 'sanctum' : mod.type; // relics have stats of their own, some with the same text as a normal one
+    const group = groupOf(mod); if (group === 'skill') mod.type = 'skill';
     let hits = idx[`${group}|${key}`];
     if (!hits && /reduced|less/.test(key)) { hits = idx[`${group}|${key.replace('reduced', 'increased').replace('less', 'more')}`]; sign = -1; }
     if (!hits && group !== 'explicit') hits = idx[`explicit|${key}`];
+    // one or several: "Loads 2 additional bolts" is listed as "Loads an additional bolt", "Has 2 Charm Slots" as "Has # Charm Slot"
+    let one = false;
+    if (!hits) for (const k of [key.replace(/# additional (\w+)s\b/, 'an additional $1'), key.replace(/\ban additional (\w+)/, '# additional $1s'), key.replace(/^(has # \w+ slot|.* cooldown use)s$/, '$1')]) if (k !== key && !hits && (hits = idx[`${group}|${k}`] || idx[`explicit|${k}`])) one = /\ban additional/.test(key);
+    if (hits) { const kind = e => / \((Charm|Flask|Jewel)\)$/.exec(e.text)?.[1], mine = hits.filter(e => item.cls.includes(kind(e))); hits = mine.length ? mine : hits.filter(e => !kind(e)); }
     if (hits?.length > 1 && !(item.props?.ward > 0)) hits = hits.filter(e => !LOCAL_WARD.test(e.id));
-    if (!hits) continue;
+    if (!hits?.length) continue;
+    { const fit = hits.filter(e => rolls(mod.text, e.text).fits); if (fit.length) hits = fit; } // "fire 2 additional Projectiles" isn't "fire 3"
     hits = sided(hits, item.props?.aps > 0);
     const pick = hits.find(e => / \(Local\)$/.test(e.text) === local) || hits[0];
     mod.id = pick.id; mod.label = pick.text;
-    mod.value = nums.length ? sign * nums.reduce((a, b) => a + b, 0) / nums.length : null; // "Adds 5 to 10" -> 7.5, like the trade site
+    const { nums } = rolls(mod.text, pick.text);
+    mod.value = nums.length ? sign * nums.reduce((a, b) => a + b, 0) / nums.length : one ? 1 : null; // "Adds 5 to 10" -> 7.5, like the trade site
+    if (sign < 0 && item.rarity !== 'Unique' && mod.type !== 'implicit') mod.low = true; // "35% reduced Attribute Requirements": the lower the better
   }
   addPseudo(item);
   addProps(item);
@@ -268,9 +286,9 @@ function addProps(item) {
     // Local lines already counted in this number ("Adds 5 to 10 Physical Damage" in the DPS) start folded away, and
     // the number is searched instead, like EE2. DPS and defences start ticked; crit and block when a modifier raised them.
     const local = covers ? item.mods.filter(m => !m.prop && isLocal(m) && covers.test(m.label)) : [];
-    local.forEach(m => { m.inProp = true; });
+    local.forEach(m => { m.inProp = short; });
     // A fractured one stays on (the locked modifier can be what a buyer pays for), and a unique's rolls stay in sight.
-    if (covers && !unique) item.mods.filter(m => !m.prop && m.type !== 'fractured' && OWN_TYPE.includes(m.type) && IN_TOTAL.test(m.label || '') && covers.test(m.label)).forEach(m => { m.inProp = m.inTotal = true; });
+    if (covers && !unique) item.mods.filter(m => !m.prop && m.type !== 'fractured' && OWN_TYPE.includes(m.type) && IN_TOTAL.test(m.label || '') && covers.test(m.label)).forEach(m => { m.inProp = short; m.inTotal = true; });
     const val = Math.round(v * 100) / 100;
     item.mods.push({ text: `${short}: ${shown(val)}`, short, shown: shown(val), aug: aug(augBy), type: 'item', id: 'equipment.' + key, filter: ['equipment_filters', key],
       value: val, prop: true, tile: true, ...(unique || !(main || phys || local.length) ? { optional: true } : {}) });
@@ -346,13 +364,19 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   else set("type_filters", "category", { option: categoryOf(item.cls) });
   if (['Rare', 'Magic', 'Normal'].includes(item.rarity) && !/Waystone/.test(item.base)) set('type_filters', 'rarity', { option: 'nonunique' });
   const on = picked || autoPick(item), mods = item.mods.filter((m, i) => m.id && on.includes(i)), own = [];
+  const asked = m => { const i = item.mods.indexOf(m); return m.swapped || Number.isFinite(mins[i]) || Number.isFinite(maxes[i]); }; // swapped in, or a number set by hand: always required
+  // One stat from two modifiers (124% and 28% increased Physical Damage): the trade site has a single number for it, 152%, fractured and desecrated ones included (checked Dec 2026; runes aren't). So lines with the same stat are asked for as their sum, once.
+  const code = m => OWN_TYPE.includes(m.type) && !m.filter && m.id.replace(/^\w+\./, ''), alike = m => m.id.startsWith('explicit.') && code(m) ? mods.filter(x => code(x) === code(m)) : [m];
+  const sum = l => l.some(v => v != null) ? +l.reduce((a, v) => a + (v ?? 0), 0).toFixed(2) : null, done = new Set();
   for (const m of mods) {
-    const min = minFor(item, m, factor, mins), max = maxFor(item, m, maxes), range = { ...(min != null ? { min } : {}), ...(max != null ? { max } : {}) };
+    if (done.has(m.id)) continue;
+    const all = alike(m), tops = all.map(x => maxFor(item, x, factor, maxes)); if (all.length > 1) done.add(m.id);
+    const min = sum(all.map(x => minFor(item, x, factor, mins))), max = sum(tops.some(v => v != null) ? tops.map((v, i) => v ?? all[i].value) : tops), range = { ...(min != null ? { min } : {}), ...(max != null ? { max } : {}) };
     if (m.option) set(...m.filter, { option: m.option });
     else if (m.filter) set(...m.filter, range);
-    else (spare && (OWN(m) || m.inTotal) ? own : q.query.stats[0].filters).push({ id: m.id, ...(Object.keys(range).length ? { value: range } : {}) });
+    else (spare && (OWN(m) || m.inTotal) && !all.some(asked) ? own : q.query.stats[0].filters).push({ id: m.id, ...(Object.keys(range).length ? { value: range } : {}) });
   }
-  // Broad: items may miss `spare` of your own modifiers (a trade "count" group); totals and item filters still apply.
+  // Broad: items may miss `spare` of your own modifiers (a trade "count" group); totals, item filters and lines you asked for still apply.
   if (own.length) q.query.stats.push({ type: 'count', value: { min: Math.max(1, own.length - spare) }, filters: own });
   const searched = mods.filter(m => !m.flag && !m.level); // levels alone don't make it a search by modifiers: then it's the base type
   if (!searched.length && !q.query.type) q.query.type = item.base, delete f.type_filters.filters.category;
@@ -362,8 +386,8 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
 // The minimum searched for a line: yours if you set one, the exact value for counts (item level, empty slots),
 // otherwise rolls at least ~90% as good as yours (Close) or ~80% (Broad), like EE2's stat range.
 const minFor = (item, m, factor, mins = {}) => { const i = item.mods.indexOf(m), dps = m.id === 'equipment.pdps' ? mins[item.mods.findIndex(x => x.id === 'equipment.dps')] : null; // a lower DPS set by hand lowers Physical DPS too
-  return Number.isFinite(mins[i]) ? mins[i] : Number.isFinite(dps) ? Math.min(dps, rollMin(m.value, factor)) : m.atMost ? null : m.span ? m.value - m.span : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
-const maxFor = (item, m, maxes = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.span ? m.value + m.span : m.atMost || m.pin ? m.value : null; };
+  return Number.isFinite(mins[i]) ? mins[i] : Number.isFinite(dps) ? Math.min(dps, rollMin(m.value, factor)) : m.atMost || m.low ? null : m.span ? m.value - m.span : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
+const maxFor = (item, m, factor, maxes = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.span ? m.value + m.span : m.atMost || m.pin ? m.value : m.low ? Math.ceil(m.value * factor) : null; };
 // Same idea as Exiled Exchange 2: search for rolls at least ~90% as good as yours.
 const rollMin = (v, f = 0.9) => v < 0 ? Math.round(v * (2 - f)) : v >= 10 ? Math.floor(v * f) : Math.round(v * f * 10) / 10;
 // What a search ticks by default (PoE Overlay II's model): every searchable modifier of the item's own, with
@@ -390,29 +414,81 @@ async function resolveBase(item) {
   if (found) item.base = found;
 }
 
-async function search(league, query, rates) {
-  const key = league + JSON.stringify(query), hit = cache.get(key);
-  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return { ...hit.value, cached: true };
-  const lg = encodeURIComponent(league);
-  const s = await request('search', `${SITE}/api/trade2/search/poe2/${lg}`, query);
-  const ids = (s.result || []).slice(0, 10);
-  const listings = [];
-  if (ids.length) {
-    const f = await request('fetch', `${SITE}/api/trade2/fetch/${ids.join(',')}?query=${s.id}&realm=poe2`);
-    for (const r of f.result || []) {
-      if (!r || !r.listing.price) continue;
-      const p = r.listing.price, ex = rates[p.currency] != null ? p.amount * rates[p.currency] : null;
-      listings.push({ amount: p.amount, currency: p.currency, ex: ex && +ex.toPrecision(3), indexed: r.listing.indexed,
-        online: r.listing.account?.online ? (r.listing.account.online.status || 'online') : 'offline', seller: r.listing.account?.lastCharacterName || r.listing.account?.name || '',
-        ilvl: r.item.ilvl, corrupted: !!r.item.corrupted, stats: listingStats(r.item),
-        // Instant buyout listings carry a gold fee; in-person ones a whisper to copy. Name, picture and modifiers let
-        // the panel show what is actually for sale.
-        instant: r.listing.fee != null, whisper: r.listing.fee == null ? String(r.listing.whisper || '').slice(0, 400) : '',
-        name: [r.item.name, r.item.typeLine].filter(Boolean).join(' ').slice(0, 120), icon: /^https:\/\/web\.poecdn\.com\//.test(r.item.icon || '') ? r.item.icon : '',
-        mods: [...(r.item.implicitMods || []), ...(r.item.explicitMods || [])].slice(0, 12).map(modLine) });
-    }
+const crowded = new Map(); // kinds of search whose first try gave mostly items below the numbers asked for -> when: for 10 minutes that try is skipped
+// Besides its stated limits the trade site blocked us for 10 minutes after some 14 requests in 10 seconds (Dec 2026): the extra ones keep a distance.
+const breathe = () => new Promise(r => setTimeout(r, 500));
+// The next ten of one search ({ q, ids, at, link, last }): those whose own numbers really are what was asked for go on pool.left. Returns how many fitted.
+async function fetchTen(pool, src) {
+  const { result } = await request('fetch', `${SITE}/api/trade2/fetch/${src.ids.slice(src.at, src.at + 10).join(',')}?query=${src.id}&realm=poe2`); let kept = 0; src.at += 10;
+  for (const r of result || []) {
+    if (!r || !r.listing.price) continue;
+    const p = r.listing.price, ex = pool.rates[p.currency] != null ? p.amount * pool.rates[p.currency] : null; if (ex != null) src.last = ex;
+    const stats = listingStats(r.item); if (!asAsked(stats, pool.eq)) continue;
+    kept++; if (r.id && pool.seen.has(r.id)) continue; pool.seen.add(r.id);
+    if (r.id && r.listing.account?.name) { offers.delete(r.id); offers.set(r.id, { lg: src.lg, q: src.q, account: r.listing.account.name, price: p }); if (offers.size > 1000) offers.delete(offers.keys().next().value); }
+    pool.left.push({ id: r.id, amount: p.amount, currency: p.currency, ex: ex && +ex.toPrecision(3), indexed: r.listing.indexed,
+      online: r.listing.account?.online ? (r.listing.account.online.status || 'online') : 'offline', seller: r.listing.account?.lastCharacterName || r.listing.account?.name || '',
+      ilvl: r.item.ilvl, corrupted: !!r.item.corrupted, stats, url: src.link,
+      // Instant buyout listings carry a gold fee; in-person ones a whisper to copy. The picture and card let
+      // the panel show what is actually for sale.
+      instant: r.listing.fee != null, whisper: r.listing.fee == null ? String(r.listing.whisper || '').slice(0, 400) : '',
+      icon: /^https:\/\/web\.poecdn\.com\//.test(r.item.icon || '') ? r.item.icon : '',
+      card: card(r.item) });
   }
-  const value = { league, total: s.total || 0, listings, estimate: estimate(listings, s.total || 0), url: `${SITE}/trade2/search/poe2/${lg}/${s.id}` };
+  return kept;
+}
+// Travel: the same search again for one listing only, by its seller and exact price, so the trade site opens on just that item. No url: it isn't for sale any more.
+const offers = new Map(); // listing id -> what finds it
+async function travel(id) {
+  const o = offers.get(id); if (!o) throw new Error('This list is too old. Press Search for a new one.');
+  if (o.url) return { url: o.url };
+  const q = structuredClone(o.q); (q.query.filters.trade_filters ||= { filters: {} }).filters = { ...q.query.filters.trade_filters.filters, account: { input: o.account }, price: { option: o.price.currency, min: o.price.amount, max: o.price.amount } };
+  const s = await request('search', `${SITE}/api/trade2/search/poe2/${o.lg}`, q);
+  return s.result?.includes(id) ? { url: o.url = `${SITE}/trade2/search/poe2/${o.lg}/${s.id}` } : { gone: true };
+}
+const cost = l => l.ex ?? Infinity, open = pool => pool.from.filter(s => s.at < s.ids.length);
+// Results that can go on: "Next page" in the panel fetches ten more of the same search, without searching again.
+const lists = new Map(); let listId = 0;
+async function nextPage(id, page) {
+  const pool = lists.get(id); if (!pool) throw new Error('This list is too old to go on. Press Search for a new one.');
+  const run = async () => {
+    const want = page * 10;
+    // two searches side by side: a listing is safe to show once neither search can still bring a cheaper one
+    for (let tries = 0; pool.out.length < want; tries++) {
+      const more = open(pool), edge = Math.min(...more.map(s => s.last ?? 0)), done = !more.length || tries === 4;
+      pool.left.sort((a, b) => cost(a) - cost(b)); const ready = done ? pool.left.length : pool.left.filter(l => cost(l) <= edge).length;
+      if (done || ready >= want - pool.out.length) { pool.out.push(...pool.left.splice(0, Math.min(ready, want - pool.out.length))); break; }
+      if (tries) await breathe(); await fetchTen(pool, more.reduce((a, b) => (b.last ?? 0) < (a.last ?? 0) ? b : a));
+    }
+    return { listings: pool.out.map(l => ({ ...l, like: like(l, pool.want || []) })), end: !pool.left.length && !open(pool).length };
+  };
+  return pool.busy = (pool.busy || Promise.resolve()).catch(() => {}).then(run); // one at a time: two clicks must not fetch the same ten twice
+}
+async function search(league, query, rates, quick) {
+  const key = league + JSON.stringify(query), hit = cache.get(key), lg = encodeURIComponent(league);
+  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return { ...hit.value, cached: true };
+  if (quick) return { league, pending: true, total: 0, listings: [], estimate: null, url: `${SITE}/trade2/search/poe2/${lg}` };
+  // The cheapest listings whose own numbers really are what was asked for. One search is mostly enough; the others (see realQueries) only run when too many of its results fall short.
+  const eq = query.query.filters.equipment_filters?.filters || {}, queries = realQueries(query), pool = { eq, rates, seen: new Set(), left: [], out: [], from: [] }; let total = 0, all, about, url, failed;
+  const kind = JSON.stringify([query.query.type, query.query.filters.type_filters?.filters.category, Object.keys(eq)]), skip = queries.length > 1 && Date.now() - crowded.get(kind) < 10 * 60 * 1000;
+  for (const [n, q] of queries.entries()) try {
+    if (!n && skip) continue; if (n > (skip ? 1 : 0)) await breathe();
+    const s = await request('search', `${SITE}/api/trade2/search/poe2/${lg}`, q, n ? 12000 : undefined), ids = s.result || [], link = `${SITE}/trade2/search/poe2/${lg}/${s.id}`, src = { id: s.id, ids, at: 0, link, lg, q }; url ||= link; pool.from.push(src);
+    let kept = 0;
+    // shortcut: looks at the 30 cheapest at most, raise it if a search with a DPS or defence comes back too short
+    while (src.at < Math.min(ids.length, 30) && kept < 10 && !(src.at && !n && queries.length > 1 && kept < 4 && ids.length > 30)) {
+      if (src.at) await breathe(); kept += await fetchTen(pool, src);
+    }
+    const share = kept / Math.min(src.at, ids.length || 1); all = src.at >= ids.length;
+    if (!n) { total = all ? kept : Math.round((s.total || 0) * share); about = !all && share < 1; if (all || kept >= 10 || queries.length === 1) break; crowded.set(kind, Date.now()); pool.from.pop(); /* the others find the same ones and more */ }
+    else { total = Math.max(n > 1 ? total : 0, all ? kept : s.total || 0); about = true; }
+  } catch (e) { failed = e; }
+  if (failed && !pool.left.length) throw failed;
+  total = Math.max(total, pool.left.length); if (queries.length > 1) pool.left.sort((a, b) => cost(a) - cost(b)); const listings = pool.left.splice(0, 10); pool.out = [...listings];
+  const more = pool.left.length || open(pool).length ? ++listId : 0; if (more) { lists.set(more, pool); if (lists.size > 20) lists.delete(lists.keys().next().value); }
+  // about: the number listed isn't exact. part: the trade site refused a search, so there may be cheaper ones.
+  const value = { league, total, listings, estimate: estimate(listings, total), url: listings[0]?.url || url, ...(about ? { about: true } : {}), ...(failed ? { part: true } : {}), ...(more ? { more } : {}) };
+  if (failed) return value;
   for (const [k, v] of cache) if (Date.now() - v.at >= 5 * 60 * 1000) cache.delete(k); // forget expired results
   cache.set(key, { at: Date.now(), value });
   return value;
@@ -420,43 +496,126 @@ async function search(league, query, rates) {
 
 // One search and one fetch per check, like EE2: with GGG's limits of a few searches a minute, loosening a search
 // automatically used them up and got us timed out. "Search again" with fewer ticks loosens it on request.
-async function check({ text, item, picked, sameBase, broad, mins = {}, maxes = {}, trade = {}, league: wanted, rates = {}, swaps = {} }) {
+// quick: the item and its lines at once, without asking the trade site ("pending"), so the panel needn't stay empty until it answers.
+async function check({ text, item, picked, near, auto = true, sameBase, broad, mins = {}, maxes = {}, trade = {}, league: wanted, rates = {}, swaps = {}, exact, quick }) {
   item = item || parseItem(text);
   await matchMods(item); await resolveBase(item);
   await swapMods(item, swaps);
+  // For "Buying one instead" in the crafting simulator: the item's rolls are the lowest that will do, so exactly those (a negative one or lower), on the same base, and not corrupted.
+  if (exact) { picked = []; sameBase = (await tradeData('items')).some(g => g.entries.some(e => e.type === item.base)); /* it doesn't list every Runeforged one */ if (!item.mods.some(m => m.id === 'misc.corrupted')) item.mods.push({ text: 'Not corrupted', type: 'item', id: 'misc.corrupted', filter: ['misc_filters', 'corrupted'], option: 'false', prop: true, flag: true }); // flasks and charms don't have that line
+    for (const [i, m] of item.mods.entries()) if (m.id && (OWN_TYPE.includes(m.type) || m.id === 'misc.corrupted')) {
+    picked.push(i); if (m.value == null) continue; const nums = rolls(m.text, m.label).nums.map(Math.abs);
+    const v = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : Math.abs(m.value); if (m.value < 0) { mins[i] = -9999; maxes[i] = -v; } else mins[i] = v; } }
   const league = await leagueFor(wanted);
   const used = picked || autoPick(item), own = item.mods.filter((m, i) => m.id && OWN_TYPE.includes(m.type) && (m.inTotal || (used.includes(i) && OWN(m)))).length; // lines inside a total still count as yours
   const mode = b => [b ? 0.8 : 0.9, b && own >= 3 ? 1 : 0];
-  let value = await search(league, buildQuery(item, used, sameBase, ...mode(broad).slice(0, 1), mins, mode(broad)[1], maxes, trade), rates), autoBroad = false;
+  let value = await search(league, buildQuery(item, used, sameBase, ...mode(broad).slice(0, 1), mins, mode(broad)[1], maxes, trade), rates, quick), autoBroad = false;
   // Nothing at all with your rolls: one Broad search straight away (only on the first look, never in a loop).
-  if (!value.total && !broad && !picked && own) {
-    // refused (trade limit) or failed: keep the first answer ("no matches") rather than turning it into an error
-    // One of your own lines may be missing. With just one left outside the totals, that means not asking for it.
-    const spare = mode(true)[1], lone = spare && used.filter(i => OWN(item.mods[i])).length <= spare;
-    try { value = await search(league, buildQuery(item, lone ? used.filter(i => !OWN(item.mods[i])) : used, sameBase, 0.8, mins, spare, maxes, trade), rates); broad = autoBroad = true; } catch {}
-  }
+  // One of your own lines may be missing. With just one left outside the totals, that means not asking for it.
+  const spare = mode(true)[1], lone = spare && used.filter(i => OWN(item.mods[i])).length <= spare, want = scored(item, used), few = !value.pending && !broad && !!own && value.total < 10 && new Set(value.listings.map(l => l.seller)).size < 5;
+  const wider = (f, lines) => search(league, buildQuery(item, lone ? used.filter(i => !OWN(item.mods[i])) : used, sameBase, f, lines, spare, maxes, trade), rates, quick);
+  let similar = null;
+  // refused (trade limit) or failed: keep the first answer rather than turning it into an error, unless it was asked for by hand (near)
+  if (few && (near || !picked)) try {
+    if (!value.total) { value = await wider(0.8, mins); broad = autoBroad = !value.pending; }
+    // A few sellers can ask anything, so similar items go beside their price. Those are only worth less than yours: when the cheap ones all lack the same line, that line makes the price, and it is insisted on once.
+    else if (near || auto && waitTime(limiter('search')) < 1000) for (let must = { ...mins }, has = [], round = 0; round < 2; round++) {
+      const got = await wider(spare ? 0.9 : 0.8, must); if (got.pending) { value = got; break; } if (got.total <= value.total) break;
+      const lack = lacking(got.listings, want), text = lack && lack.at.map(i => item.mods[i].text).join(' + '); similar = { total: got.total, listings: got.listings, estimate: got.estimate, url: got.url, more: got.more, about: got.about, spare: !!spare, has: [...has], lacks: text };
+      if (!lack || lone || got.total < 10 || want.some(w => w.stat)) break; // a DPS or defence takes several searches as it is
+      has.push(text); for (const i of lack.at) must[i] = minFor(item, item.mods[i], 0.9, mins);
+    }
+  } catch (e) { if (near && !similar) throw e; }
   const factor = mode(broad)[0];
-  // For the panel: the minimum each line would search for, and which lines start folded away (no trade search, or
-  // already counted in a total like "+55% total Elemental Resistance" or the item's armour).
-  for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins) : null; m.max = maxFor(item, m, maxes); m.hidden = !used.includes(i) && (!m.id || !!m.inProp || (!!m.inPseudo && m.type !== 'implicit')); } // implicits stay visible (off unless picked) even when a total covers them
-  return { ...value, item, picked: used, broad: !!broad, autoBroad };
+  // For the panel: the minimum each line would search for, and which lines start folded away: only text the trade site has no search for, never one of the item's modifiers.
+  for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins) : null; m.max = maxFor(item, m, factor, maxes); m.hidden = !m.id && !m.affix; }
+  for (const v of [value, similar]) if (v?.listings) { const pool = lists.get(v.more); if (pool) pool.want = want; v.listings = v.listings.map(l => ({ ...l, like: like(l, want) })); }
+  return { ...value, item, picked: used, broad: !!broad, autoBroad, ...(similar ? { similar } : few && !autoBroad && !value.pending ? near ? { none: true } : { near: true } : {}) };
 }
-// What a listed item has of the numbers the panel can compare: DPS and defences (the trade site adds them as
-// "extended"), its required level.
+// A listed item's own numbers, as the game shows them now. The trade site's ("extended") are as if it had 20% quality: kept as "full".
+const DEFENCES = { ar: 'Armour', ev: 'Evasion Rating', es: 'Energy Shield', ward: 'Runic Ward' };
 function listingStats(it) {
-  const x = it.extended || {}, out = {};
-  for (const k of ['dps', 'pdps', 'edps', 'ar', 'ev', 'es', 'ward']) if (x[k] > 0) out[k] = Math.round(x[k] * 10) / 10;
+  const x = it.extended || {}, out = {}, full = {}, value = n => (it.properties || []).filter(p => clean(p.name) === n).flatMap(p => p.values || []).map(v => v[0]).join(', ').replace(/(\d),(?=\d{3})/g, '$1');
+  const own = {}; for (const [k, n] of Object.entries(DEFENCES)) own[k] = parseFloat(value(n));
+  const aps = parseFloat(value('Attacks per Second')), hit = (...n) => n.reduce((a, k) => a + avgRanges(value(k)), 0) * aps;
+  if (aps) { own.pdps = hit('Physical Damage'); own.edps = hit('Elemental Damage', 'Fire Damage', 'Cold Damage', 'Lightning Damage'); own.dps = own.pdps + own.edps + hit('Chaos Damage'); }
+  for (const k of ['dps', 'pdps', 'edps', 'ar', 'ev', 'es', 'ward']) { const v = own[k] || x[k]; if (v > 0) out[k] = Math.round(v * 10) / 10; if (x[k] > out[k] + 1) full[k] = Math.round(x[k]); }
+  if (Object.keys(full).length) out.full = full;
   const lvl = (it.requirements || []).find(r => /level/i.test(r.name));
   if (lvl) out.req = parseInt(lvl.values?.[0]?.[0], 10) || undefined;
   return out;
 }
-// A listed item's modifier as text. The trade site sends plain strings for some items and, for others (weapons),
-// objects: { description: "64% increased [Physical] Damage", mods: [{ tier: "P7" }] }. "[a|b]" is its link markup.
-function modLine(m) {
-  const text = typeof m === 'string' ? m : String(m?.description ?? '');
-  const tier = typeof m === 'object' && m?.mods?.[0]?.tier;
-  return (tier ? tier + ' · ' : '') + text.replace(/\[([^|\]]+\|)?([^\]]+)\]/g, '$2').slice(0, 160);
+const asAsked = (stats, eq) => ['dps', 'pdps', 'edps', ...Object.keys(DEFENCES)].every(k => !eq[k] || !((stats[k] || 0) < (eq[k].min ?? -Infinity) - 0.05) && !((stats[k] || 0) > (eq[k].max ?? Infinity) + 0.05));
+// The trade site searches armour, evasion, energy shield, ward and physical DPS as if every item had 20% quality: "at least 905 Armour"
+// also finds 757 (checked on 80 listed items, Dec 2026; corrupted items and those with 20% or more count as they are). We want the real
+// numbers. The search as asked finds them all, among others; when those crowd them out: items with some quality as asked, plus all items at
+// 1.2 times the number, which is what one without quality needs.
+// (Its quality filter never finds items without quality.) What still doesn't fit is dropped by asAsked.
+function realQueries(query) {
+  const f = query.query.filters, eq = f.equipment_filters?.filters || {}, keys = [...Object.keys(DEFENCES), 'pdps', 'dps'].filter(k => eq[k]), rotten = f.misc_filters?.filters?.corrupted?.option;
+  if (!keys.length || rotten === 'true') return [query];
+  const make = (change = {}, by) => { const q = structuredClone(query), e = q.query.filters.equipment_filters.filters;
+    for (const k of keys) { if (e[k].max != null) e[k].max = Math.ceil(e[k].max * 1.2) + 1; if (by && e[k].min != null) e[k].min = k === 'dps' ? e[k].min + Math.floor((eq.pdps?.min || 0) * 0.2) : Math.floor(e[k].min * 1.2) - 1; }
+    for (const [g, x] of Object.entries(change)) q.query.filters[g] = { ...q.query.filters[g], filters: { ...q.query.filters[g]?.filters, ...x } };
+    return q; };
+  if (f.type_filters?.filters?.quality || !keys.some(k => eq[k].min != null && (k !== 'dps' || eq.pdps?.min != null))) return [make()];
+  return [make(), make({ type_filters: { quality: { min: 1 } } }), make({}, true), ...(rotten ? [] : [make({ misc_filters: { corrupted: { option: 'true' } } })])];
 }
+// A listed item as the game shows it. The trade site sends a modifier as a plain string or as an object:
+// { description: "64% increased [Physical] Damage", domain: "fractured", mods: [{ tier: "P7" }] }. "[a|b]" is its link markup.
+const clean = t => String(t ?? '').replace(/\[([^|\]]+\|)?([^\]]+)\]/g, '$2').slice(0, 300);
+const MOD_ORDER = ['enchant', 'rune', 'implicit', 'explicit'], AFFIX = /^(explicit|fractured|desecrated|crafted)$/;
+function card(it) {
+  const list = x => Array.isArray(x) ? x : [], rank = k => (MOD_ORDER.indexOf(k) + 1) || 99;
+  // [label, value, raised by a modifier]; "Recovers {0} Life over {1} Seconds" has its values inside the label
+  const prop = p => { const v = list(p.values).map(x => clean(x?.[0])), name = clean(p.name), in_ = /\{\d\}/.test(name);
+    return [in_ ? name.replace(/\{(\d)\}/g, (x, n) => v[n] ?? '') : name, in_ ? '' : v.join(', '), list(p.values).some(x => x?.[1] === 1)]; };
+  const mods = {}; for (const k of Object.keys(it).filter(k => /Mods$/.test(k) && list(it[k]).length).map(k => k.slice(0, -4))) (mods[AFFIX.test(k) ? 'explicit' : k] ||= []).push(...list(it[k + 'Mods']).map(m => typeof m === 'string' ? { text: clean(m), kind: k } : { text: clean(m?.description), kind: m?.domain || k, tier: list(m?.mods).map(x => clean(x?.tier)).filter(Boolean).join(' + '), ...(AFFIX.test(k) ? { of: list(m?.mods).filter(x => x?.name && x.tier).map(x => [m.domain, clean(x.tier), clean(x.name)].join('|')) } : {}) }));
+  // Desecrated but not revealed yet: it already takes its slot
+  for (const m of mods.veiled || []) (mods.explicit ||= []).push(/^(Pre|Suf)fix/.test(m.text) ? { text: `Unrevealed ${m.text.slice(0, 6).toLowerCase()}`, kind: 'desecrated', tier: m.text[0] } : { ...m, kind: 'desecrated' });
+  delete mods.veiled;
+  // A modifier with two lines ("increased Armour" and "to maximum Life") comes as two entries: joined again, so it takes one slot. One line can also be the sum of two modifiers ("P2 + P5").
+  const slots = { P: new Set(), S: new Set() }, seen = new Map();
+  if (mods.explicit) mods.explicit = mods.explicit.filter(m => { const of = m.of || []; delete m.of; for (const k of of.length ? of : [m]) slots[(of.length ? k.split('|')[1] : m.tier || '')[0]]?.add(k);
+    const was = of.length === 1 && seen.get(of[0]); if (was) was.text += '\n' + m.text; else if (of.length === 1) seen.set(of[0], m); return !was; });
+  // Prefixes, then suffixes, each with its free slots: the site puts a fractured or desecrated one first, whatever it is. No free slots where nothing can be added, or a modifier doesn't say its side.
+  if (/^(Magic|Rare)$/.test(it.rarity)) {
+    const own = mods.explicit || [], side = m => /^[PS]/.exec(m.tier || '')?.[0], base = clean(it.baseType || it.typeLine), cls = modPools().bases[base]?.[1] || (/Tablet$|^Waystone/.test(base) ? base : '');
+    const open = cls && it.identified !== false && !it.corrupted && !it.mirrored && !it.duplicated && !it.sanctified && own.every(side);
+    const free = (s, word) => { const n = (it.rarity === 'Magic' ? 1 : (/Jewel|Tablet/.test(cls) ? 2 : 3) + allowed({ mods: Object.values(mods).flat() }, word[0].toUpperCase() + word.slice(1))) - slots[s].size; return open && n > 0 ? [{ text: `${n} empty ${word} slot${n > 1 ? 's' : ''}`, kind: 'free', tier: s }] : []; };
+    mods.explicit = [...own.filter(m => side(m) === 'P'), ...free('P', 'prefix'), ...own.filter(m => side(m) === 'S'), ...free('S', 'suffix'), ...own.filter(m => !side(m))];
+  }
+  const groups = Object.keys(mods).filter(k => mods[k].length).sort((a, b) => rank(a) - rank(b));
+  return { name: clean(it.name), base: clean(it.typeLine), rarity: clean(it.rarity), ilvl: it.ilvl || null,
+    props: [...list(it.properties), ...list(it.grantedSkills)].map(prop),
+    req: list(it.requirements).map(p => { const [n, v] = prop(p); return p.displayMode === 1 ? v + ' ' + n : n + ' ' + v; }).join(', '),
+    sockets: list(it.sockets).length || list(it.gemSockets).length, inside: list(it.socketedItems).map(x => clean(x.typeLine || x.baseType)).filter(Boolean),
+    groups: groups.map(k => mods[k]),
+    flags: [it.identified === false && 'Unidentified', it.corrupted && 'Corrupted', (it.mirrored || it.duplicated) && 'Mirrored', it.sanctified && 'Sanctified'].filter(Boolean), flavour: list(it.flavourText).map(clean).join('\n') };
+}
+// The match score: what a listed item is compared on, the numbers of the lines searched (levels, sockets and flags aside).
+const OTHER_KIND = ['implicit', 'rune', 'enchant', 'sanctum', 'skill'], kindOf = k => OTHER_KIND.includes(k) ? k : 'own';
+// "Loads an additional bolt" and "Loads 2 additional bolts" are the same line
+const lineOf = (kind, text) => kindOf(kind) + '|' + norm(text).toLowerCase().replace(/(?:\ban|#) additional (\w+?)s?\b/, '# additional $1').replace(/^(has # \w+ slot|.* cooldown use)s$/, '$1');
+function scored(item, used) {
+  const out = new Map(), dps = used.some(i => item.mods[i]?.id === 'equipment.dps');
+  for (const i of used) {
+    const m = item.mods[i]; if (!m?.id || !(m.value > 0) || dps && /^equipment\.[pe]dps$/.test(m.id)) continue; // those are part of the DPS
+    const stat = /^equipment\.(dps|pdps|edps|ar|ev|es|ward)$/.exec(m.id)?.[1], total = PSEUDO.find(p => p[0] === m.id)?.[2]; if (!stat && !total && m.type === 'item') continue;
+    const line = lineOf(m.type, m.text), k = stat || (total ? m.id : line), was = out.get(k);
+    if (was) { was.value += m.value; was.at.push(i); } else out.set(k, { stat, total, line, label: m.label, value: m.value, at: [i] }); // the same line twice counts as one, as on the trade site
+  }
+  return [...out.values()];
+}
+// How much of each of those a listed item has: 1 is as good as yours or better, 0 means it isn't there.
+function parts(l, want) {
+  const have = [...(l.card?.groups || []).flat(), ...(l.card?.props || []).filter(p => p[0] === 'Grants Skill').map(p => ({ text: p.join(': '), kind: 'skill' }))].filter(m => m.kind !== 'free').flatMap(m => [...new Set([m.text, ...m.text.split('\n')])].map(text => ({ text, line: lineOf(m.kind, text) })));
+  const num = (text, label) => { const n = rolls(text, label).nums.map(Math.abs); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : /\ban additional/i.test(text) ? 1 : 0; };
+  return want.map(w => Math.min(1, (w.stat ? l.stats?.[w.stat] || 0 : have.reduce((sum, h) => sum + (w.total ? w.total(h.line.replace(/^\w+\|/, '')) * num(h.text) : h.line === w.line ? num(h.text, w.label) : 0), 0)) / w.value));
+}
+// The line that most of the cheapest ones lack
+const lacking = (listings, want) => { const all = listings.map(l => parts(l, want)), n = want.map((w, i) => all.filter(p => p[i] < 0.5).length), top = Math.max(...n, 0); return top >= 3 && top >= listings.length * 0.6 ? want[n.indexOf(top)] : null; };
+const like = (l, want) => want.length > 1 ? Math.round(parts(l, want).reduce((a, b) => a + b, 0) / want.length * 100) : null;
 // Ignore a lone bait listing far below the rest, then take the median of the cheapest few.
 // Range: cheapest to the fifth-cheapest real listing. Reliability: how much there is to go on and how close the
 // cheapest prices sit together (a wide spread means sellers disagree and the estimate is a guess).
@@ -474,7 +633,7 @@ function estimate(listings, total = listings.length) {
 }
 
 // Swap modifiers: the user replaced line i with another trade stat (picked from statList). Only ids the trade site lists are used.
-const swapGroup = m => ['implicit', 'rune', 'enchant'].includes(m.type) ? m.type : 'explicit';
+const swapGroup = (m, item) => ['implicit', 'rune', 'enchant'].includes(m.type) ? m.type : /Relics$/.test(item.cls) ? 'sanctum' : 'explicit';
 // base (+ slot P/S) narrows the list to what can roll on that base, from mod-pools.json (tools/build-mod-pools.js); unknown bases get the full list
 // The website rebuilds that list daily and after a patch; update-prices.js downloads it to MODS_FILE. The newer of that and the shipped copy is used.
 const MODS_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'mod-pools.json');
@@ -579,8 +738,8 @@ function craftItem(text) {
 async function swapMods(item, swaps) {
   for (const [k, id] of Object.entries(swaps || {})) {
     const m = item.mods[+k]; if (!m || m.type === 'item' || m.pseudo || m.prop) continue;
-    const e = (await statList(swapGroup(m))).find(e => e.id === id);
-    if (e) item.mods[+k] = { text: e.text, type: swapGroup(m), id: e.id, swapped: true, own: m.text, ...(m.affix ? { affix: m.affix } : {}) };
+    const e = (await statList(swapGroup(m, item))).find(e => e.id === id);
+    if (e) item.mods[+k] = { text: e.text, type: swapGroup(m, item), id: e.id, swapped: true, own: m.text, ...(m.affix ? { affix: m.affix } : {}) };
   }
   if (!item.mods.some(m => m.swapped)) return;
   // Totals no longer count a line that was swapped away. A total with nothing left keeps its place in the list, without
@@ -591,4 +750,4 @@ async function swapMods(item, swaps) {
   }
 }
 
-module.exports = { lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftItem, modPools, statList, swapMods, _addProps: addProps, modLine, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin };
+module.exports = { scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftItem, modPools, statList, swapMods, _addProps: addProps, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin, realQueries, listingStats, asAsked };

@@ -2,6 +2,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('lootsmith', {
   hideOverlay: () => ipcRenderer.send('overlay:hide'),
+  pinOverlay: on => ipcRenderer.send('overlay:pin', !!on),
+  onCards: cb => ipcRenderer.on('cards', (e, ids) => cb(ids)), // which item cards are open on their own
   fitOverlay: height => ipcRenderer.send('overlay:size', Number(height)),
   typing: on => ipcRenderer.invoke('overlay:typing', !!on),
   showMain: () => ipcRenderer.send('main:show'),

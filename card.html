@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lootsmith item card</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+  :root { --gold:#c9a86a; --gold-hi:#e6c98d; --display:"Fontin SmallCaps", "Alegreya SC", Georgia, serif; --text:"Alegreya Sans", "Segoe UI", system-ui, sans-serif; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:transparent; overflow:hidden; }
+  body { padding:6px; font:14.5px/1.4 var(--text); -webkit-app-region:drag; user-select:none; } /* the whole card is the handle */
+  button, em { -webkit-app-region:no-drag; } button { font:inherit; color:#e3d7c1; cursor:pointer; } button:hover { color:#fff; }
+  body .pc-peek { display:block; position:relative; width:100%; max-height:100%; pointer-events:auto; box-shadow:0 2px 6px #000a; } body .pc-peek .x { display:block; }
+</style>
+</head>
+<body>
+<script src="pc-ui.js"></script>
+<script>
+  // One listed item's card in its own window. The panel that opened it has it ready.
+  document.body.insertAdjacentHTML('afterbegin', opener.PC.cardHtml(decodeURIComponent(location.hash.split(',')[4])));
+  document.querySelector('[data-unpin]').onclick = () => close();
+</script>
+</body>
+</html>

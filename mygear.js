@@ -103,7 +103,7 @@ function socketsOf(item, icon, augs) {
 let data = null, picked = null; // picked: { name, over }: the character you chose by hand, until the game log names another one
 function load() {
   if (data) return data;
-  let text = null; try { text = fs.readFileSync(FILE, 'utf8'); } catch {}
+  let text = null; try { text = fs.readFileSync(FILE, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw new Error('Your saved gear could not be read just now. Try again.'); } // in use by another program: never treat it as empty
   try { const d = JSON.parse(text); if (d && typeof d.chars === 'object' && d.chars && !Array.isArray(d.chars)) data = d; } catch {}
   if (!data) { if (text) try { fs.writeFileSync(FILE + '.bad', text); } catch {} data = { v: 1, chars: {} }; } // unreadable: start again, but keep the old file beside it
   return data;
@@ -163,4 +163,4 @@ function compare(name, text) {
     return { slot: SLOT_NAMES[s], name: old.name || old.base, same: gear[s].text.trim() === text.trim(), rows: changes(old, item), note: unfinished(old, item), roll: roll && { own: roll.own, P: { max: roll.P.max }, S: { max: roll.S.max } } };
   })).filter(Boolean);
 }
-module.exports = { SLOTS, SLOT_NAMES, slotsFor, read, changes, numbers, view, state, compare, save, current, pick, runesIn, names: () => Object.keys(load().chars), reset: () => { data = picked = null; } };
+module.exports = { slotsFor, read, numbers, view, state, compare, save, current, pick, names: () => Object.keys(load().chars), reset: () => { data = picked = null; } };

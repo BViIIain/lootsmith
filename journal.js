@@ -106,8 +106,8 @@ function createJournal() {
     let run = null;
     for (const v of mine) {
       if (v.kind === 'map') {
-        if (run && run.id === v.id && run.seed === v.seed) { run.time += dur(v); run.deaths += diedIn.get(v) || 0; run.lastOut = v.t1 ?? now; continue; }
-        run = { id: v.id, seed: v.seed, name: v.name && v.name !== '(null)' ? v.name : prettyMap(v.id), level: v.level, at: v.t0, time: dur(v), deaths: diedIn.get(v) || 0, lastOut: v.t1 ?? now };
+        if (run && run.id === v.id && run.seed === v.seed) { run.time += dur(v); run.deaths += diedIn.get(v) || 0; continue; }
+        run = { id: v.id, seed: v.seed, name: v.name && v.name !== '(null)' ? v.name : prettyMap(v.id), level: v.level, at: v.t0, time: dur(v), deaths: diedIn.get(v) || 0 };
         runs.push(run);
       } else if (v.kind !== 'hideout' && v.kind !== 'town') run = null;
     }
@@ -185,4 +185,4 @@ function time(l) {
   return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() / 1000 : 0;
 }
 
-module.exports = { XP, createJournal, prettyMap, kindOf };
+module.exports = { XP, createJournal };

@@ -54,7 +54,7 @@
   const slotOf = (p, m) => m.slot || p.mods[m.n][0];
   const free = (p, item, s) => Math.max(0, most(item, s) - item.mods.filter(m => slotOf(p, m) === s).length);
   const socketsMost = item => gearFits('Armour', item.cls) || gearFits('Weapon', item.cls) ? (['Body Armour', 'Bow', 'Crossbow', 'Staff', ...TWO].includes(item.cls) ? 2 : 1) : 0;
-  const qualityMost = (p, item) => Math.min(50, ({ 'Breach Ring': 40, 'Refined Breach Ring': 45 }[item.base] || 20) + (item.mods.some(m => /to Maximum Quality$/i.test(m.text)) ? 20 : 0));
+  const qualityMost = (p, item) => Math.min(50, Math.max({ 'Breach Ring': 40, 'Refined Breach Ring': 45 }[item.base] || 20, ...(item.sockets || []).map(s => +/Maximum Quality is (\d+)%/i.exec(s?.text)?.[1] || 0)) + (item.mods.some(m => /to Maximum Quality$/i.test(m.text)) ? 20 : 0));
   // "+1 Suffix Modifier allowed" and the like, from a base's own line, a jewel's modifier or a rune
   function allow(item, text) { const extra = { P: item.extra?.P || 0, S: item.extra?.S || 0 }, l = [...text.matchAll(/([+-]\d) (Prefix|Suffix) Modifiers? allowed/g)]; for (const m of l) extra[m[2][0]] += +m[1]; return l.length ? { ...item, extra } : item; }
 
@@ -69,18 +69,19 @@
   const pick = (l, rnd) => l[Math.floor(rnd() * l.length)];
   const here = (p, item) => p.bases[item.base]?.[0];
 
-  // What the next modifier can be: { list: [[n, weight]], guess }. A modifier whose weight isn't known counts as average; where more than
-  // 15% aren't known, all count the same and the chances are a guess (the gear check draws the line at the same place).
+  // What the next modifier can be: { list: [[n, weight]], guess, rough }. A modifier whose weight isn't known counts as average. Where more than
+  // 15% of all this item level allows aren't known, every one counts the same and the chances are a guess, unless only one side is open and that
+  // side is known. It isn't decided by what is left in the list: known weights must not be dropped halfway through a craft. rough: known weights, but over 15% of this list is an average.
   function options(p, item, min = 0, o = {}) {
     const i = here(p, item), pool = p.pools[i] || [], w = p.weights[i] || [];
     const taken = new Set(item.mods.flatMap(m => m.n == null ? [] : p.mods[m.n][1])), room = { P: o.side !== 'S' && free(p, item, 'P'), S: o.side !== 'P' && free(p, item, 'S') };
     const top = new Map(); // the best tier the item level allows is never skipped, however low its level is
     for (const n of pool) { const m = p.mods[n]; if (m[3] <= item.ilvl && !(top.get(m[2]) >= m[3])) top.set(m[2], m[3]); }
-    const list = []; pool.forEach((n, i) => { const m = p.mods[n];
+    const all = { P: 0, S: 0 }, sure = { P: 0, S: 0 }, list = []; pool.forEach((n, i) => { const m = p.mods[n]; if (m[3] <= item.ilvl) { all[m[0]]++; if (w[i]) sure[m[0]]++; }
       if (room[m[0]] && m[3] <= item.ilvl && (m[3] >= min || m[3] === top.get(m[2])) && !m[1].some(g => taken.has(g))) list.push([n, w[i] || 0]); });
-    const known = list.filter(x => x[1]), guess = list.length - known.length > list.length * 0.15, mean = known.length ? known.reduce((a, x) => a + x[1], 0) / known.length : 1;
+    const known = list.filter(x => x[1]), dark = (a, k) => a - k > a * 0.15, guess = dark(all.P + all.S, sure.P + sure.S) && !['P', 'S'].some(s => all[s] && !room[s === 'P' ? 'S' : 'P'] && !dark(all[s], sure[s])), rough = !guess && list.length - known.length > list.length * 0.15, mean = known.length ? known.reduce((a, x) => a + x[1], 0) / known.length : 1;
     const q = o.boost && item.quality, more = !q ? 1 : q.pct < 20 ? 1 + q.pct / 5 : 2.5 + q.pct / 8; // tested by players: 5 times as likely at 20% quality, 7.5 times at 40%
-    return { list: list.map(([n, x]) => [n, (guess ? 1 : x || mean) * (q && tagged(p, { n }, q.tag) ? more : 1)]), guess };
+    return { list: list.map(([n, x]) => [n, (guess ? 1 : x || mean) * (q && tagged(p, { n }, q.tag) ? more : 1)]), guess, rough };
   }
   function draw(list, rnd) { let r = rnd() * list.reduce((a, x) => a + x[1], 0); for (const [n, w] of list) if ((r -= w) < 0) return n; return list.length ? list[list.length - 1][0] : null; }
   const marked = (p, m) => /Mark of the Abyssal Lord/.test(m.text);
@@ -94,6 +95,8 @@
   const without = (item, m) => ({ ...item, mods: item.mods.filter(x => x !== m) });
   // For a Perfect Essence, Corrupted Essence or Alloy: [the modifier that goes, what can then come], one entry for each that leaves room
   const swaps = (p, item, t, o) => loose(p, item, o).map(m => { const left = without(item, m), taken = new Set(left.mods.flatMap(x => x.n == null ? [] : p.mods[x.n][1])); return [m, (t.at[here(p, item)] || []).filter(n => free(p, left, p.mods[n][0]) && !p.mods[n][1].some(g => taken.has(g)))]; }).filter(x => x[1].length);
+  // For any other Essence: what it can add to this item once it is Rare
+  const ups = (p, item, t) => { const taken = new Set(item.mods.flatMap(m => m.n == null ? [] : p.mods[m.n][1])); return (t.at[here(p, item)] || []).filter(n => free(p, as(item, 'Rare'), p.mods[n][0]) && !p.mods[n][1].some(g => taken.has(g))); };
   const exclusive = (p, item, slot, x = {}) => [...(p.craft.des[here(p, item)] || []), ...(x.other ? p.craft.other[here(p, item)] || [] : [])].filter(n => p.mods[n][0] === slot && p.mods[n][3] <= item.ilvl && (!x.lich || p.mods[n][4].includes(x.lich)));
   // Where a bone can put its modifier: [[the modifier that goes or null, the slot], …]
   function boneWays(p, item, o) {
@@ -132,7 +135,7 @@
     if (item.locked && !(item.locked === 'Corrupted' && ['architect', 'sacrifice', 'augment'].includes(t.op))) return item.locked + ' items can’t be changed';
     if (item.mods.some(m => m.mark) && t.op !== 'mark') return 'Reforge its Forgemarks first'; // shortcut: whether the game allows it isn't known, change this when it is
     if (t.gear && !gearFits(t.gear, item.cls) && !(t.op === 'quality' && t.tag && t.gear === 'Ring or Amulet' && /Grasping Mail$/.test(item.base))) return 'Only for ' + t.word;
-    if (t.min && item.ilvl < t.min) return `Needs item level ${t.min} or higher`;
+    if (t.min && t.op !== 'bone' && item.ilvl < t.min) return `Needs item level ${t.min} or higher`;
     switch (t.op) {
       case 'trans': return r === 'Normal' ? '' : 'Only on a Normal item';
       case 'aug': return r === 'Magic' ? full() : 'Only on a Magic item';
@@ -142,7 +145,7 @@
       case 'chaos': return r !== 'Rare' ? 'Only on a Rare item' : loose(p, item, o).length ? '' : 'Nothing to swap';
       case 'annul': return loose(p, item, o).length ? '' : o.des ? 'No desecrated modifier' : 'Nothing to remove';
       case 'divine': return o.holy ? (r === 'Rare' ? '' : 'The omen needs a Rare item') : (!o.implicit && item.mods.some(m => !m.fixed && m.n != null && ranges(p.mods[m.n][5]))) || (item.implicits || []).some(i => i.from) ? '' : 'No numbers to reroll';
-      case 'up': { const l = t.at[here(p, item)] || []; if (!l.length) return 'Not for this kind of item'; if (r !== 'Magic') return 'Only on a Magic item'; const taken = new Set(item.mods.flatMap(m => m.n == null ? [] : p.mods[m.n][1])); return l.some(n => !p.mods[n][1].some(g => taken.has(g))) ? '' : 'It already has this kind'; }
+      case 'up': { const l = t.at[here(p, item)] || []; if (!l.length) return 'Not for this kind of item'; if (r !== 'Magic') return 'Only on a Magic item'; const taken = new Set(item.mods.flatMap(m => m.n == null ? [] : p.mods[m.n][1])); return ups(p, item, t).length ? '' : l.some(n => !p.mods[n][1].some(g => taken.has(g))) ? 'No room for its modifier' : 'It already has this kind'; }
       case 'swap': case 'emotion': return !(t.at[here(p, item)] || []).length ? 'Not for this kind of item' : r !== 'Rare' ? 'Only on a Rare item' : item.mods.filter(m => m.crafted).length > (item.sockets || []).some(s => /additional Crafted Modifier/.test(s?.text)) ? 'It already has a crafted modifier' : name === 'Essence of the Abyss' && item.mods.some(m => m.des) ? 'It has a desecrated modifier' : swaps(p, item, t, o).length ? '' : 'No room for its modifier';
       case 'bone': return r !== 'Rare' ? 'Only on a Rare item' : t.most && item.ilvl > t.most ? `Only up to item level ${t.most}` : item.mods.some(m => m.des) ? 'It already has a desecrated modifier' : o.lich && (t.other || t.gear === 'Armour' || t.gear === 'Jewel') ? 'Not with this omen' : o.lich && item.ilvl < 65 ? 'Needs item level 65 or higher' : o.all || boneWays(p, item, o).length ? '' : 'No room for it';
       case 'fracture': return r !== 'Rare' ? 'Only on a Rare item' : item.mods.some(m => m.fixed) ? 'It already has a fractured modifier' : item.mods.filter(m => !m.des).length >= 4 ? '' : 'Needs 4 modifiers that aren’t desecrated';
@@ -182,7 +185,7 @@
       case 'divine':
         if (o.holy) { const x = s => s.replace(/\d+(\.\d+)?/g, v => String(Math.ceil(v * (78 + Math.floor(rnd() * 45)) / 100 - 1e-9))); out = { ...item, locked: 'Sanctified', mods: item.mods.map(m => m.hidden ? m : { ...m, text: x(m.text) }) }; note = 'Sanctified: every number changed by up to 22%'; break; }
         out = { ...item, implicits: (item.implicits || []).map(i => i.from ? { ...i, text: roll(i.from, rnd) } : i), mods: o.implicit ? item.mods : item.mods.map(m => m.fixed || m.n == null ? m : { ...m, text: roll(p.mods[m.n][5], rnd) }) }; note = 'New numbers'; break;
-      case 'up': { const taken = new Set(item.mods.flatMap(m => m.n == null ? [] : p.mods[m.n][1])); out = put(as(item, 'Rare'), pick(t.at[here(p, item)].filter(n => !p.mods[n][1].some(g => taken.has(g))), rnd), { crafted: true }); break; }
+      case 'up': out = put(as(item, 'Rare'), pick(ups(p, item, t), rnd), { crafted: true }); break;
       case 'swap': case 'emotion': { const [m, l] = pick(swaps(p, item, t, o), rnd); out = put(drop(item, m), pick(l, rnd), { crafted: true, ...(/^Essence of the Breach$|Potent Liquid Contempt$/.test(name) ? { fixed: true } : {}) }); out = allow(out, added[0].text); break; }
       case 'bone': {
         const hide = (it, slot, x) => { const m = { n: null, slot, text: 'Unrevealed desecrated modifier', des: true, hidden: x }; added.push(m); return { ...it, mods: [...it.mods, m] }; };
@@ -250,25 +253,25 @@
     const total = rows => { const s = new Map(); for (const [slot, text, part] of rows) { const k = slot + text; s.set(k, { slot, text, p: (s.get(k)?.p || 0) + part }); } return { list: [...s.values()].sort((a, b) => b.p - a.p), guess: false }; };
     if (t.op === 'annul') return even(loose(p, item, o).map(m => [slotOf(p, m), m.text]));
     if (t.op === 'fracture') return even(item.mods.filter(m => !m.des).map(m => [slotOf(p, m), m.text]));
-    if (t.op === 'up') { const taken = new Set(item.mods.flatMap(m => m.n == null ? [] : p.mods[m.n][1])); return even(t.at[here(p, item)].filter(n => !p.mods[n][1].some(g => taken.has(g))).map(full)); }
+    if (t.op === 'up') return even(ups(p, item, t).map(full));
     if (t.op === 'flux') return even(fluxes(p, item, t.to).map(([, n]) => full(n)));
     if (t.op === 'infuse') return { list: ['Quality goes up by 1 or 2%', 'The item is Corrupted'].map(text => ({ slot: '', text, p: null })), guess: false, note: NOTES.infuse };
     if (t.op === 'swap' || t.op === 'emotion') { const l = swaps(p, item, t, o); return total(l.flatMap(([, ns]) => ns.map(n => [...full(n), 100 / l.length / ns.length]))); }
     if (t.op === 'bone' && !o.all) { const l = boneWays(p, item, o); return total(l.map(([, s]) => [s, `Unrevealed ${s === 'P' ? 'prefix' : 'suffix'}`, 100 / l.length])); }
     if (t.op === 'augment') return even([['', t.aug.filter(a => gearFits(a[0], item.cls)).flatMap(a => a[1]).join('\n')]]);
     if (t.op === 'architect') return even([['', 'A second corruption enchantment'], ['', 'The item is destroyed']]);
-    if (t.op === 'vaal') return small(item) ? even([['', 'Quality goes up or down by up to 10%']]) : even([['', 'Nothing changes'], ['', 'Up to 3 modifiers are replaced'], ['', 'A corruption enchantment is added'], ['', jewel(item) ? 'A modifier is added or removed' : /^(Wand|Staff)$/.test(item.cls) ? 'Quality goes up (to 23% at most)' : socketsMost(item) ? 'An extra socket' : 'Nothing changes (no sockets on jewellery)']]);
+    if (t.op === 'vaal') return small(item) ? even([['', 'Quality goes up or down by up to 10%']]) : even([['', 'Nothing changes'], ['', loose(p, item).length ? 'Up to 3 modifiers are replaced' : 'Nothing changes (no modifiers to replace)'], ['', 'A corruption enchantment is added'], ['', jewel(item) ? 'A modifier is added or removed' : /^(Wand|Staff)$/.test(item.cls) ? 'Quality goes up (to 23% at most)' : socketsMost(item) ? 'An extra socket' : 'Nothing changes (no sockets on jewellery)']]);
     const picked = t.op === 'mark' && markable(item).includes(at) && item.mods[at]; if (t.op === 'mark' && !picked) return { list: [], guess: false, note: NOTES.mark };
     if (!['trans', 'aug', 'regal', 'alch', 'exalt', 'chaos', 'mark'].includes(t.op)) return { list: [], guess: false };
-    const sum = new Map(); let guess = false;
-    const count = (it, part, oo = {}) => { const l = options(p, it, t.min, oo), all = l.list.reduce((a, x) => a + x[1], 0); guess = guess || l.guess;
+    const sum = new Map(); let guess = false, rough = false;
+    const count = (it, part, oo = {}) => { const l = options(p, it, t.min, oo), all = l.list.reduce((a, x) => a + x[1], 0); guess = guess || l.guess; rough = rough || l.rough;
       for (const [n, w] of l.list) { const f = p.mods[n][2]; sum.set(f, (sum.get(f) || 0) + w / all * part); } };
-    if (t.op === 'alch') { const RUNS = 1500; guess = options(p, as(item, 'Rare', []), t.min).guess; for (let i = 0; i < RUNS; i++) for (const m of use(p, { ...item, seed: undefined }, name).added) { const f = p.mods[m.n][2]; sum.set(f, (sum.get(f) || 0) + 100 / RUNS); } } // tried out, so about right
+    if (t.op === 'alch') { const RUNS = 1500; ({ guess, rough } = options(p, as(item, 'Rare', []), t.min)); for (let i = 0; i < RUNS; i++) for (const m of use(p, { ...item, seed: undefined }, name).added) { const f = p.mods[m.n][2]; sum.set(f, (sum.get(f) || 0) + 100 / RUNS); } } // tried out, so about right
     else if (t.op === 'chaos') { const l = loose(p, item, o); for (const m of l) count(without(item, m), 100 / l.length); }
     else if (picked) count(without(item, picked), 100, { side: slotOf(p, picked) });
     else count(t.op === 'trans' ? as(item, 'Magic') : t.op === 'regal' ? as(item, 'Rare') : item, 100, o);
     const texts = new Map(); for (const n of p.pools[here(p, item)]) { const m = p.mods[n]; if (!texts.has(m[2])) texts.set(m[2], m); }
-    return { list: [...sum].map(([f, x]) => ({ slot: texts.get(f)[0], text: bare(texts.get(f)[5]), p: x })).sort((a, b) => b.p - a.p), guess, ...(picked ? { note: NOTES.mark } : {}) };
+    return { list: [...sum].map(([f, x]) => ({ slot: texts.get(f)[0], text: bare(texts.get(f)[5]), p: x })).sort((a, b) => b.p - a.p), guess, rough, ...(picked ? { note: NOTES.mark } : {}) };
   }
   // A modifier's tier on this base: [tier, how many there are], or null
   function tier(p, item, m) {
@@ -349,7 +352,64 @@
     return end(`${yes} of ${n} modifiers are good. ${item.mods.some(m => m.fixed) ? `There’s no safe way to take off only the bad ${bad.length === 1 ? 'one' : 'ones'}, so stop while it’s good.`
       : 'No orb can take off only the bad ones. In the current league a Forgemark can: put one on every bad modifier, then use the Reforging Bench. It works once for each item, and the new modifiers are random and locked for good.'}`);
   }
+  // ---- What are my chances?: a list of steps, tried many times
+  // The kinds of modifier a base can have: [{ f: its family, slot, text, tiers: [n, …] best first, best: the first tier the item level allows }]
+  function kinds(p, item) {
+    const by = new Map(); for (const n of new Set(p.pools[here(p, item)] || [])) { const f = p.mods[n][2]; by.set(f, [...(by.get(f) || []), n]); }
+    return [...by].map(([f, l]) => { l.sort((a, b) => p.mods[b][3] - p.mods[a][3]); return { f, slot: p.mods[l[0]][0], text: bare(p.mods[l[0]][5]), tiers: l, best: l.findIndex(n => p.mods[n][3] <= item.ilvl) }; }).filter(k => k.best >= 0);
+  }
+  // The lowest roll of each number in a text
+  const lows = t => [...t.matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)|\d+(?:\.\d+)?/g)].map(m => m[1] == null ? +m[0] : Math.min(Math.abs(m[1]), Math.abs(m[2])));
+  // wants: [{ f, n }], n is the lowest tier that will do. The numbers of the modifiers that count, for each. In the base's own list a higher level
+  // is a better tier; what only an essence, an alloy or a bone gives has levels of its own, so there the rolls decide.
+  function counts(p, item, wants) {
+    const own = new Set(p.pools[here(p, item)]);
+    return wants.map(w => { const a = p.mods[w.n], text = bare(a[5]), low = lows(a[5]), any = ![...own].some(n => p.mods[n][2] === w.f && p.mods[n][3] < a[3]); return new Set(p.mods.flatMap((m, n) => {
+      if (own.has(n)) return m[2] === w.f && m[3] >= a[3] ? [n] : [];
+      return m[0] === a[0] && bare(m[5]) === text && (any || lows(m[5]).every((x, i) => x >= low[i])) ? [n] : []; })); });
+  }
+  // A step: { name, omens, times (0: as often as it fits), need: go on only with this many wanted ones, or: used when the first can't be }
+  const ADDS = ['trans', 'aug', 'regal', 'up', 'exalt'], MOST = 20;
+  // Common ways to make this item from a white one: [{ id, title, steps }]. price: what a currency costs, null when it isn't known
+  function ways(p, item, wants, price = () => null) {
+    const st = (name, need = 0, x = {}) => ({ name, omens: [], times: 1, need, ...x }), two = wants.length > 2 ? 2 : 0, fill = n => st(n, 0, { times: 0 }), can = l => l.every(s => (tool(p, s.name).min || 0) <= item.ilvl);
+    const orbs = g => [st(g + 'Orb of Transmutation'), st(g + 'Orb of Augmentation', 1), ...(small(item) ? [] : [st(g + 'Regal Orb', two), fill(g + 'Exalted Orb')])], out = [{ id: 'orbs', title: 'Normal orbs', steps: orbs('') }];
+    if (!small(item)) out.push({ id: 'alch', title: 'Alchemy first', steps: [st('Orb of Alchemy', two || 1), fill('Exalted Orb')] });
+    // an essence for each of the two modifiers that are hardest to get; of those that give it, the cheapest that will do
+    const l = options(p, as(item, 'Rare', [])).list, ok = counts(p, item, wants), odds = i => l.reduce((a, [n, w]) => a + (ok[i].has(n) ? w : 0), 0), made = Object.entries(p.craft.made).filter(([, m]) => m.how === 'up' && m.at[here(p, item)]?.length).map(([name, m]) => [name, m.at[here(p, item)]]);
+    for (const i of small(item) ? [] : wants.map((w, i) => i).sort((a, b) => odds(a) - odds(b))) {
+      const hit = made.filter(([, ns]) => ns.every(n => ok[i].has(n))).sort((a, b) => (price(a[0]) ?? 1e9) - (price(b[0]) ?? 1e9) || p.mods[a[1][0]][3] - p.mods[b[1][0]][3])[0]; if (!hit) continue;
+      out.push({ id: 'essence' + wants[i].f, essence: i, title: 'With an essence', steps: [st('Orb of Transmutation'), ...(wants.length > 1 ? [st('Orb of Augmentation', 1)] : []), st(hit[0], two, { or: 'Regal Orb' }), fill('Exalted Orb')] }); if (out.filter(w => w.essence != null).length === 2) break;
+    }
+    for (const g of ['Greater ', 'Perfect ']) out.push({ id: g.trim().toLowerCase(), title: g + 'orbs', steps: orbs(g) });
+    return out.filter(w => can(w.steps));
+  }
+  // Tries the steps count times from item and adds to the tally: { tries, hits, uses: { name: how many }, why: { reason: how many } }. A try ends
+  // as soon as every wanted modifier is there, or when the steps left can't bring the missing ones. Reasons: need:<step>, low:<want> (it came,
+  // but its tier is too low), room:<want> (another modifier keeps it out), side:<P or S> (no place left on that side), end (all steps done).
+  function tryOut(p, item, steps, wants, count, tally = { tries: 0, hits: 0, uses: {}, why: {} }, rnd = Math.random) {
+    const ok = counts(p, item, wants), ops = steps.map(s => tool(p, s.name)?.op), groups = ok.map(s => new Set([...s].flatMap(n => p.mods[n][1]))), miss = it => ok.map((s, i) => i).filter(i => !it.mods.some(m => ok[i].has(m.n)));
+    const stuck = (it, gone, left) => {
+      if (left.some(o => !ADDS.includes(o))) return '';
+      const full = left.some(o => o === 'regal' || o === 'up') ? as(it, 'Rare') : it, room = { P: free(p, full, 'P'), S: free(p, full, 'S') };
+      for (const i of gone) { const by = it.mods.find(m => m.n != null && p.mods[m.n][1].some(g => groups[i].has(g))); if (by) return (p.mods[by.n][2] === wants[i].f || bare(p.mods[by.n][5]) === bare(p.mods[wants[i].n][5]) ? 'low:' : 'room:') + i; }
+      for (const i of gone) { const s = p.mods[wants[i].n][0]; if (--room[s] < 0) return it.mods.some(m => m.n != null && p.mods[m.n][0] === s && !ok.some(o => o.has(m.n))) ? 'side:' + s : 'end'; } // no stranger there: it never got Rare
+      return ''; };
+    const once = () => {
+      let it = item; for (let j = 0; j < steps.length; j++) { const s = steps[j], times = s.times || MOST;
+        for (let k = 0; k < times; k++) {
+          let name = s.name, omens = s.omens || []; if (blocked(p, it, name, omens)) { if (k || !s.or || blocked(p, it, s.or, [])) break; name = s.or; omens = []; }
+          const r = use(p, it, name, omens, rnd); it = r.item; for (const n of [name, ...r.omens]) tally.uses[n] = (tally.uses[n] || 0) + 1;
+          for (let h; (h = it.mods.findIndex(m => m.hidden)) >= 0;) { const l = reveal(p, it, h, rnd), gone = miss(it), n = l.find(n => gone.some(i => ok[i].has(n))) ?? l[0]; if (n == null) break; it = choose(p, it, h, n, rnd).item; }
+          const gone = miss(it); if (!gone.length) return ''; const no = stuck(it, gone, ops.slice(k + 1 < times ? j : j + 1)); if (no) return no;
+        }
+        if (s.need && ok.length - miss(it).length < s.need) return 'need:' + j;
+      }
+      return 'end'; };
+    for (let t = 0; t < count; t++) { const why = wants.length ? once() : 'end'; tally.tries++; if (why) tally.why[why] = (tally.why[why] || 0) + 1; else tally.hits++; }
+    return tally;
+  }
   const start = (p, base, ilvl, implicits = [], rnd = Math.random) => allow({ base, cls: p.bases[base][1], ilvl, rarity: 'Normal', mods: [], implicits: implicits.map(t => ranges(t) ? { from: t, text: roll(t, rnd) } : { text: t }) }, implicits.join('\n'));
-  const Craft = { TOOLS, OMENS, NOTES, tool, markable, reforge, qualityMost, gearFits, start, options, blocked, use, reveal, choose, chances, tier, free, slotOf, ranges, roll, shown, socketsMost, loose, exclusive, PATHS, good, kind, lowTier, advise };
+  const Craft = { TOOLS, OMENS, tool, markable, reforge, gearFits, start, options, blocked, use, reveal, choose, chances, tier, free, slotOf, ranges, roll, shown, socketsMost, loose, exclusive, PATHS, good, kind, advise, kinds, ways, tryOut };
   if (typeof module === 'object') module.exports = Craft; else root.Craft = Craft;
 })(typeof window === 'object' ? window : globalThis);

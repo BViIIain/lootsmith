@@ -68,7 +68,7 @@ async function update(league, names, log = () => {}) {
   for (const ts of want) {
     if (s.hours[ts]) continue;
     if (got >= 8) break; // catch up a few hours per refresh rather than all at once
-    try { s.hours[ts] = digest(await fetchHour(ts), league, names); got++; } catch (e) { log('  ' + e.message); break; }
+    try { const j = await fetchHour(ts); if (j.next_change_id === ts) { if (ts === last) continue; break; } /* not published yet: ask again next time */ s.hours[ts] = digest(j, league, names); got++; } catch (e) { log('  ' + e.message); break; }
     await new Promise(r => setTimeout(r, 400)); // gentle
   }
   for (const ts of Object.keys(s.hours)) if (+ts < now - 7 * DAY - HOUR) delete s.hours[ts];
@@ -92,17 +92,20 @@ function prices(now = Date.now() / 1000) {
   const seen = {};
   for (const [ts, h] of hours) for (const [n, [ex, q]] of Object.entries(h.items)) {
     if (!(ex > 0 && q > 0)) continue;
-    const t = seen[n] || (seen[n] = { used: [], paid: 0, day: 0, done: false });
-    if (+ts > hours[0][0] - DAY) t.day += q;
+    const t = seen[n] || (seen[n] = { used: [], paid: 0, day: 0, all: [], done: false });
+    if (+ts > hours[0][0] - DAY) { t.day += q; t.all.push(ex / q); }
     if (t.done) continue; // already has enough recent trading
     t.used.push([ex / q, q]); t.paid += ex;
     if (t.used.length >= 3 && t.paid >= LOOK_BACK_EX) t.done = true;
   }
   const out = { 'Exalted Orb': { ex: 1, vol: null, few: false } };
-  for (const [n, { used, day }] of Object.entries(seen)) {
+  for (const [n, { used, day, all }] of Object.entries(seen)) {
     const fair = reinIn(used.map(u => u[0]));
-    const ex = used.reduce((a, [price, q]) => a + fair(price) * q, 0) / used.reduce((a, [, q]) => a + q, 0), vol = day * ex;
-    if (vol >= MIN_EX_TRADED) out[n] = { ex, vol, few: vol < FEW_EX || day < FEW_QTY };
+    let ex = used.reduce((a, [price, q]) => a + fair(price) * q, 0) / used.reduce((a, [, q]) => a + q, 0);
+    // A few absurd hours can't set the price: more than 4 times (or under a quarter of) the day's middle price counts as doubtful.
+    const mid = all.sort((a, b) => a - b)[all.length >> 1], odd = all.length >= 6 && (ex > mid * 4 || ex < mid / 4); if (odd) ex = mid;
+    const vol = day * ex;
+    if (vol >= MIN_EX_TRADED) out[n] = { ex, vol, few: odd || vol < FEW_EX || day < FEW_QTY };
   }
   for (const [n, k] of [['Divine Orb', 'divine'], ['Chaos Orb', 'chaos']]) {
     const v = hours.slice(0, 3).map(([, h]) => h.rates[k]).filter(Boolean);

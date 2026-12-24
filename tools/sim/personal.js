@@ -4,8 +4,9 @@ const { db, C, run, parse } = require('./sim.js');
 const ALS = [1, 10, 30, 50, 64, 65, 70, 72, 73, 79, 83];
 const modes = [{ strictness: 'auto', autoOffset: -1 }, { strictness: 'auto', autoOffset: 0 }, { strictness: 'auto', autoOffset: 1 }, ...[0, 1, 2, 3, 4, 5, 6].map(s => ({ strictness: s }))];
 const ruleDrop = r => {
-  const d = { cls: r.classes ? r.classes[0] : 'Body Armours', base: r.bases ? r.bases[0] + (r.contains ? ' X' : '') : 'Full Plate', rarity: r.rarity ? r.rarity[0] : 'Normal' };
+  const d = { cls: r.classes ? r.classes[0] : 'Body Armours', base: r.bases ? r.bases[0] + (r.contains ? ' X' : '') : r.key === 'r:unique' ? 'A base on no list' : 'Full Plate', rarity: r.rarity ? r.rarity[0] : 'Normal' };
   for (const [k, [op, v]] of Object.entries(r.ranges || {})) if (k !== 'AreaLevel') d[k] = op === '>' ? v + 1 : op === '<' ? v - 1 : v;
+  for (const f of r.flags || []) d[f.split(' ')[0]] = true;
   const al = (r.ranges || {}).AreaLevel; return { d, als: al ? ALS.filter(a => al[0] === '>=' ? a >= al[1] : a <= al[1]) : ALS };
 };
 const drops = i => i.kind === 'unique' ? [] : i.kind === 'uname' ? i.bases.map(b => ({ d: { base: b, rarity: 'Unique' }, als: ALS })) : i.rule ? [ruleDrop(i)] : i.kind === 'unique' ? [{ d: { base: i.base, rarity: 'Unique' }, als: ALS }]

@@ -82,11 +82,13 @@
   const AUTO_MODES = { '-1': 'Relaxed', 0: 'Balanced', 1: 'Tough' };
   // Auto strictness follows the zone's area level, inside the filter itself, so it changes as you play without reloading.
   // Campaign never goes above Strict: NeverSink says Very Strict+ "should not be used while leveling".
+  // Tough reaches Uber Strict, which hides waystones below tier 14: only from tier 15 maps, so you never miss the tier you're running.
   function autoBands(offset = 0) {
+    const early = offset > 0 ? 14 : 8; // a tier's area level is 64 + the tier
     return [
       { lo: 1, hi: CAMPAIGN_MAX, s: clamp(2 + offset, 0, 3), label: 'Campaign' },
-      { lo: 65, hi: 72, s: clamp(3 + offset, 0, 6), label: 'Early maps (tier 1–8)' },
-      { lo: 73, hi: null, s: clamp(4 + offset, 0, 6), label: 'Late maps (tier 9+)' },
+      { lo: 65, hi: 64 + early, s: clamp(3 + offset, 0, 6), label: `Early maps (tier 1–${early})` },
+      { lo: 65 + early, hi: null, s: clamp(4 + offset, 0, 6), label: `Late maps (tier ${early + 1}+)` },
     ];
   }
   function segments(profile) {
@@ -135,12 +137,32 @@
   const SALVAGE = S('#ffffff', '#123c46', '#78dcf0', 38, 0, null, [2, 'Cyan', 'Hexagon']);
   for (const t of Object.values(THEMES)) { t.P = PERSONAL; t.X = SALVAGE; }
 
+  // Uniques in Great, Good and Decent wear the game's unique colour and a star, so they stand apart from currency of the same tier.
+  // A tier's `uq` is the unique colours you picked yourself (null = these). A beam or icon you changed counts for uniques too.
+  const UNIQUE_LOOK = {
+    A: { text: hex('#ffffff'), bg: hex('#bc6025'), border: hex('#ffffff'), star: 'Yellow' },
+    B: { text: hex('#000000'), bg: hex('#bc6025'), border: hex('#000000'), star: 'Brown', beam: 'Brown' },
+    C: { text: hex('#e0803f') /* the unique colour, lighter to read on dark */, bg: hex('#350d0d'), border: hex('#bc6025'), star: 'Brown', beam: 'Brown' },
+  };
+  const stock = (tier, s, f) => Object.values(THEMES).some(t => JSON.stringify(f(t[tier])) === JSON.stringify(f(s))); // still as in a theme?
+  function uniqueStyle(profile, tier) {
+    const s = profile.styles[tier], u = UNIQUE_LOOK[tier]; if (!u) return { ...s, ...s.uq };
+    const out = { ...s };
+    if (s.uq) Object.assign(out, s.uq);
+    else if (s.bg && s.bg.slice(0, 3).some(c => c > 0)) Object.assign(out, { text: u.text, bg: u.bg, border: u.border });
+    else Object.assign(out, { text: UNIQUE_LOOK.C.text, border: s.border && UNIQUE_LOOK.C.border }); // Subtle: no coloured boxes
+    if (s.beam && u.beam && stock(tier, s, x => x.beam?.color)) out.beam = { ...s.beam, color: u.beam };
+    if (s.icon && stock(tier, s, x => [x.icon?.color, x.icon?.shape])) out.icon = { ...s.icon, color: u.star, shape: 'Star' };
+    return out;
+  }
+
   function normStyle(s, fallback) {
     const f = JSON.parse(JSON.stringify(fallback)); // copy so edits never touch the theme
     s = s || f;
     const snd = s.sound || {};
     return {
       text: color(s.text) || f.text, bg: s.bg === null ? null : color(s.bg) || f.bg, border: s.border === null ? null : color(s.border) || f.border,
+      uq: s.uq ? { text: color(s.uq.text) || f.text, bg: color(s.uq.bg), border: color(s.uq.border) } : null,
       font: clamp(s.font ?? f.font, 18, 45),
       // The game's 16 alert sounds, or one of Lootsmith's own; an unknown sound file falls back to the theme's sound.
       sound: snd.type === 'game' ? { type: 'game', id: clamp(snd.id || 1, 1, 16), volume: clamp(snd.volume ?? 300, 0, 300) }
@@ -156,7 +178,7 @@
   // Items poe.ninja doesn't price but the big filters still highlight (from NeverSink's PoE2 filter). [name, tier]
   const EXTRAS = {
     'Currency': [['Mirror of Kalandra', 'S'], ['Albino Rhoa Feather', 'S'], ["Architect's Orb", 'A'], ['Orb of Extraction', 'A'], ['Cryptic Key', 'A'], ["Kamasa's Orb of Sacrifice", 'A'], ["Kopec's Orb of Sacrifice", 'A'], ['Shattered Triskelion', 'A'], ['Ancient Infuser', 'A'], ["Vaal Armourer's Infuser", 'A'], ['Vaal Catalysing Infuser', 'A'], ["Vaal Arcanist's Infuser", 'B'], ['Vaal Siphoner', 'B'], ['Core Destabiliser', 'B'], ["Yaomac's Orb of Sacrifice", 'B'], ["Yugul's Orb of Sacrifice", 'B'], ['Alchemy Shard', 'D'], ["Artificer's Shard", 'D'], ['Transmutation Shard', 'D'], ['Regal Shard', 'D'], ['Chance Shard', 'D'], ['Scroll of Wisdom', 'D']],
-    'Omens': [["Aldur's Saga", 'S'], ['Head of the King', 'S'], ['Omen of Chance', 'S'], ['Omen of Corruption', 'A'], ['Omen of Sanctification', 'A'], ['Omen of Dextral Annulment', 'B'], ['Omen of Sinistral Annulment', 'B'], ['Omen of Dextral Erasure', 'B'], ['Omen of Sinistral Erasure', 'B'], ['Omen of the Hunt', 'B'], ['Omen of Answered Prayers', 'D']],
+    'Omens': [["Aldur's Saga", 'S'], ['Head of the King', 'S'], ['Omen of Chance', 'S'], ['Omen of Sanctification', 'A'], ['Omen of Dextral Annulment', 'B'], ['Omen of Sinistral Annulment', 'B'], ['Omen of Dextral Erasure', 'B'], ['Omen of Sinistral Erasure', 'B'], ['Omen of the Hunt', 'B'], ['Omen of Answered Prayers', 'D']],
     'Essences': [['Essence of Horror', 'A'], ['Essence of Insanity', 'A'], ['Essence of the Breach', 'A'], ['Essence of Delirium', 'B']],
     'Liquid Emotions': [['Potent Liquid Ferocity', 'A'], ['Potent Liquid Contempt', 'A']],
     'Breach': [['Refined Reaver Catalyst', 'S'], ['Refined Sibilant Catalyst', 'S'], ['Refined Necrotic Catalyst', 'A'], ['Sibilant Catalyst', 'A'], ['Breachstone', 'A'], ['Reaver Catalyst', 'B'], ["Tul's Catalyst", 'B'], ["Refined Tul's Catalyst", 'B'], ["Refined Xoph's Catalyst", 'B'], ["Refined Esh's Catalyst", 'B'], ['Refined Flesh Catalyst', 'B'], ['Necrotic Catalyst', 'C'], ['Adaptive Catalyst', 'C'], ['Carapace Catalyst', 'C'], ["Chayula's Catalyst", 'C'], ['Neural Catalyst', 'C'], ["Uul-Netol's Catalyst", 'C'], ['Skittering Catalyst', 'C']],
@@ -186,18 +208,19 @@
   for (const n of ['Unique armour', 'Unique weapons', 'Unique accessories', 'Unique flasks & charms', 'Other uniques']) CAT_HINTS[n] = UNIQUE_HINT;
 
   // A representative picture for each rule row on the board.
-  const RULE_ART = { 'r:way15': 'Waystone (Tier 15)', 'r:way11': 'Waystone (Tier 11)', 'r:way14': 'Waystone (Tier 14)', 'r:goldhuge': 'Gold', 'r:way': 'Waystone (Tier 1)', 'r:tablet': 'Breach Tablet', 'r:keys': 'Simulacrum',
+  const RULE_ART = { 'r:barya80': 'Djinn Barya', 'r:barya60': 'Djinn Barya', 'r:barya45': 'Djinn Barya', 'r:way15': 'Waystone (Tier 15)', 'r:way11': 'Waystone (Tier 11)', 'r:way14': 'Waystone (Tier 14)', 'r:goldhuge': 'Gold', 'r:way': 'Waystone (Tier 1)', 'r:tablet': 'Breach Tablet', 'r:keys': 'Simulacrum',
     'r:trial': 'Breachstone', 'r:ult80': 'Inscribed Ultimatum', 'r:ult75': 'Inscribed Ultimatum', 'r:goldbig': 'Gold', 'r:gold': 'Gold', 'r:omen': 'Omen of Light', 'r:augment': 'Iron Rune', 'r:uncut': 'Uncut Skill Gem', 'r:currency': 'Exalted Orb',
     'r:jewel': 'Sapphire', 'r:rarejew': 'Gold Ring', 'r:rare82': 'Full Plate', 'r:ut5': 'Full Plate', 'r:ut3': 'Full Plate', 'r:ut2': 'Full Plate', 'r:rarecamp': 'Full Plate', 'r:raremap': 'Full Plate', 'r:unique': 'Stellar Amulet',
     'r:nmcamp': 'Gold Amulet', 'r:nmmap': 'Gold Amulet', 'r:quest': "Kulemak's Invitation", 'r:flaskq': 'Thawing Charm', 'r:nmqual': 'Broadsword', 'r:gems': 'Uncut Skill Gem', 'r:womb': 'Revelatory Wombgift', 'r:relic': 'Urn Relic', 'r:coin': "Prospero's Coin", 'r:sockS': 'Iron Ring', 'r:sock': 'Full Plate', 'r:vaalmod': 'Vaal Orb', 'r:legacy': 'Legacy of Lifesprig', 'r:trialkeys': 'Gold Key' };
   // Things matched by rules rather than exact names. Order matters: the generator emits them top to bottom.
+  // hide: NEVER on the catch-alls: what no list knows (new in the game) shows at every strictness.
   // ns = NeverSink block whose strictness behaviour the rule copies.
   const end = { AreaLevel: ['>=', 65] }, campaign = { AreaLevel: ['<=', CAMPAIGN_MAX] };
   const RULES = [
     { key: 'r:quest', name: 'Quest items', glyph: '❗', tier: 'B', classes: ['Quest Items', 'Instance Local Items'] },
     // early 'uniques': written between the unique bases (see generate)
     { key: 'r:vaalmod', name: 'Uniques with a Vaal modifier', glyph: '★', tier: 'A', rarity: ['Unique'], flags: ['HasVaalUniqueMod True'], early: 'uniques' },
-    { key: 'r:unique', name: 'Other unique items', glyph: '★', tier: 'C', rarity: ['Unique'] },
+    { key: 'r:unique', name: 'Other unique items', glyph: '★', tier: 'C', rarity: ['Unique'], hide: NEVER },
     { key: 'r:way15', name: 'Waystones tier 15–16', glyph: '◆', tier: 'A', classes: ['Waystones'], ranges: { WaystoneTier: ['>=', 15] }, ns: 'waystones waystone_t15' },
     { key: 'r:way14', name: 'Waystones tier 14', glyph: '◆', tier: 'A', classes: ['Waystones'], ranges: { WaystoneTier: ['>=', 14] }, ns: 'waystones waystone_t14' },
     { key: 'r:way11', name: 'Waystones tier 11–13', glyph: '◆', tier: 'B', classes: ['Waystones'], ranges: { WaystoneTier: ['>=', 11] }, ns: 'waystones waystone_t11' },
@@ -207,21 +230,22 @@
     // early: checked before the price lists, like NeverSink (high-level Ultimatums stay shown longer than the cheap ones)
     { key: 'r:ult80', name: 'Inscribed Ultimatums, item level 80+', glyph: '⚿', tier: 'B', bases: ['Inscribed Ultimatum'], ranges: { ItemLevel: ['>=', 80] }, ns: 'miscmapitemsextra trialkeyultimatumtop', early: true },
     { key: 'r:ult75', name: 'Inscribed Ultimatums, item level 75–79', glyph: '⚿', tier: 'B', bases: ['Inscribed Ultimatum'], ranges: { ItemLevel: ['>=', 75] }, ns: 'miscmapitemsextra trialkeyultimatumhigh', early: true },
+    ...[[80, 'top', '+'], [60, '3', '–79'], [45, '2', '–59']].map(([lv, ns, to]) => ({ key: 'r:barya' + lv, name: `Djinn Baryas, item level ${lv}${to}`, glyph: '⚿', tier: 'B', bases: ['Djinn Barya'], ranges: { ItemLevel: ['>=', lv] }, ns: 'miscmapitemsextra trialkeysanctum' + ns, early: true })),
     { key: 'r:trial', name: 'Other trials & breachstones', glyph: '⚿', tier: 'B', bases: ['Barya', 'Ultimatum', 'Breachstone'], contains: true, ns: 'miscmapitemsextra trialkeyultimatumlow' },
     { key: 'r:goldhuge', name: 'Gold — piles of 2,000+', glyph: '●', tier: 'C', bases: ['Gold'], ranges: { StackSize: ['>=', 2000] }, ns: 'gold stack2' },
     { key: 'r:goldbig', name: 'Gold — piles of 650+', glyph: '●', tier: 'C', bases: ['Gold'], ranges: { StackSize: ['>=', 650] }, ns: 'gold stack1' },
     { key: 'r:gold', name: 'Gold — small piles', glyph: '●', tier: 'D', bases: ['Gold'], ns: 'gold any' },
-    { key: 'r:omen', name: 'Other omens', glyph: '✦', tier: 'B', classes: ['Omen'], ns: 'currency->omen d' },
+    { key: 'r:omen', name: 'Other omens', glyph: '✦', tier: 'B', classes: ['Omen'], hide: NEVER },
     { key: 'r:legacy', name: 'Legacy runes', glyph: '✦', tier: 'A', classes: ['Augment'], bases: ['Legacy of'], contains: true },
-    { key: 'r:augment', name: 'Other runes, soul cores & idols', glyph: '✦', tier: 'C', classes: ['Augment'], ns: 'sockets->general d' },
+    { key: 'r:augment', name: 'Other runes, soul cores & idols', glyph: '✦', tier: 'C', classes: ['Augment'], hide: NEVER },
     { key: 'r:uncut', name: 'Other uncut gems', glyph: '✦', tier: 'C', bases: ['Uncut '], contains: true, ns: 'gems->uncut otherskilleg' },
     // Like NeverSink: catch-alls so nothing that drops is left unstyled (gems, Wombgifts, relics, coins).
-    { key: 'r:gems', name: 'Other skill & support gems', glyph: '✦', tier: 'C', classes: ['Skill Gems', 'Support Gems'], ns: 'gems->special c' },
+    { key: 'r:gems', name: 'Other skill & support gems', glyph: '✦', tier: 'C', classes: ['Skill Gems', 'Support Gems'], hide: NEVER },
     { key: 'r:womb', name: 'Other Wombgifts', glyph: '✦', tier: 'C', classes: ['Wombgifts'], ns: 'specialcurrency->wombgifts c' },
     { key: 'r:relic', name: 'Relics, normal & magic', glyph: '▣', tier: 'D', bases: ['Amphora Relic', 'Coffer Relic', 'Incense Relic', 'Seal Relic', 'Tapestry Relic', 'Urn Relic', 'Vase Relic'], rarity: ['Normal', 'Magic'], ns: 'relics->generic any' }, // by name, like NeverSink
     { key: 'r:coin', name: 'Coins', glyph: '◈', tier: 'B', classes: ['Coin'], rarity: ['Normal', 'Magic', 'Rare'], ns: 'exoticbases assassincoins' },
     { key: 'r:trialkeys', name: 'Trial of the Sekhemas keys', glyph: '⚿', tier: 'B', bases: ['Bronze Key', 'Silver Key', 'Gold Key'] },
-    { key: 'r:currency', name: 'Other / new currency', glyph: '✦', tier: 'C', classes: ['Stackable Currency'] },
+    { key: 'r:currency', name: 'Other / new currency', glyph: '✦', tier: 'C', classes: ['Stackable Currency'], hide: NEVER },
     { key: 'r:jewel', name: 'Magic & rare jewels', glyph: '◈', tier: 'C', classes: ['Jewels'], rarity: ['Magic', 'Rare'], ns: 'jewels->generic anymagic' },
     { key: 'r:rarejew', name: 'Other rare rings, amulets & belts', glyph: '○', tier: 'C', classes: JEWELLERY, rarity: ['Rare'], ns: 'rr->jewellery t4' },
     // Like NeverSink in maps: unidentified rare and magic gear by the tier the game shows on it (1–5), not item level.
@@ -244,7 +268,7 @@
   ];
   // NeverSink's gear blocks (see update-prices.js gearBlocks): which row on the board controls each, so a move still works.
   // Only conditions a filter can hold, one line each.
-  const NS_COND = /^(Class|BaseType|Rarity|AreaLevel|ItemLevel|DropLevel|Quality|Sockets|Width|Height|StackSize|WaystoneTier|GemLevel|UnidentifiedItemTier|Corrupted|Mirrored|Identified|TwiceCorrupted|AnyEnchantment|AlwaysShow|HasExplicitMod|HasImplicitMod|BaseArmour|BaseEvasion|BaseEnergyShield)\b[ -~]{0,4000}$/;
+  const NS_COND = /^(Class|BaseType|Rarity|AreaLevel|ItemLevel|DropLevel|Quality|Sockets|Width|Height|StackSize|WaystoneTier|GemLevel|UnidentifiedItemTier|Corrupted|Mirrored|Identified|TwiceCorrupted|AnyEnchantment|IsVaalUnique|AlwaysShow|HasExplicitMod|HasImplicitMod|BaseArmour|BaseEvasion|BaseEnergyShield)\b[ -~]{0,4000}$/;
   const NS_ROWS = [
     [/^(leveling|endgame)->salvagable quality2?flask|^endgame->charms (topquality|quality)charms/, 'r:flaskq'],
     [/^leveling->salvagable quality/, 'r:nmqual'], [/^leveling->salvagable socketssmall/, 'r:sockS'], [/^leveling->salvagable/, 'r:sock'],
@@ -256,7 +280,7 @@
   ];
   const nsRow = k => (NS_ROWS.find(([re]) => re.test(k)) || [])[1] || null;
   // Style tier of an unmoved block: NeverSink's base tier for rare bases, the row's tier otherwise; special finds are B.
-  const nsTier = (k, row) => { const t = (k.match(/^rr\S* t(\d)/) || [])[1]; return t ? ['A', 'B', 'C'][t - 1] || 'D' : row ? row.tier : /^(exotic|special|artifact)/.test(k) ? 'B' : 'D'; };
+  const nsTier = (k, row) => { const t = (k.match(/^rr\S* t(\d)/) || [])[1]; return t ? ['A', 'B', 'C'][t - 1] || 'D' : /^uniques (twice|over)/.test(k) ? 'A' : row ? row.tier : /^(exotic|special|artifact|uniques)/.test(k) ? 'B' : 'D'; };
   const RULE_CATEGORY = 'Gear, Maps & Other';
   CAT_HINTS[RULE_CATEGORY] = 'Catch-all rules for everything else. They’re checked after the lists in the other categories.';
 
@@ -264,7 +288,7 @@
   const REPOE = 'https://repoe-fork.github.io/poe2/';
   const UNIQUE_CATS = { Armour: 'Unique armour', Weapons: 'Unique weapons', Accessories: 'Unique accessories', Flasks: 'Unique flasks & charms', Other: 'Other uniques' };
   // No longer obtainable since 1.0. A traded copy still shows by the catch-all rules.
-  const RETIRED = /(^| )Vision Rune$|^Omen of Chaotic (Rarity|Quantity|Monsters|Effectiveness)$/;
+  const RETIRED = /(^| )Vision Rune$|^Omen of Chaotic (Rarity|Quantity|Monsters|Effectiveness)$|^Omen of Corruption$/;
   function buildDb(raw) {
     // Base item pictures (game art via the RePoE community export); null where none is known.
     const art = n => raw.art && raw.art[n] ? 'https://repoe-fork.github.io/poe2/' + raw.art[n] : null;
@@ -280,15 +304,16 @@
     const getCat = name => cats.find(c => c.name === name) || (cats.push({ name, items: [] }), cats[cats.length - 1]);
     const ninja = raw.categories || [];
     const order = [ninja.find(c => c.name === 'Currency') ? 'Currency' : null, ...new Set(GEAR_CATS.map(x => x[0])), ...ninja.map(c => c.name), ...Object.keys(EXTRAS)].filter(Boolean);
+    const byName = new Map(Object.values(EXTRAS).flat()), priced = new Set(ninja.flatMap(c => c.items.map(i => clean(i.name)))); // an item the market lists elsewhere is added there, with its price
     for (const name of new Set(order)) {
       const cat = getCat(name);
       for (const it of (ninja.find(c => c.name === name) || { items: [] }).items) {
         // Only uncut gems are filtered by GemLevel; other names like "Thaumaturgic Flux (Level 20)" are whole base types.
-        const n = clean(it.name), m = /^Uncut /.test(n) && n.match(/^(.*) \(Level (\d+)\)$/), extra = (EXTRAS[name] || []).find(e => e[0] === n);
+        const n = clean(it.name), m = /^Uncut /.test(n) && n.match(/^(.*) \(Level (\d+)\)$/);
         if (RETIRED.test(n)) continue;
-        add(cat, { key: n, name: n, icon: it.icon, ex: it.ex, few: it.few, base: m ? m[1] : n, gemLevel: m ? +m[2] : null, fixed: extra && extra[1], cat: name, hide: nsNames[n] || null });
+        add(cat, { key: n, name: n, icon: it.icon, ex: it.ex, few: it.few, base: m ? m[1] : n, gemLevel: m ? +m[2] : null, fixed: byName.get(n), cat: name, hide: nsNames[n] || null });
       }
-      for (const [n, t] of EXTRAS[name] || []) add(cat, { key: n, name: n, icon: null, ex: null, base: n, gemLevel: null, fixed: t, cat: name, hide: nsNames[n] || null });
+      for (const [n, t] of EXTRAS[name] || []) if (!priced.has(n)) add(cat, { key: n, name: n, icon: null, ex: null, base: n, gemLevel: null, fixed: t, cat: name, hide: nsNames[n] || null });
     }
     for (const [name, kind, glyph, src, map] of GEAR_CATS) {
       const cat = getCat(name);
@@ -314,29 +339,38 @@
     // Real uniques by name, grouped like PoE Overlay II. A loot filter can only pick out a unique by its base type,
     // so the base types live in a hidden 'Unique Items' list that the filter is written from, and each base shows
     // at the tier of its best unique (uniques sharing a base move together).
-    const priceOf = {}, iconOf = {};
-    for (const u of raw.uniques || []) { if (u.icon && !iconOf[u.name]) iconOf[u.name] = u.icon; if (u.ex != null && !u.corrupted && !(priceOf[u.name] >= u.ex)) priceOf[u.name] = u.ex; }
+    // Runemastered and Runeforged copies are made, not dropped, and sell for far more: they say nothing about the drop.
+    const made = b => /^Rune(mastered|forged) /.test(b), priceOf = {}, priceOn = {}, iconOf = {};
+    for (const u of raw.uniques || []) { if (u.icon && !iconOf[u.name]) iconOf[u.name] = u.icon; if (u.ex == null || u.corrupted) continue;
+      const on = clean(u.name) + '|' + clean(u.base); if (!(priceOn[on] >= u.ex)) priceOn[on] = u.ex; if (!made(u.base) && !(priceOf[u.name] >= u.ex)) priceOf[u.name] = u.ex; }
     const baseCat = getCat('Unique Items'); baseCat.hidden = true;
     for (const n of Object.values(UNIQUE_CATS)) getCat(n); // Armour, Weapons, Accessories, Flasks, Other
     const baseItem = b => baseCat.items.find(i => i.base === b) || (add(baseCat, { key: 'unique:' + b, name: b, icon: art(b), glyph: '★', ex: null, base: b, kind: 'unique', cat: 'Unique Items', hide: null }), baseCat.items.find(i => i.base === b));
     for (const u of raw.uniqueList || []) {
+      if (u.name === 'INCOMPLETE') continue; // a placeholder in the game's files, listed with every base
       const cat = getCat(UNIQUE_CATS[u.group] || UNIQUE_CATS.Other);
       const bases = u.bases.map(b => baseItem(clean(b))).filter(Boolean);
       if (!bases.length) continue;
-      const it = { key: 'uq:' + clean(u.name), name: clean(u.name), icon: iconOf[u.name] || (u.art ? REPOE + u.art : art(u.bases[0])), ex: priceOf[u.name] ?? null, base: bases[0].base, bases: bases.map(b => b.base), kind: 'uname', glyph: '★', cat: cat.name, baseItems: bases };
+      const it = { key: 'uq:' + clean(u.name), name: clean(u.name), icon: iconOf[u.name] || (u.art ? REPOE + u.art : art(u.bases[0])), ex: priceOf[u.name] ?? null, base: bases[0].base, bases: bases.map(b => b.base), kind: 'uname', glyph: '★', cat: cat.name, baseItems: bases, drops: bases.some(b => !made(b.base)) ? bases.filter(b => !made(b.base)) : bases };
       add(cat, it);
       for (const b of bases) (b.members = b.members || []).push(it);
     }
+    const bestOf = l => l.filter(Boolean).sort((x, y) => TIERS.indexOf(x) - TIERS.indexOf(y))[0];
     for (const cat of cats) {
       if (Object.values(UNIQUE_CATS).includes(cat.name)) { cat.group = 'Uniques'; cat.soundKey = 'Unique Items'; }
       else if (cat.name === 'Rare Gear Bases' || cat.name === 'Special Bases') cat.group = 'Gear & other';
       for (const it of cat.items) {
-        if (it.kind === 'uname') it.curated = it.baseItems.map(b => b.fixed).filter(Boolean).sort((x, y) => TIERS.indexOf(x) - TIERS.indexOf(y))[0];
         if (!it.kind) it.curated = (g.tiers || {})[it.name];
         // Unique bases: worth what their most valuable unique sells for (normal, not corrupted), and never below NeverSink's tier.
         else if (it.kind === 'unique') { it.curated = it.fixed; if (uniqueTop[it.name] != null) { it.ex = uniqueTop[it.name]; it.source = 'up to ' + uniqueBy[it.name]; } }
+        if (it.members) { // each unique's tier on this base; the base takes the best (tierOf). No price yet, e.g. new in the game: B until we know better.
+          it.at = Object.fromEntries(it.members.map(m => { const ex = priceOn[m.name + '|' + it.base] ?? null, t = autoTier({ ex, curated: it.fixed }, divine); return [m.key, ex == null ? bestOf([t, 'B']) : t]; }));
+          it.auto = bestOf(Object.values(it.at));
+        } else it.auto = it.kind === 'uname' ? bestOf(it.drops.map(b => b.at[it.key])) : autoTier(it, divine);
         // Worth 5+ exalted (tier A by price): no strictness hides it, even when the curated list, which is slower than the market, would.
-        it.auto = autoTier(it, divine); it.hide = !it.kind && it.ex >= 5 ? NEVER : it.hide || TIER_HIDE[it.auto]; if (!it.icon) it.icon = art(it.base || it.name); }
+        // Any unique ring goes into the Loreweave recipe, so rings show as long as the community filter keeps them for it.
+        const recipe = it.kind === 'unique' && / Ring$/.test(it.base) && fromKey('uniques loreweaverecipe'); if (recipe && it.hide && it.hide.end < recipe.end) it.hide = recipe;
+        it.hide = (!it.kind || it.kind === 'unique') && it.ex >= 5 ? NEVER : it.hide || TIER_HIDE[it.auto]; if (!it.icon) it.icon = art(it.base || it.name); }
       cat.items.sort((a, b) => (b.ex ?? -1) - (a.ex ?? -1) || a.name.localeCompare(b.name));
     }
     const GROUP_ORDER = [undefined, 'Uniques', 'Gear & other'];
@@ -344,12 +378,13 @@
     // exact names in rules and ready-made gear blocks pass the same check: one the game dropped is left out (a block left with none goes)
     const knownOnly = list => known ? list.filter(n => known.has(n)) : list;
     live.push({ name: RULE_CATEGORY, group: 'Gear & other', items: RULES.map(r => Object.assign({ ex: null, icon: art(RULE_ART[r.key]), rule: true, auto: r.tier, cat: RULE_CATEGORY }, r, { hide: r.hide || (r.ns && fromKey(r.ns)) || TIER_HIDE[r.tier] }, r.bases && !r.contains ? { bases: knownOnly(r.bases) } : {})) });
+    for (const r of live[live.length - 1].items) if (r.early === true) for (const n of r.bases) { const i = live.flatMap(c => c.items).find(x => x.key === n); if (i) (i.forms = i.forms || []).push(r); }
     const knownBlock = b => { const c = [];
       for (const x of b.c) { const m = x.match(/^BaseType\s*==\s*(.*)$/); if (!m) { c.push(x); continue; }
         const names = knownOnly([...m[1].matchAll(/"([^"]+)"/g)].map(y => y[1])); if (!names.length) return null; c.push(`BaseType == ${q(names)}`); }
       return { ...b, c }; };
     const nsBlocks = Array.isArray(g.blocks) ? g.blocks.filter(b => b && /^[a-z0-9_>\- ]{1,80}$/i.test(b.k) && /^[SH.]{7}$/.test(b.st) && Array.isArray(b.c) && b.c.length < 40 && b.c.every(c => NS_COND.test(c))).map(knownBlock).filter(Boolean) : [];
-    return { nsBlocks: nsBlocks.length ? nsBlocks : null, artOf: art, gameNames: raw.gameNames || null, itemChange: raw.itemChange || null, league: raw.league || 'offline', updated: raw.updated || null, divine, gearSource: g.version ? 'NeverSink ' + g.version : null, categories: live, all: live.flatMap(c => c.items) };
+    return { nsBlocks: nsBlocks.length ? nsBlocks : null, artOf: art, gameNames: raw.gameNames || null, itemChange: raw.itemChange || null, league: raw.league || 'offline', updated: raw.updated || null, divine, categories: live, all: live.flatMap(c => c.items) };
   }
 
   // Price thresholds in exalted orbs. Unpriced items use the filter-author default.
@@ -369,7 +404,11 @@
     const old = p.strictness === 'custom' && Array.isArray(p.customs) && p.customs[clamp(p.custom, 0, p.customs.length - 1)];
     if (p.strictness === 'custom') p = { ...p, strictness: old ? clamp(old.base, 0, 6) : 'auto', ...(old ? { assign: old.assign, own: old.own, personal: old.personal, rar: old.rar } : {}) };
     const styles = {};
-    for (const t of STYLED) styles[t] = normStyle((p.styles || {})[t], THEMES.Classic[t]);
+    for (const t of STYLED) {
+      const was = (p.styles || {})[t], s = styles[t] = normStyle(was, THEMES.Classic[t]);
+      // saved before uniques had colours of their own: a tier you had recoloured keeps your colours for its uniques
+      if (was && was.uq === undefined && UNIQUE_LOOK[t] && !stock(t, s, x => [x.text, x.bg, x.border])) s.uq = { text: s.text, bg: s.bg, border: s.border };
+    }
     // Moves of items missing from today's lists are kept (a list can miss an item for a while); only real tiers count.
     const assignOf = a => { const out = {}; for (const [k, v] of Object.entries(a && typeof a === 'object' ? a : {}).slice(0, 20000)) if (TIERS.includes(v) && k.length <= 200) out[k] = v; return out; };
     // own items: { name: tier }. Only names the game knows are written to the filter (see generate).
@@ -406,15 +445,20 @@
     return { ...profile, ...(chars[name] ? JSON.parse(JSON.stringify(chars[name])) : {}), chars, char: name };
   }
   // A unique base type takes the tier of its best unique (the filter can't tell uniques on one base apart).
-  const tierOf = (profile, item) => item.members && item.members.length ? item.members.map(m => tierOf(profile, m)).sort((a, b) => TIERS.indexOf(a) - TIERS.indexOf(b))[0] : profile.assign[item.key] || item.auto;
+  const tierOf = (profile, item) => item.members && item.members.length ? item.members.map(m => profile.assign[m.key] || item.at[m.key]).sort((a, b) => TIERS.indexOf(a) - TIERS.indexOf(b))[0] : profile.assign[item.key] || item.auto;
   // Moved items follow their new tier's strictness behaviour.
+  const isMoved = (profile, item) => item.members ? item.members.some(m => profile.assign[m.key]) : !!profile.assign[item.key];
   const hideOf = (profile, item) => {
-    const t = tierOf(profile, item), h = t === 'H' ? TIER_HIDE.H : t === item.auto ? item.hide : TIER_HIDE[t];
+    const t = tierOf(profile, item), h = t === 'H' ? TIER_HIDE.H : t === item.auto && !isMoved(profile, item) ? item.hide : TIER_HIDE[t]; // your own move always counts, also when the price later agrees with it
     return profile.mode === 'ssf' && t !== 'H' && SSF_KEEP.has(item.rule ? item.key : item.cat) ? { camp: Math.max(h.camp, 4), end: Math.max(h.end, 4) } : h;
   };
   const isHidden = (profile, item, areaLevel) => {
     const s = strictnessAt(profile, areaLevel), h = hideOf(profile, item);
-    return tierOf(profile, item) === 'H' || s >= (areaLevel <= CAMPAIGN_MAX ? h.camp : h.end);
+    if (tierOf(profile, item) === 'H') return true;
+    // the filter hides a unique by its base, and a trial key by its item level first: hidden here only when every form of it is
+    const forms = item.drops || !isMoved(profile, item) && item.forms || [];
+    if (forms.length && !forms.every(i => isHidden(profile, i, areaLevel))) return false;
+    return !!item.drops || s >= (areaLevel <= CAMPAIGN_MAX ? h.camp : h.end);
   };
   // Area-level ranges where something with this hide profile is hidden. [] = never, [{lo:1,hi:null}] = always.
   function hiddenRanges(hide, segs) {
@@ -443,6 +487,8 @@
     if (st.beam) out.push(`    PlayEffect ${st.beam.color}${st.beam.temp ? ' Temp' : ''}`);
     return out;
   }
+  // For PlayStation and Xbox: a console has no sound files to play, so every sound of its own becomes one of the game's 16 (the same one each time)
+  function forConsole(text) { const ids = new Map(); return text.replace(/CustomAlertSound(?:Optional)? "([^"]*)" (\d+)/g, (x, f, v) => { if (!ids.has(f)) ids.set(f, ids.size % 16 + 1); return `PlayAlertSound ${ids.get(f)} ${v}`; }); }
   const areaConds = r => [r.lo > 1 ? `AreaLevel >= ${r.lo}` : null, r.hi != null ? `AreaLevel <= ${r.hi}` : null].filter(Boolean);
   // One group of items/rule: Hide blocks for the area levels where strictness hides it, then the Show block.
   function emit(out, title, tier, conds, hide, profile, cat, look, fallThrough) {
@@ -463,7 +509,7 @@
     showBlock(out, title, tier, conds, profile, look);
   }
   function showBlock(out, title, tier, conds, profile, look) {
-    const st = look ? { ...profile.styles[tier], ...look } : profile.styles[tier], rl = conds.find(c => /^Rarity /.test(c)), rars = rl ? rl.split(' ').slice(1) : [];
+    const wear = conds.includes('Rarity Unique') ? uniqueStyle(profile, tier) : profile.styles[tier], st = look ? { ...wear, ...look } : wear, rl = conds.find(c => /^Rarity /.test(c)), rars = rl ? rl.split(' ').slice(1) : [];
     const show = (t, cs, style, own) => out.push([`# ${t} — ${tierName(profile, tier)}`, 'Show', ...cs.map(c => '    ' + c), ...styleLines(style, false, own)].join('\n'));
     if (!ownColour(tier, conds) || !rars.some(r => plainEdited((profile.plain || {})[r]))) return show(title, conds, st, ownColour(tier, conds));
     // Plain gear with an edited look: one block per rarity. A rule's own look (e.g. the salvage border) still wins.
@@ -500,7 +546,7 @@
 
   function generate(profile, db) {
     const strict = profile.strictness === 'auto' ? `Auto (${AUTO_MODES[profile.autoOffset]}): ` + autoBands(profile.autoOffset).map(b => `${b.label} ${STRICTNESS[b.s]}`).join(', ') : STRICTNESS[profile.strictness];
-    const out = [`# ${clean(profile.name)} — Path of Exile 2 loot filter\n# Made with Lootsmith ${new Date().toISOString().slice(0, 10)} · prices: ${db.league} · gear tiers: ${db.gearSource || 'none'}\n# Strictness: ${strict}\n# First matching block wins.`];
+    const out = [`# ${clean(profile.name)} — Path of Exile 2 loot filter\n# Made with Lootsmith ${new Date().toISOString().slice(0, 10)} · prices: ${db.league}\n# Strictness: ${strict}\n# First matching block wins.`];
     // Your own items first, so they beat every other rule, in any rarity; they follow their tier's strictness (Personal never hides).
     // One block per tier and rarity choice, e.g. Stellar Amulet only when it drops white.
     // only names the game knows go in the file (a saved name the game dropped is kept, just not written)
@@ -515,7 +561,7 @@
     if (sv.sockets) showBlock(out, 'Gear with sockets', 'X', ['Rarity Normal Magic Rare', `Class == ${q(GEAR)}`, 'Sockets > 0'], profile, null);
     if (sv.quality) showBlock(out, `Gear with ${sv.quality}%+ quality`, 'X', ['Rarity Normal Magic Rare', `Class == ${q(GEAR.concat(FLASKS))}`, `Quality >= ${sv.quality}`], profile, null);
     const rule = r => { const t = tierOf(profile, r); emit(out, r.name, t, ruleConds(r), hideOf(profile, r), profile, RULE_CATEGORY, t === r.tier ? r.look : null); };
-    for (const r of db.all.filter(i => i.rule && i.early === true)) rule(r);
+    for (const r of db.all.filter(i => i.rule && i.early === true && !(i.bases || []).some(n => profile.assign[n]))) rule(r); // unless you moved that item yourself
     for (const cat of db.categories) {
       if (cat.name === RULE_CATEGORY) continue;
       for (const g of groups(profile, cat.items.filter(i => !i.kind))) {
@@ -527,11 +573,14 @@
     }
     // Gear lists: uniques, special and chancing bases, then rare bases (82+ at tier, 65–81 one tier lower and one strictness level earlier).
     const gear = db.all.filter(i => i.kind);
-    const bases = (kind, keep = () => true) => { for (const g of groups(profile, gear.filter(i => i.kind === kind))) if (keep(g.tier))
+    const bases = (kind, keep = () => true) => { for (const g of groups(profile, gear.filter(i => i.kind === kind && keep(i))))
       emit(out, `${g.items[0].cat}${kind === 'chance' ? ' (chancing)' : ''}`, g.tier, [...GEAR_CONDS[kind], `BaseType == ${q(g.items.map(i => i.base))}`], g.hide, profile, g.items[0].cat, null, !!db.nsBlocks && kind !== 'unique'); };
-    // uniques with a Vaal modifier: after the unique bases of a higher tier, so a Chase unique keeps its look
-    const vaal = db.all.find(i => i.early === 'uniques'), above = t => TIERS.indexOf(t) < TIERS.indexOf(tierOf(profile, vaal));
-    bases('unique', above); rule(vaal); bases('unique', t => !above(t)); bases('exotic'); bases('chance');
+    // uniques with a Vaal modifier: after the unique bases of a higher tier, so a Chase unique keeps its look, and after the ones you moved.
+    // Twice corrupted, over-quality, extra-socket and enchanted ones likewise, before the cheap bases that strictness hides.
+    const vaal = db.all.find(i => i.early === 'uniques'), rank = i => TIERS.indexOf(tierOf(profile, i)), first = i => isMoved(profile, i) || rank(i) < rank(vaal), good = i => rank(i) <= TIERS.indexOf('A');
+    const special = re => nsWrite(out, profile, db, (db.nsBlocks || []).filter(b => re.test(b.k)));
+    bases('unique', first); rule(vaal); special(/^uniques (twice|over)/);
+    bases('unique', i => !first(i) && good(i)); special(/^uniques (corrupted|vaaltype)/); bases('unique', i => !first(i) && !good(i)); bases('exotic'); bases('chance');
     const rares = gear.filter(i => i.kind === 'rare');
     if (db.nsBlocks) return nsGear(out, profile, db, rares);
     yourGear(out, profile);
@@ -571,7 +620,7 @@
     // a row you moved covers all its gear with its own rule (Personal shows it all, Hidden hides it all); the rest is his blocks
     for (const r of db.all.filter(i => i.rule && ruled.has(i.key) && tierOf(profile, i) !== i.tier && !/^r:gold/.test(i.key))) { const t = tierOf(profile, r); emit(out, r.name, t, ruleConds(r), hideOf(profile, r), profile, RULE_CATEGORY); }
     // the campaign part of Your gear goes after his special finds and salvage frames, so socketed or quality pieces keep them
-    const his = db.nsBlocks.filter(b => !isGold(b)), at = his.findLastIndex(b => /^leveling->salvagable/.test(b.k)) + 1;
+    const his = db.nsBlocks.filter(b => !isGold(b) && !/^uniques /.test(b.k)), at = his.findLastIndex(b => /^leveling->salvagable/.test(b.k)) + 1;
     yourGear(out, profile, 'maps');
     nsWrite(out, profile, db, his.slice(0, at)); yourGear(out, profile, 'camp'); nsWrite(out, profile, db, his.slice(at));
     return out.join('\n\n') + '\n';
@@ -620,7 +669,7 @@
   }
 
   const Core = { MODES, WEAPONS, ARMOUR_KINDS, CLASS_GEAR, gearFor, gearMaps, switchChar, CUSTOM_SOUNDS, soundFile, MY_SOUND, PLAIN, plainEdited, tierName, tierLetter, RARITIES, MAX_OWN, STYLED, TIERS, TIER_NAMES, STRICTNESS, STRICT_INFO, AUTO_MODES, CAMPAIGN_MAX, COLORS, BEAM_COLORS, SHAPES, THEMES, RULES, RULE_CATEGORY, CAT_HINTS, EXTRAS,
-    autoBands, segments, strictnessAt, recommend, hiddenRanges, buildDb, autoTier, normStyle, normalizeProfile, tierOf, hideOf, isHidden, generate, clean };
+    autoBands, segments, strictnessAt, recommend, hiddenRanges, buildDb, autoTier, normStyle, uniqueStyle, normalizeProfile, tierOf, hideOf, isHidden, generate, forConsole, clean };
   root.Core = Core;
   if (typeof module !== 'undefined') module.exports = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

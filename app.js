@@ -19,8 +19,30 @@ const POE_TITLE = 'Path of Exile'; // the game window's title starts with this
 const SAFE_LINK = /^https:\/\/((www\.pathofexile\.com|www\.poe2wiki\.net|poe2db\.tw)\/|ko-fi\.com\/bvillain$|github\.com\/BViIIain\/lootsmith-releases\/issues\/new\?)/; // + Ko-fi and the feedback forms
 
 function guard(win) {
-  win.webContents.setWindowOpenHandler(({ url }) => { if (SAFE_LINK.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { const c = cardWindow(win, url); if (c) return c; if (SAFE_LINK.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(server.APP_URL)) { e.preventDefault(); if (SAFE_LINK.test(url)) shell.openExternal(url); } });
+}
+
+// ---------- item cards on their own ----------
+// Shift on a listed item (pinCard in pc-ui.js) opens its card as a little window over the panel it came from, to drag anywhere.
+// Opened by the page itself, so they all share its process: many of them cost little.
+const cards = new Map(); // window -> { id, from }
+const cardsOf = from => [...cards.values()].filter(c => c.from === from).map(c => c.id);
+const closeCards = from => { for (const [w, c] of [...cards]) if (c.from === from) w.close(); };
+function cardWindow(from, url) {
+  if (!url.startsWith(server.APP_URL + 'card.html#') || cards.has(from)) return null;
+  const [x, y, w, h] = url.split('#')[1].split(',').map(Number); if (![x, y, w, h].every(Number.isFinite)) return { action: 'deny' };
+  const z = server.settings().zoom || 1, b = from.getContentBounds(), area = screen.getDisplayMatching(b).workArea, height = Math.min(Math.round((h + 12) * z), area.height); // 6px round it for the shadow
+  return { action: 'allow', overrideBrowserWindowOptions: { x: Math.round(b.x + (x - 6) * z), y: Math.max(area.y, Math.min(Math.round(b.y + (y - 6) * z), area.y + area.height - height)), width: Math.round((w + 12) * z), height,
+    ...(from === overlay ? {} : { parent: from }), frame: false, // not a child of the panel: that takes the panel's own "always on top" away, and the game then covers it
+    transparent: true, backgroundColor: '#00000000', resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, alwaysOnTop: from === overlay } };
+}
+function watchCards(win) {
+  win.webContents.on('did-create-window', (w, { url }) => {
+    guard(w); cards.set(w, { id: decodeURIComponent(url.split(',')[4] || ''), from: win });
+    const tell = () => { if (!quitting && !win.isDestroyed()) win.webContents.send('cards', cardsOf(win)); };
+    w.once('ready-to-show', () => { w.showInactive(); if (win === overlay) keepOnTop(); tell(); }); w.on('closed', () => { cards.delete(w); tell(); });
+  });
 }
 
 // ---------- which window is in front (a small PowerShell helper kept running) ----------
@@ -87,7 +109,7 @@ async function watchGame() { // checks twice a second which window is in front
   const t = await fg.title();
   // The price panel counts as "in the game" too, so you can check the next item without clicking back first.
   const panelUp = overlayUp();
-  if (t != null) { const now = t.startsWith(POE_TITLE) || (panelUp && t.startsWith('Lootsmith')); if (now !== gameInFront) { gameInFront = now; plog(now ? 'game in front: price check key active' : 'game not in front'); } }
+  if (t != null) { const now = t.startsWith(POE_TITLE) || (panelUp && t === 'Lootsmith price check'); if (now !== gameInFront) { gameInFront = now; plog(now ? 'game in front: price check key active' : 'game not in front'); } }
   syncHotkey();
   if (panelUp) keepOnTop();
   checkAfk();
@@ -97,9 +119,9 @@ async function watchGame() { // checks twice a second which window is in front
 // When the game log says you went AFK (the game does this after a while without input, or with /afk), a panel with
 // your session so far and a tip appears over the game. Moving the mouse, clicking or pressing a key hides it, and it
 // stays hidden until you next go AFK. Settings can turn it off.
-let afkPolled = 0, afkShownFor = null, afkMouse = null;
+let afkPolled = 0, afkShownFor = null, afkMouse = null, afkInput = 0;
 const afkUp = () => afkWin && !afkWin.isDestroyed() && afkWin.isVisible();
-const hideAfk = () => { if (afkUp()) { afkWin.hide(); afkWin.webContents.executeJavaScript('window.lsAfkStop()').catch(() => {}); } afkMouse = null; };
+const hideAfk = () => { afkInput++; if (afkUp()) { afkWin.hide(); afkWin.webContents.executeJavaScript('window.lsAfkStop()').catch(() => {}); } afkMouse = null; };
 async function checkAfk() {
   if (afkUp() && !gameInFront) return hideAfk(); // you switched to another program
   if (afkUp()) { afkWin.setAlwaysOnTop(true, 'screen-saver'); afkWin.moveTop(); }
@@ -112,14 +134,15 @@ async function checkAfk() {
   const pt = screen.getCursorScreenPoint(), area = screen.getDisplayNearestPoint(pt).workArea, z = server.settings().zoom || 1;
   const w = Math.min(Math.round(780 * z), area.width - 40), h = Math.min(Math.round(600 * z), area.height - 40);
   afkWin.setBounds({ x: area.x + Math.round((area.width - w) / 2), y: area.y + Math.round((area.height - h) / 2), width: w, height: h });
-  await afkWin.webContents.executeJavaScript('window.lsAfk()').catch(() => {});
+  const input = afkInput; await afkWin.webContents.executeJavaScript('window.lsAfk()').catch(() => {});
+  if (input !== afkInput) return; // you came back while it was loading
   afkMouse = screen.getCursorScreenPoint();
   afkWin.showInactive(); afkWin.setAlwaysOnTop(true, 'screen-saver'); afkWin.moveTop();
   plog('AFK screen shown');
 }
 // The game is "always on top" too, and whichever was activated last wins. The panel never takes focus, so it is put
 // back on top (without focus) while it is open; otherwise it falls behind the game when you click elsewhere and back.
-function keepOnTop() { if (!overlay || overlay.isDestroyed()) return; overlay.setAlwaysOnTop(true, 'screen-saver'); overlay.moveTop(); }
+function keepOnTop() { if (!overlay || overlay.isDestroyed()) return; for (const w of [overlay, ...[...cards].filter(([, c]) => c.from === overlay).map(([w]) => w)]) { w.setAlwaysOnTop(true, 'screen-saver'); w.moveTop(); } } // its cards above it
 // Backup path through the keyboard hook (see above).
 function onHookKey(e) {
   if (!gameInFront) return;
@@ -143,6 +166,7 @@ async function priceCheck(how, kind = 'price') {
   const release = setTimeout(() => { busy = false; }, 3000); // never stay stuck if something hangs
   const hk = KEYS[kind].of();
   plog({ price: '', gear: 'gear check, ', mine: 'my gear, ' }[kind] + how + ': ' + accelerator(hk));
+  if (server.settings().keySound && overlay && !overlay.isDestroyed()) overlay.webContents.executeJavaScript('window.lsKey()').catch(() => {}); // heard at once: the copy can take a second
   try {
     // EE2: release every key of the shortcut (last first), then press the copy keys and let go 10 ms later (the game
     // was dropping instant releases). Ctrl+Alt+C is the game's advanced copy: it adds each modifier's prefix/suffix
@@ -168,7 +192,7 @@ async function priceCheck(how, kind = 'price') {
       // only the label of an unexpected first line is logged, never other clipboard text
       const label = (text.match(/^\s*([A-Za-z' ]{2,30}):/) || [])[1];
       plog(!text ? 'nothing was copied (no item under the mouse?)' : text === before ? 'the game copied nothing (tried Ctrl+Alt+C, then Ctrl+C): is the mouse over the item?' : 'copied text was not an item' + (label ? ` (it starts with "${label}:")` : ''));
-      if (kind === 'gear') showOverlay('', kind); // say so, instead of looking broken
+      showOverlay('', kind); // the gear check says so; the price check shows your last one again
       return;
     }
     text = text.replace(/^\uFEFF?\s*/, '');
@@ -181,7 +205,7 @@ async function priceCheck(how, kind = 'price') {
 function showOverlay(text, kind = 'price') {
   if (!overlay || overlay.isDestroyed()) return;
   const pt = screen.getCursorScreenPoint(), area = screen.getDisplayNearestPoint(pt).workArea;
-  const z = server.settings().zoom || 1, w = Math.round(460 * z), h = overlay.isVisible() ? overlay.getBounds().height : Math.min(Math.round(340 * z), area.height - 40); // grows to fit (overlay:size)
+  const z = server.settings().zoom || 1, w = Math.round(424 * z), h = overlay.isVisible() ? overlay.getBounds().height : Math.min(Math.round(340 * z), area.height - 40); // grows to fit (overlay:size)
   // Open on the side away from the item, like EE2, so the item tooltip stays visible.
   const x = pt.x - area.x > area.width / 2 ? area.x + 24 : area.x + area.width - w - 24;
   const at = placeIn(area); // where you dragged it last
@@ -196,7 +220,10 @@ function showOverlay(text, kind = 'price') {
 // The place you dragged the pop-up to, if that is still on this screen; else null and it picks the side away from the item.
 const placeIn = a => { const p = server.settings().panelAt; return p && p.x > a.x - 200 && p.x < a.x + a.width - 100 && p.y >= a.y - 10 && p.y < a.y + a.height - 100 ? p : null; };
 const overlayUp = () => !!overlay && !overlay.isDestroyed() && overlay.isVisible();
-const hideOverlay = () => { if (!overlayUp()) return; overlay.hide(); if (typing) { typing = false; overlay.setFocusable(false); } };
+let pinned = false; // the pin in the pop-up: it stays until its own ✕
+ipcMain.on('overlay:pin', (e, on) => { if (overlay && e.sender === overlay.webContents) pinned = !!on; });
+const held = () => pinned || cardsOf(overlay).length > 0; // cards of its own keep it open too
+const hideOverlay = () => { if (!overlayUp()) return; closeCards(overlay); overlay.hide(); if (typing) { typing = false; overlay.setFocusable(false); } };
 // Typing a number into the panel: only then may it take the keyboard, and it gives it back to the game (the window
 // under it) as soon as the box is left. A panel that kept focus stopped the price check key working (see focusable).
 let typing = false;
@@ -215,9 +242,11 @@ function startHook() {
     // any input means you're back: the AFK screen goes
     uIOhook.on('mousemove', () => { if (!afkMouse) return; const p = screen.getCursorScreenPoint(); if (Math.abs(p.x - afkMouse.x) + Math.abs(p.y - afkMouse.y) > 30) hideAfk(); });
     uIOhook.on('keydown', () => hideAfk()); uIOhook.on('mousedown', () => hideAfk()); uIOhook.on('wheel', () => hideAfk());
-    uIOhook.on('keydown', e => { if (e.keycode === UiohookKey.Escape) { if (!typing) hideOverlay(); } else onHookKey(e); }); // Esc in a box only cancels the edit
+    uIOhook.on('keydown', e => { if (e.keycode === UiohookKey.Escape) { if (!typing && !held()) hideOverlay(); } else onHookKey(e); }); // Esc in a box only cancels the edit
+    // Shift keeps the listed item's card open in the panel, which can't hear keys itself
+    uIOhook.on('keydown', e => { if ((e.keycode === UiohookKey.Shift || e.keycode === UiohookKey.ShiftRight) && overlayUp()) { const p = screen.getCursorScreenPoint(), b = overlay.getBounds(); if (p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height) overlay.webContents.executeJavaScript('window.lsShift()', true).catch(() => {}); } });
     uIOhook.on('mousedown', e => { // clicking back into the game closes the overlay; clicks on other screens don't
-      if (!overlayUp()) return;
+      if (!overlayUp()) return; if (held()) return void setTimeout(() => { if (overlayUp()) keepOnTop(); }, 80); // the click brought the game forward
       const b = overlay.getBounds(), p = screen.screenToDipPoint({ x: e.x, y: e.y });
       if (screen.getDisplayNearestPoint(p).id !== screen.getDisplayMatching(b).id) return;
       if (p.x < b.x || p.x > b.x + b.width || p.y < b.y || p.y > b.y + b.height) hideOverlay();
@@ -232,12 +261,12 @@ function createWindows() {
   const icon = path.join(__dirname, 'build', 'icon.ico');
   const pre = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false };
   main = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#141110', title: 'Lootsmith', autoHideMenuBar: true, show: false, icon, webPreferences: pre });
-  guard(main);
+  guard(main); watchCards(main);
   main.once('ready-to-show', () => main.show());
   // Closing the window keeps Lootsmith running in the tray, so price checks still work in game.
   main.on('close', e => {
     if (quitting) return;
-    e.preventDefault(); main.hide();
+    e.preventDefault(); closeCards(main); main.hide();
     if (!toldAboutTray && tray) { toldAboutTray = true; tray.displayBalloon({ iconType: 'info', title: 'Lootsmith is still running', content: `${keyName()} price checks keep working in game. Right-click the Lootsmith icon here to quit.` }); }
   });
   tray = new Tray(icon);
@@ -251,7 +280,7 @@ function createWindows() {
   // focus after Esc, the game stopped getting keys, and the price check key stopped working.
   overlay = new BrowserWindow({ width: 440, height: 700, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false,
     show: false, fullscreenable: false, backgroundColor: '#00000000', webPreferences: pre });
-  guard(overlay);
+  guard(overlay); watchCards(overlay);
   overlay.on('close', e => { if (!quitting) { e.preventDefault(); hideOverlay(); } }); // Alt+F4 while typing in a box only hides it
   overlay.on('moved', () => { const { x, y } = overlay.getBounds(); try { server.setSettings({ panelAt: { x, y } }); } catch (e) { plog('place not saved: ' + e.message); } }); // only when you drag it, not when Lootsmith places it
   overlay.loadURL(server.APP_URL + 'overlay.html');
@@ -260,7 +289,8 @@ function createWindows() {
   guard(afkWin); afkWin.setIgnoreMouseEvents(true); // it only shows things: clicks go through to the game
   afkWin.loadURL(server.APP_URL + 'afk.html');
   afkWin.webContents.on('did-finish-load', () => afkWin.webContents.setZoomFactor(server.settings().zoom || 1));
-  const applyZoom = () => { const z = server.settings().zoom || 1; for (const w of [main, overlay, afkWin]) if (w && !w.isDestroyed()) w.webContents.setZoomFactor(z); };
+  let zoomWas; const applyZoom = () => { const z = server.settings().zoom || 1; if (z !== zoomWas) { zoomWas = z; closeCards(main); closeCards(overlay); } // their windows were sized for the old one
+    for (const w of [main, overlay, afkWin]) if (w && !w.isDestroyed()) w.webContents.setZoomFactor(z); };
   main.webContents.on('did-finish-load', applyZoom); overlay.webContents.on('did-finish-load', applyZoom);
   server.onSettings(applyZoom);
 }
@@ -271,7 +301,7 @@ ipcMain.on('main:show', showMain); // Try crafting this, in the gear check
 ipcMain.on('overlay:size', (e, cssHeight) => {
   if (!overlay || overlay.isDestroyed() || !Number.isFinite(cssHeight)) return;
   const b = overlay.getBounds(), area = screen.getDisplayMatching(b).workArea, z = server.settings().zoom || 1;
-  const h = Math.max(200, Math.min(Math.round(cssHeight * z), area.height - 40));
+  const h = Math.max(200, Math.min(Math.round(cssHeight * z), Math.round(area.height * 0.82))); // the rest scrolls: it shouldn't fill the screen
   // keep the top edge still (re-centring made the panel jump on every change); move up only to stay on screen
   const at = placeIn(area), y = at ? Math.max(area.y, Math.min(at.y, area.y + area.height - h)) : Math.max(area.y + 20, Math.min(b.y, area.y + area.height - 20 - h));
   if (Math.abs(h - b.height) > 2 || y !== b.y) overlay.setBounds({ ...b, y, height: h });
