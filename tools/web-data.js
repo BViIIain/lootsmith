@@ -28,7 +28,7 @@ async function run(out) {
     // the answer is OK even when nothing could be downloaded, or after 3 minutes with the download still going
     let s; const status = async () => { const x = await fetch(base + '/api/status', { headers: h }); if (!x.ok) throw new Error('status: ' + x.status); return x.json(); };
     while ((s = await status()).refreshing && Date.now() - started < 8 * 60000) await new Promise(ok => setTimeout(ok, 3000));
-    if (s.refreshing || !(new Date(s.updated) >= started)) throw new Error('no fresh data (last updated ' + s.updated + ')');
+    if (s.refreshing || !(new Date(s.checked) >= started)) throw new Error('no fresh data (last checked ' + s.checked + ')');
     for (const [file, url] of Object.entries(FILES)) {
       const res = await fetch(base + url, { headers: h });
       if (!res.ok) throw new Error(url + ': ' + res.status);

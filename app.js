@@ -16,7 +16,7 @@ let fgStarted = 0, server, main, overlay, afkWin, hook, fg, tray, quitting = fal
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const POE_TITLE = 'Path of Exile'; // the game window's title starts with this
 // Only these sites open in your browser from the app; everything else is blocked.
-const SAFE_LINK = /^https:\/\/((www\.pathofexile\.com|www\.poe2wiki\.net|poe2db\.tw)\/|ko-fi\.com\/bvillain$|github\.com\/BViIIain\/lootsmith-releases\/issues\/new\?)/; // + Ko-fi and the feedback forms
+const SAFE_LINK = /^https:\/\/((www\.pathofexile\.com|www\.poe2wiki\.net|poe2db\.tw)\/|lootsmith\.app\/(policy\.html|LICENSE\.txt|THIRD-PARTY-NOTICES\.txt)$|ko-fi\.com\/bvillain$|github\.com\/BViIIain\/lootsmith-releases\/issues\/new\?)/; // + Ko-fi and the feedback forms
 
 function guard(win) {
   win.webContents.setWindowOpenHandler(({ url }) => { const c = cardWindow(win, url); if (c) return c; if (SAFE_LINK.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -98,7 +98,8 @@ const unregister = k => { if (k.registered) globalShortcut.unregister(k.register
 function register(kind, want) {
   const k = KEYS[kind]; unregister(k);
   if (!want) return;
-  try { if (globalShortcut.register(want, () => { k.lastFire = Date.now(); priceCheck('key pressed', kind); })) k.registered = want; else plog('could not register ' + want + ' (another program uses it?)'); }
+  // A key on its own (F5) repeats while you hold it: that's one press. With Ctrl, Alt or Shift it can't, since those are let go before the copy.
+  try { if (globalShortcut.register(want, () => { const at = Date.now(), held = !want.includes('+') && at - k.lastFire < 600; k.lastFire = at; if (!held) priceCheck('key pressed', kind); })) k.registered = want; else plog('could not register ' + want + ' (another program uses it?)'); }
   catch (e) { plog('register failed: ' + e.message); }
 }
 function syncHotkey() {
@@ -111,7 +112,7 @@ async function watchGame() { // checks twice a second which window is in front
   const t = await fg.title();
   // The price panel counts as "in the game" too, so you can check the next item without clicking back first.
   const panelUp = overlayUp();
-  if (t != null) { const now = t.startsWith(POE_TITLE) || (panelUp && t === 'Lootsmith price check'); if (now !== gameInFront) { gameInFront = now; plog(now ? 'game in front: price check key active' : 'game not in front'); } }
+  if (t != null) { const now = (t.startsWith(POE_TITLE) && !/ [-—–] /.test(t)) /* not a folder or web page with that name: "… - Google Chrome" */ || (panelUp && t === 'Lootsmith price check'); if (now !== gameInFront) { gameInFront = now; plog(now ? 'game in front: price check key active' : 'game not in front'); } }
   syncHotkey();
   if (panelUp) keepOnTop();
   checkAfk();
@@ -156,7 +157,7 @@ function onHookKey(e) {
   setTimeout(() => {
     if (k.lastFire >= at - 50) return; // the registered key arrived: nothing to do
     plog('registered key did not arrive: registering it again');
-    register(kind, accelerator(k.of()));
+    register(kind, accelerator(k.of())); k.lastFire = Date.now(); // if it still arrives late, it isn't a second press
     priceCheck('key pressed (keyboard hook)', kind);
   }, 120);
 }
@@ -318,7 +319,7 @@ ipcMain.on('open', (e, url) => { if (typeof url === 'string' && SAFE_LINK.test(u
 // closes). The question never pops up while you're in the game: it waits until you've left it.
 // With "Install updates by itself" off in Settings, nothing downloads until you press Update now.
 let updater = null, updateState = { status: 'idle' }, wanted = false; // wanted: you pressed Update now
-const updateMode = () => { if (updater) updater.autoDownload = updater.autoInstallOnAppQuit = server.settings().autoUpdate; };
+const updateMode = () => { if (updater) updater.autoDownload = updater.autoInstallOnAppQuit = server.settings().autoUpdate; if (updater && wanted) updater.autoInstallOnAppQuit = true; }; // you asked for this one: Later installs it on closing
 // Every change is sent to the main window: the light under Settings, and the "Updating…" screen at start.
 function setUpdate(s) { updateState = s; if (main && !main.isDestroyed()) main.webContents.send('update:changed', { ...s, current: app.getVersion() }); }
 function startUpdates() {
@@ -357,7 +358,7 @@ async function askToRestart() {
 }
 function installUpdate() {
   if (updater && updateState.status === 'ready') { quitting = true; updater.quitAndInstall(); }
-  else if (updater && updateState.status === 'available') { wanted = true; setUpdate({ ...updateState, status: 'downloading', startup: true }); updater.downloadUpdate().catch(() => {}); }
+  else if (updater && updateState.status === 'available') { wanted = updater.autoInstallOnAppQuit = true; setUpdate({ ...updateState, status: 'downloading', startup: true }); updater.downloadUpdate().catch(() => {}); }
 }
 ipcMain.handle('update:check', async () => {
   if (!updater) return { status: 'dev', current: app.getVersion() };

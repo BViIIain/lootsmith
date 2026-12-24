@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+      HAS_KEY: ${{ secrets.SITE_DEPLOY_KEY != '' }}
       SITE_REPO: ${{ vars.SITE_REPO }}
       WEB_DATA_DIR: ${{ github.workspace }}/.web-data
     steps:
@@ -31,7 +31,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: web-dist, path: web-dist, retention-days: 2, include-hidden-files: true }
       - name: Publish to the website repo
-        if: ${{ env.SITE_DEPLOY_KEY != '' && env.SITE_REPO != '' }}
+        if: ${{ env.HAS_KEY == 'true' && env.SITE_REPO != '' }}
+        env: { SITE_DEPLOY_KEY: '${{ secrets.SITE_DEPLOY_KEY }}' } # only this step sees the key
         run: |
           mkdir -p ~/.ssh && echo "$SITE_DEPLOY_KEY" > ~/.ssh/site && chmod 600 ~/.ssh/site
           export GIT_SSH_COMMAND="ssh -i ~/.ssh/site -o StrictHostKeyChecking=accept-new"

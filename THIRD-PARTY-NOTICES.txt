@@ -1,6 +1,6 @@
 Third-party notices for Lootsmith
 
-Lootsmith itself is free software under the GNU General Public License, version 3 (see LICENSE). Source: https://github.com/BViIIain/lootsmith
+Lootsmith itself is free software under the GNU General Public License, version 3 (see LICENSE, or https://lootsmith.app/LICENSE.txt). Source: https://github.com/BViIIain/lootsmith
 
 Lootsmith's item tier lists and strictness data are derived from NeverSink's Filter for Path of Exile 2 (https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2), used under the MIT License:
 
@@ -28,14 +28,21 @@ SOFTWARE.
 
 
 uiohook-napi (keyboard helper) is MIT licensed; its licence ships in node_modules/uiohook-napi/LICENSE.
-It includes libUIOHook, Copyright (C) 2006-2023 Alexander Barker, used unchanged under the GNU Lesser General Public License, version 3 or later
+It includes libUIOHook, Copyright (C) 2006-2023 Alexander Barker, used with the changes uiohook-napi makes to it (src/libuiohook.patch there) under the GNU Lesser General Public License, version 3 or later
 (both licence texts are at the end of this file). Source: https://github.com/kwhat/libuiohook and https://github.com/SnosMe/uiohook-napi
 It is a separate file, uiohook-napi.node under resources/app.asar.unpacked, which you may replace with your own build of the same source.
+elevate.exe (added by the installer builder) is Copyright (C) 2007 Johannes Passing, under the MIT License (the same text as above). Source: https://github.com/jpassing/elevate
+lazy-val is by Vladimir Krivosheev, under the MIT License (the same text as above). Source: https://github.com/develar/lazy-val
+The updater (electron-updater) and the small libraries it uses ship with their own licence files, in node_modules inside resources/app.asar:
+argparse, builder-util-runtime, debug, electron-updater, fs-extra, graceful-fs, js-yaml, jsonfile, lodash.escaperegexp, lodash.isequal, ms, node-gyp-build, sax, semver, tiny-typed-emitter and universalify.
 Electron is MIT licensed; its licences ship next to Lootsmith.exe (LICENSE.electron.txt, LICENSES.chromium.html).
 Lootsmith is a fan-made tool and is not affiliated with or endorsed by Grinding Gear Games.
 
-Item art shown in Lootsmith (base items, uniques, currency) is Grinding Gear Games' artwork, loaded at runtime from
-Grinding Gear Games' image server and from the RePoE community export of game data (https://github.com/repoe-fork/repoe).
+Item art and pictures of the game shown in Lootsmith and on its website are Grinding Gear Games' artwork. Item art is loaded from
+Grinding Gear Games' image server and from the RePoE community export of game data (https://github.com/repoe-fork/poe2), which also provides item and modifier data.
+Some item descriptions, unique item details and help text come from the Path of Exile 2 Wiki (https://www.poe2wiki.net), and anoint recipes, essences and
+modifier chances from PoE2DB (https://poe2db.tw). Unless they say otherwise, their content is available under CC BY-NC-SA 3.0
+(https://creativecommons.org/licenses/by-nc-sa/3.0/). Lootsmith shortens and rearranges it. That material and the game's own text are not covered by Lootsmith's GPL licence.
 Path of Exile 2 and its artwork are trademarks and copyright of Grinding Gear Games.
 Currency prices come from Grinding Gear Games' public Currency Exchange history API. Unique item prices and other market data are provided by poe.ninja's public economy API.
 

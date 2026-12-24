@@ -30,7 +30,7 @@
     ] },
     market: { w: 1400, h: 560, notes: [
       [108, 12, 'Show prices in exalted, divine, chaos or annulment orbs. Auto picks what reads best.'],
-      [1223, 12, 'Get the newest prices now. They also refresh every 15 minutes.'],
+      [1223, 12, window.LOOTSMITH_WEB ? 'When these prices were last updated. The website updates them several times a day.' : 'Get the newest prices now. They also refresh every 15 minutes.'],
       [12, 74, 'Find any item.'],
       [12, 137, 'Lists of items, then uniques. “All uniques” checks live listings.'],
       [796, 160, 'Price alert: click the bell to get a Windows notification when the price goes above or below your mark.'],

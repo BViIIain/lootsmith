@@ -11,7 +11,7 @@ const { exec } = require('child_process');
 const { refresh, readOld, dataFile, readHistory, leagueList, INFO_FILE, infoStale, ANOINTS_FILE, ESSENCES_FILE } = require('./update-prices.js');
 const pc = require('./pricecheck.js');
 const exchange = require('./exchange.js');
-const { createJournal } = require('./journal.js');
+const { createJournal, said, LEVEL_UP, JOINED } = require('./journal.js');
 const mygear = require('./mygear.js');
 
 const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
@@ -107,7 +107,7 @@ function refreshData(force) {
   return waitAtMost(refreshing);
 }
 const waitAtMost = p => Promise.race([p, new Promise(ok => setTimeout(ok, 180000).unref())]);
-const dataAge = () => { const d = readOld(); return d && d.updated ? Date.now() - new Date(d.updated) : Infinity; };
+const dataAge = () => { const d = readOld(), at = d && (d.checked || d.updated); return at ? Date.now() - new Date(at) : Infinity; }; // since the last try, even one that found no new prices
 
 // ---------- game log ----------
 // Where Windows says the game and Steam are installed (any drive): the game's entry in the installed-programs list
@@ -144,13 +144,14 @@ function readPlayer() {
     const b = Buffer.alloc(len); fs.readSync(fd, b, 0, len, size - len); fs.closeSync(fd);
     const lines = b.toString('utf8').split(/\r?\n/);
     let lvl = null, area = null;
+    const friends = new Set(lines.map(l => said(l).match(JOINED)?.[1])); // players who joined your area: their level-ups aren't yours
     for (let i = lines.length - 1; i >= 0 && (!lvl || !area); i--) {
       const l = lines[i];
       // e.g. "[INFO Client 29736] : Exile_Name (Warrior) is now level 29"
-      const m1 = !lvl && l.match(/\] : (.+?) \((.+?)\) is now level (\d+)/);
-      if (m1) lvl = { name: m1[1], cls: m1[2], level: +m1[3] };
+      const m1 = !lvl && said(l).match(LEVEL_UP);
+      if (m1 && !friends.has(m1[1])) lvl = { name: m1[1], cls: m1[2], level: +m1[3] };
       // e.g. 'Generating level 28 area "G2_8" with seed 3801279260' (towns and hideouts don't count)
-      const m2 = !area && l.match(/Generating level (\d+) area "([^"]+)"/);
+      const m2 = !area && said(l).match(/^Generating level (\d+) area "([^"]+)"/);
       if (m2 && !/town|hideout/i.test(m2[2])) area = { areaLevel: +m2[1], areaId: m2[2], at: l.slice(0, 19) };
     }
     return (player = { ...(lvl || {}), ...(area || {}) });
@@ -342,7 +343,7 @@ function currencies(d) {
 
 // ---------- http ----------
 let lastSeen = 0;
-function send(res, code, body, type = 'application/json') { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); }
+function send(res, code, body, type = 'application/json') { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); }
 function readBody(req, max = 40 * 1024 * 1024, raw = false) {
   return new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', c => { n += c.length; if (n > max) { no(new Error('too large')); req.destroy(); } else parts.push(c); }); req.on('end', () => { const b = Buffer.concat(parts); ok(raw ? b : b.toString('utf8')); }); req.on('error', no); });
 }
@@ -358,14 +359,14 @@ const server = http.createServer(async (req, res) => {
         PREFS_SCRIPT(readPrefs()) + (STATIC[url.pathname] === 'index.html' ? `<script>window.SAVED_PROFILE = ${readProfile().replace(/</g, '\\u003c')};</script>` : ''));
       return send(res, 200, body, url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : url.pathname.endsWith('.svg') ? 'image/svg+xml' : url.pathname.endsWith('.jpg') ? 'image/jpeg' : 'text/html; charset=utf-8');
     }
-    const snd = url.pathname.match(/^\/sounds\/(lootsmith_[a-z_]+\.(mp3|wav))$/);
+    const snd = url.pathname.match(/^\/sounds\/(lootsmith_(?!my_)[a-z_]+\.(mp3|wav))$/);
     if (snd) { const f = path.join(__dirname, 'sounds', snd[1]); return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), snd[2] === 'wav' ? 'audio/wav' : 'audio/mpeg') : send(res, 404, { error: 'not found' }); }
     const mine = url.pathname.match(/^\/sounds\/lootsmith_(my_[a-z0-9_]{1,40}\.(mp3|wav))$/);
     if (mine) { const f = path.join(MY_SOUNDS, mine[1]); return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f), mine[2] === 'wav' ? 'audio/wav' : 'audio/mpeg') : send(res, 404, { error: 'not found' }); }
     if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not found' });
     if (req.headers['x-lootsmith-token'] !== TOKEN) return send(res, 403, { error: 'bad token' }); // other websites can't read the token
     lastSeen = Date.now();
-    if (url.pathname === '/api/status' && req.method === 'GET') { const d = readOld() || {}; return send(res, 200, { updated: d.updated || null, divine: d.divine || null, currencies: currencies(d), refreshing: !!refreshing, player: readPlayer(), logFound: !!logFile }); }
+    if (url.pathname === '/api/status' && req.method === 'GET') { const d = readOld() || {}; return send(res, 200, { updated: d.updated || null, checked: d.checked || null, divine: d.divine || null, currencies: currencies(d), refreshing: !!refreshing, player: readPlayer(), logFound: !!logFile }); }
     if (url.pathname === '/api/sounds' && req.method === 'GET') return send(res, 200, { files: mySounds() });
     if (url.pathname === '/api/sounds' && req.method === 'DELETE') return send(res, 200, removeSound(url.searchParams.get('file')));
     if (url.pathname === '/api/sounds' && req.method === 'POST') return send(res, 200, addSound(url.searchParams.get('name'), await readBody(req, MY_MAX + 1, true)));

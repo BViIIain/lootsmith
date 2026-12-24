@@ -7,7 +7,10 @@ const XP = [0, 0, 525, 1760, 3781, 7184, 12186, 19324, 29377, 43181, 61693, 8599
 // The game usually writes this as it closes. After a crash it can't: then play time stops this long after the log's
 // last line (the longest quiet spell while playing, in a year of real log, was 27 minutes).
 const CLOSED = /^\S+ \S+ \d+ \w+ \[INFO Client \d+\] Closing game gracefully\s*$/, QUIET = 30 * 60;
-const AFK_ON = 'AFK mode is now ON', AFK_OFF = 'AFK mode is now OFF';
+// What a log line says, without its "date time number hash [INFO Client 123] " start. The game's own messages then begin
+// with ": "; chat begins with a channel sign or a name, so nothing another player types can pass for one.
+const said = l => (l.match(/^\S+ \S+ \d+ \w+ \[(?:INFO|DEBUG) Client \d+\] (.*)$/) || [])[1] || '';
+const LEVEL_UP = /^: (\S+) \((.+?)\) is now level (\d+)/, JOINED = /^: (\S+) has joined the area/;
 const kindOf = id => /hideout/i.test(id) ? 'hideout'
   : /town|^IncursionHub|_Hub$/i.test(id) ? 'town'
   : /^Map/.test(id) ? 'map'
@@ -23,7 +26,7 @@ const own = (pool, s) => s == null ? s : pool.get(s) ?? (pool.set(s, s = Buffer.
 
 function createJournal() {
   const pool = new Map(), keep = s => own(pool, s);
-  const sessions = [], visits = [], levels = [], deaths = [], afk = [], chars = {};
+  const sessions = [], visits = [], levels = [], deaths = [], afk = [], chars = Object.create(null), others = new Set(); // others: players who joined your area, so never you
   let partial = '', session = null, visit = null, afkStart = null, char = null, lastT = 0, closed = false;
 
   const close = t => { if (visit) { visit.t1 = t; visit = null; } };
@@ -35,25 +38,32 @@ function createJournal() {
   };
 
   function line(l) {
-    if (l.includes('***** LOG FILE OPENING *****')) { endSession(); closed = false; const t = time(l); if (t) lastT = t; session = { start: lastT, end: lastT, char: null, slain: [], trades: 0, identified: 0, passives: 0 }; sessions.push(session); char = null; return; }
+    if (/^\S+ \S+ \*{5} LOG FILE OPENING/.test(l)) { endSession(); closed = false; const t = time(l); if (t) lastT = t; session = { start: lastT, end: lastT, char: null, slain: [], trades: 0, identified: 0, passives: 0 }; sessions.push(session); char = null; return; }
     const t = time(l); if (!t || closed) return; lastT = t;
     if (CLOSED.test(l)) { endSession(); closed = true; return; }
     if (!session) { session = { start: t, end: t, char: null, slain: [], trades: 0, identified: 0, passives: 0 }; sessions.push(session); }
     session.end = t;
-    let m;
-    if ((m = l.match(/Generating level (\d+) area "([^"]+)"(?: with seed (\d+))?/))) {
+    let m; const s = said(l);
+    if ((m = s.match(/^Generating level (\d+) area "([^"]+)"(?: with seed (\d+))?/))) {
       close(t);
       visit = { t0: t, t1: null, id: keep(m[2]), level: +m[1], seed: keep(m[3]), kind: kindOf(m[2]), name: null, char, session, trades: 0, identified: 0, passives: 0 };
       visits.push(visit);
-    } else if ((m = l.match(/\[SCENE\] Set Source \[([^\]]+)\]/))) {
+    } else if ((m = s.match(/^\[SCENE\] Set Source \[([^\]]+)\]/))) {
       if (visit && !visit.name && m[1] !== '(null)') visit.name = keep(m[1]);
-    } else if ((m = l.match(/\] : (.+?) \((.+?)\) is now level (\d+)/))) {
+    } else if ((m = s.match(JOINED))) {
+      const n = m[1]; if (others.has(n)) return;
+      others.add(keep(n));
+      if (!chars[n]) return; // else a friend who levelled up before the log showed them joining
+      delete chars[n]; if (char === n) char = null;
+      for (const x of [...visits, ...sessions]) if (x.char === n) x.char = null;
+    } else if ((m = s.match(LEVEL_UP))) {
+      if (others.has(m[1])) return;
       m[1] = keep(m[1]); m[2] = keep(m[2]);
       setChar(m[1], t);
       const c = chars[m[1]] = chars[m[1]] || { name: m[1], first: t };
       Object.assign(c, { cls: m[2], level: +m[3], last: t });
       levels.push({ t, name: m[1], level: +m[3] });
-    } else if ((m = l.match(/\] : (\S+) has been slain\.$/))) {
+    } else if ((m = s.match(/^: (\S+) has been slain\.$/))) {
       m[1] = keep(m[1]);
       // Another player's death in your party doesn't count. Before your name is known this session it could be either:
       // it's kept, and summary() counts it once that name turns out to be one of your characters.
@@ -63,11 +73,11 @@ function createJournal() {
         deaths.push({ t, name: m[1], visit });
         if (chars[m[1]]) chars[m[1]].last = t;
       }
-    } else if (l.includes(AFK_ON)) { if (!afkStart) afkStart = t; }
-    else if (l.includes(AFK_OFF)) { if (afkStart) { afk.push([afkStart, t]); afkStart = null; } }
-    else if (l.includes('] : Trade accepted.')) { session.trades++; if (visit) visit.trades++; }
-    else if ((m = l.match(/\] : (\d+) Items? identified/))) { session.identified += +m[1]; if (visit) visit.identified += +m[1]; }
-    else if (l.includes('Successfully allocated passive skill')) { session.passives++; if (visit) visit.passives++; }
+    } else if (s.startsWith(': AFK mode is now ON')) { if (!afkStart) afkStart = t; }
+    else if (s.startsWith(': AFK mode is now OFF')) { if (afkStart) { afk.push([afkStart, t]); afkStart = null; } }
+    else if (s.startsWith(': Trade accepted.')) { session.trades++; if (visit) visit.trades++; }
+    else if ((m = s.match(/^: (\d+) Items? identified/))) { session.identified += +m[1]; if (visit) visit.identified += +m[1]; }
+    else if (s.startsWith('Successfully allocated passive skill')) { session.passives++; if (visit) visit.passives++; }
   }
 
   function feed(text) {
@@ -185,4 +195,4 @@ function time(l) {
   return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() / 1000 : 0;
 }
 
-module.exports = { XP, createJournal };
+module.exports = { XP, createJournal, said, LEVEL_UP, JOINED };

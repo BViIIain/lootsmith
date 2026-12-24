@@ -436,7 +436,7 @@
     // A filter per character: each character's own strictness and tier moves (looks stay shared). Kept tidy: 50 characters.
     const chars = {};
     if (!p.inChar) for (const [n, c] of Object.entries(p.chars && typeof p.chars === 'object' ? p.chars : {}).slice(0, 50)) { const k = clean(n).slice(0, 40); if (k && c && typeof c === 'object') chars[k] = charPart(normalizeProfile({ ...charPart(c), customs: c.customs, custom: c.custom, inChar: true /* older saves */ }, db)); }
-    return { savedAt: Number(p.savedAt) || 0, name: clean(p.name) || 'Lootsmith', styles, salvage, perChar: p.perChar === true, char: clean(p.char).slice(0, 40), chars, plain: normPlain(p.plain), assign: assignOf(p.assign), own: mainOwn, rar: rarOf(p.rar, mainOwn), strictness, autoOffset: clamp(p.autoOffset ?? 0, -1, 1), autoSave: !!p.autoSave, mode: MODES[p.mode] ? p.mode : 'trade', gear: normGear(p.gear), pName: clean(p.pName).replace(/[<>&]/g, '').slice(0, 24) || null };
+    return { savedAt: Number(p.savedAt) || 0, name: clean(p.name) || 'Lootsmith', styles, salvage, perChar: p.perChar === true, char: clean(p.char).slice(0, 40), chars, plain: normPlain(p.plain), assign: assignOf(p.assign), own: mainOwn, rar: rarOf(p.rar, mainOwn), strictness, autoOffset: clamp(p.autoOffset ?? 0, -1, 1), autoSave: !!p.autoSave, mode: MODES[p.mode] ? p.mode : 'trade', gear: normGear(p.gear), pName: clean(p.pName).replace(/[<>&"]/g, '').slice(0, 24) || null };
   }
   const CHAR_KEYS = ['strictness', 'autoOffset', 'assign', 'own', 'rar', 'salvage', 'mode', 'gear'];
   const charPart = p => Object.fromEntries(CHAR_KEYS.map(k => [k, p[k]]));

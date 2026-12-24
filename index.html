@@ -992,10 +992,10 @@
     <div data-desk>
     <h4 class="grp">What Lootsmith reads</h4>
     <p class="hint"><b>The game’s log</b>, a text file on your PC: your level, class, zones and play time. It stays on your PC.</p>
-    <p class="hint"><b>The date on the game’s files</b>, to notice a game update. Lootsmith doesn’t open or change them.</p>
-    <p class="hint"><b>The item under your mouse</b>, only when you press a Lootsmith key. The game copies it, which replaces what you copied before, and Lootsmith reads it once. A price check searches the trade site for its modifiers.</p>
+    <p class="hint"><b>The date on the game’s files</b>, to notice a game update. Lootsmith doesn’t open or change them. To find the game, it looks at Windows’ list of installed programs and Steam’s library folders.</p>
+    <p class="hint"><b>The item under your mouse</b>, only when you press a Lootsmith key. What you copied before is cleared, even if there’s no item there; then the game copies the item and Lootsmith reads it once. A price check on gear searches the trade site for its modifiers.</p>
     </div>
-    <p class="hint">This product isn’t affiliated with or endorsed by Grinding Gear Games in any way.</p>
+    <p class="hint">This product isn’t affiliated with or endorsed by Grinding Gear Games in any way. <a href="https://lootsmith.app/policy.html" target="_blank" rel="noopener">Privacy</a>, <a href="https://lootsmith.app/LICENSE.txt" target="_blank" rel="noopener">licence</a> and <a href="https://lootsmith.app/THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">credits</a>.</p>
   </div>
 </dialog>
 
@@ -1747,6 +1747,8 @@ function renderMarket() {
       <td class="n trend">${spark(i.spark, i.chg, i.name)}</td>
       <td class="n vol">${u ? (i.listings ?? '') : i.vol != null ? i.vol.toLocaleString() : ''}</td></tr>`;
   }).join('') || `<tr><td class="hint">${!live || uniqueList ? 'Nothing found.' : loadUniques.failed ? 'The list of uniques could not be loaded. Click “All uniques” on the left to try again.' : 'Loading…'}</td></tr>`;
+  const row = open && [...document.querySelectorAll('#mbody tr[data-u]')].find(t => t.dataset.u === was.u && t.dataset.t === was.t);
+  if (row) { row.classList.add('on'); row.after(open); }
 }
 // Guides tab. Orb of Chance: every white base an Orb of Chance can turn into a unique, and which uniques,
 // from the wiki's drop rules (boss, vendor and recipe uniques can't be chanced). Ranked by what the best of them sells for right now.
@@ -2348,7 +2350,7 @@ $('#simBody').addEventListener('click', async e => {
   else if (b = on('[data-unomen]')) simOmen(p, b.dataset.unomen, false);
   else if (b = on('[data-cur]')) { simCur = b.dataset.cur; simMark(p); }
   else if (b = on('[data-simbase]')) { simStart(Craft.start(p, b.dataset.simbase, simLvl, simImps((await itemInfo())[b.dataset.simbase])[+b.dataset.imp || 0])); if (gdGoal === 'fix') gdSet('cheap'); simSave(p); renderSim(); }
-  else if (b = on('[data-soul]')) { const { i, opts, used } = sim.choice, r = Craft.choose(p, sim.item, i, opts[+b.dataset.soul]); r.omens = used || []; sim.choice = null; simStep(p, 'Well of Souls', r, { free: true }); sparkle(); renderSim(true); }
+  else if (b = on('[data-soul]')) { const { i, opts, used } = sim.choice, r = Craft.choose(p, sim.item, i, opts[+b.dataset.soul]); r.omens = used || []; sim.choice = null; simStep(p, 'Well of Souls', r, { free: true, omensWere: [...sim.omens, ...r.omens] }); sparkle(); renderSim(true); }
   else if (b = on('[data-kept]')) { const k = simSaved().find(x => x.id === +b.dataset.kept); if (!k || sim?.log.length && !simSame(sim) && !confirm(`Open “${k.name}”? The craft you’re on now isn’t saved, so it will be lost.`)) return;
     let s = null; try { s = simOpen(p, k); } catch {} if (!s) return toast(SIM_GONE); const c = simCur; simStart(s.item); sim = s; if (gdMode) simCur = c; simSave(p); renderSim(); }
   else if (b = on('[data-unkeep]')) { const l = simSaved(), k = l.find(x => x.id === +b.dataset.unkeep); if (k && confirm(`Delete “${k.name}”? It can’t be undone.`)) { simKeep(l.filter(x => x !== k)); renderSim(); } }
@@ -2763,7 +2765,7 @@ $('#previewAt').onchange = renderBoard;
 
 // ---------- game mode & your gear ----------
 const ARM = Core.ARMOUR_KINDS;
-const MODE_TIPS = { trade: 'Prices and tiers from the softcore trade league.', hc: 'Prices and tiers from the Hardcore trade league.',
+const MODE_TIPS = { trade: 'Prices and tiers from the softcore trade league.', hc: WEB ? 'The website only has softcore prices. The Windows app uses the Hardcore league’s.' : 'Prices and tiers from the Hardcore trade league.',
   ssf: 'Softcore or Hardcore SSF. Crafting currency is never hidden below Very Strict, and rare gear your build can’t use hides in maps.' };
 function renderMode() {
   $('#modeSeg').innerHTML = Object.entries(Core.MODES).map(([k, n]) => `<button data-mode="${k}" aria-pressed="${profile.mode === k}" title="${MODE_TIPS[k]}">${n}</button>`).join('');
@@ -2903,7 +2905,7 @@ function start() {
 // v2 settings predate the sound pack: keep the tier moves, take the new default looks.
 // The newest of the copy on disk and the one in this window (older versions only had the window's copy).
 try {
-  const local = JSON.parse(localStorage.getItem(KEY)) || (localStorage.getItem('lootsmith.v2') && { ...JSON.parse(localStorage.getItem('lootsmith.v2')), styles: undefined });
+  let local = null; try { local = JSON.parse(localStorage.getItem(KEY)) || (localStorage.getItem('lootsmith.v2') && { ...JSON.parse(localStorage.getItem('lootsmith.v2')), styles: undefined }); } catch {} // damaged: the disk's copy is used
   const disk = window.SAVED_PROFILE;
   profile = Core.normalizeProfile(disk && (!local || (disk.savedAt || 0) >= (local.savedAt || 0)) ? disk : local, db);
 } catch { profile = Core.normalizeProfile(null, db); }

@@ -72,7 +72,7 @@ async function ninja(league, log) {
     try {
       const j = await get(`${API}/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`);
       const conv = toExalted(j.core), toEx = conv.exPer;
-      if (type === 'Currency') ninjaUnit = j.core.primary;
+      ninjaUnit = ninjaUnit || j.core.primary;
       if (conv.divine) divine = divine || conv.divine;
       for (const [id, ex] of Object.entries(conv.rates)) rates[id] = rates[id] ?? ex;
       const line = Object.fromEntries(j.lines.map(l => [l.id, l]));
@@ -117,11 +117,11 @@ async function uniques(league, rates, log, failed) {
 // A unique can come on more than one base (e.g. "Runemastered" versions), so each keeps a list of bases.
 const UNIQUE_GROUP = { armour: 'Armour', weapon: 'Weapons', accessory: 'Accessories', flask: 'Flasks' };
 async function uniqueList() {
-  const [items, rp] = await Promise.all([get('https://www.pathofexile.com/api/trade2/data/items'), get('https://repoe-fork.github.io/poe2/uniques.json')]);
+  const [items, rp] = await Promise.all([require('./pricecheck.js').tradeData('items', 3600 * 1000), get('https://repoe-fork.github.io/poe2/uniques.json')]);
   const art = {};
   for (const u of Object.values(rp)) if (u.name && !u.is_alternate_art && u.visual_identity?.dds_file) art[u.name] = { art: u.visual_identity.dds_file.replace(/\.dds$/, '.png'), cls: u.item_class };
   const byName = {};
-  for (const g of items.result || []) for (const e of g.entries) {
+  for (const g of items) for (const e of g.entries) {
     if (!e.flags?.unique || !e.name || !e.type) continue;
     const u = byName[e.name] || (byName[e.name] = { name: e.name, group: UNIQUE_GROUP[g.id] || 'Other', bases: [], cls: art[e.name]?.cls || null, art: art[e.name]?.art || null });
     if (!u.bases.includes(e.type)) u.bases.push(e.type);
@@ -535,9 +535,11 @@ async function refresh(league, log = console.log, gameTime = 0) {
     try { log(`  Item details: ${await itemInfo(log)} bases`); } catch (e) { log('Item details: kept old (' + e.message + ')'); }
     try { uniquesAll = await uniqueList(); log(`  Unique list: ${uniquesAll.length} uniques`); } catch (e) { log('Unique list: kept old (' + e.message + ')'); }
   }
-  const db = { ...old, ...(prices || {}), gear: gear || old.gear, art, artAt, artMod, uniqueList: uniquesAll, updated: new Date().toISOString() };
-  try { const ids = JSON.parse(fs.readFileSync(IDS_FILE, 'utf8')); await exchange.update(db.league, ids, log); log('  ' + useExchange(db, !!prices)); }
+  const db = { ...old, ...(prices || {}), gear: gear || old.gear, art, artAt, artMod, uniqueList: uniquesAll, checked: new Date().toISOString() };
+  let fresh = !!prices;
+  try { const ids = JSON.parse(fs.readFileSync(IDS_FILE, 'utf8')); await exchange.update(db.league, ids, log); fresh = true; log('  ' + useExchange(db, !!prices)); }
   catch (e) { log('Exchange prices: kept market prices (' + e.message + ')'); }
+  if (fresh) db.updated = db.checked; // else the prices are still the old ones, and say so
   let names = []; try { names = Object.values(JSON.parse(fs.readFileSync(IDS_FILE, 'utf8'))); } catch {} // every item name the game knows
   db.gameNames = !names.length ? old.gameNames : await liveNames(names, Math.max(0, Math.min(15 * 60 * 1000, gameTime ? Date.now() - gameTime : Infinity)), log, gear && gear.bases);
   if (gear) delete gear.bases;

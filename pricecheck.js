@@ -130,12 +130,16 @@ function parseItem(text) {
   const item = { cls: head[0].replace('Item Class: ', ''), rarity: head[1].replace('Rarity: ', ''), mods: [], quality: 0, props: { pdmg: 0, edmg: 0, cdmg: 0, aug: {} } };
   if (/^You cannot use this item/.test(head[2] || '')) head.splice(2, 1, ...(sections.splice(1, 1)[0] || [])); // the name then comes in the next part
   const waystone = /Waystone/i.test(item.cls); if (waystone) item.area = []; // its bonuses: "Item Rarity: +30% (augmented)"
-  const names = head.slice(2);
+  const names = head.slice(2); if (!names.length) throw new Error('That is not item text. In game, hover an item and press Ctrl+C.');
   item.name = names[0]; item.base = item.line = names[names.length - 1].replace(item.rarity === 'Currency' ? /^Superior / : /^(Superior|Exceptional) /, ''); // line: as written, base: may be shortened by resolveBase
   if (names.length < 2) item.name = null;
   let modType = 'explicit', incr = 0, affix = null; // affix: { slot: 'P' | 'S', tier } from the advanced copy's headers, incr: "40% Increased" there (catalyst quality)
   item.prefixes = 0; item.suffixes = 0; item.affixes = []; // affixes: { slot, tier, name, text }, one per prefix or suffix (its lines together)
-  for (const sec of sections.slice(1)) for (const raw of sec) {
+  const TAG = / \((implicit|rune|enchant|desecrated|fractured|crafted)\)$/, headed = /^\{ /m.test(t);
+  for (const sec of sections.slice(1)) {
+    // A unique's story text comes in a part of its own after the modifiers, sometimes without quotes: no header there in the advanced copy, no number in the plain one.
+    const story = item.rarity === 'Unique' && !sec.some(l => l.startsWith('{') || TAG.test(l)) && (headed || (item.mods.some(m => m.type === 'explicit') && !sec.some(l => /\d/.test(l))));
+    for (const raw of sec) {
     let m;
     if ((m = raw.match(/^Item Level: (\d+)/))) item.ilvl = +m[1];
     else if ((m = raw.match(/^Sockets: (.+)$/))) item.sockets = (m[1].match(/\bS\b/g) || []).length, item.jewels = (m[1].match(/\bJ\b/g) || []).length, item.gemSockets = (m[1].match(/\bG\b/g) || []).length; // "Sockets: S S": one S per socket, G on a gem
@@ -172,13 +176,14 @@ function parseItem(text) {
       affix = a ? { slot: a[1] === 'prefix' ? 'P' : 'S', tier: tier ? +tier[1] : null } : null;
       if (a) { item.affixes.push({ slot: affix.slot, tier: affix.tier, name: (m[1].match(/"([^"]+)"/) || [])[1], text: '' }); item.advanced = true; item[a[1] === 'prefix' ? 'prefixes' : 'suffixes']++; }
     }
-    else if (looksLikeMod(raw, sec, item)) {
-      const tag = raw.match(/ \((implicit|rune|enchant|desecrated|fractured|crafted)\)$/);
-      const line = raw.replace(/ \((implicit|rune|enchant|desecrated|fractured|crafted)\)$/, '').replace(/(\d+(?:\.\d+)?)\([\d.]+-[\d.]+\)/g, '$1').replace(/ — Unscalable Value$/, '').replace(/\(\.\.\.\)$/, ''); // "Legacy of Gold(...)"
+    else if (!story && looksLikeMod(raw, sec, item)) {
+      const tag = raw.match(TAG);
+      const line = raw.replace(TAG, '').replace(/(\d+(?:\.\d+)?)\(-?[\d.]+--?[\d.]+\)/g, '$1').replace(/ — Unscalable Value$/, '').replace(/\(\.\.\.\)$/, ''); // "Legacy of Gold(...)"
       // "+82(70-84) to maximum Life": how good the roll is within its tier, 0..1
-      const r = raw.match(/(\d+(?:\.\d+)?)\(([\d.]+)-([\d.]+)\)/), roll = r && +r[3] > +r[2] ? Math.max(0, Math.min(1, (+r[1] - +r[2]) / (+r[3] - +r[2]))) : null;
+      const r = raw.match(/(-?\d+(?:\.\d+)?)\((-?[\d.]+)-(-?[\d.]+)\)/), roll = r && +r[3] > +r[2] ? Math.max(0, Math.min(1, (+r[1] - +r[2]) / (+r[3] - +r[2]))) : null;
       if (affix && !/^(implicit|rune|enchant)$/.test(tag?.[1])) { const a = item.affixes[item.affixes.length - 1]; a.text += (a.text && '\n') + line; }
       item.mods.push({ text: line, type: tag ? tag[1] : modType, ...(affix && !/^(implicit|rune|enchant)$/.test(tag?.[1]) ? { affix: affix.slot, tier: affix.tier, part: item.affixes.length - 1 } : {}), ...(roll != null ? { roll } : {}), ...(r ? { range: r[2] + '-' + r[3] } : {}), ...(incr && !/^(rune|enchant)$/.test(tag?.[1]) && !/ — Unscalable Value$/.test(raw) ? { incr } : {}) });
+    }
     }
   }
   return item;

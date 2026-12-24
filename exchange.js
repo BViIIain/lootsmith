@@ -48,9 +48,11 @@ function digest(json, league, names) {
   return { rates, items };
 }
 
+let quietUntil = 0; // GGG asked for a pause: nothing is asked before this
 async function fetchHour(ts) {
+  if (Date.now() < quietUntil) throw new Error('exchange: waiting, as asked');
   const res = await fetch(URL_BASE + ts, { signal: AbortSignal.timeout(60000), headers: { 'user-agent': UA } });
-  if (res.status === 429) throw new Error('exchange: asked to slow down');
+  if (res.status === 429) { quietUntil = Date.now() + (+res.headers.get('retry-after') || 60) * 1000; throw new Error('exchange: asked to slow down'); }
   if (!res.ok) throw new Error(`exchange: ${res.status}`);
   return res.json();
 }
