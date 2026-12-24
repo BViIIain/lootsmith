@@ -6,7 +6,7 @@ static FILE *out; static int copies, silent, late;
 static void put(const char *s) { fprintf(out, "%s\n", s); fflush(out); }
 static void copy(HWND h) {
   wchar_t t[300]; copies++;
-  swprintf(t, 300, copies % 2 ? L"Item Class: Rings\r\nRarity: Rare\r\nTest Ring %d\r\n" : L"\x041A\x043B\x0430\x0441\x0441 \x043F\x0440\x0435\x0434\x043C\x0435\x0442\x0430: \x041A\x043E\x043B\x044C\x0446\x0430\r\n\x0420\x0435\x0434\x043A\x043E\x0441\x0442\x044C: \x0420\x0435\x0434\x043A\x0438\x0439\r\n\x041A\x043E\x043B\x044C\x0446\x043E %d\r\n", copies);
+  wsprintfW(t, copies % 2 ? L"Item Class: Rings\r\nRarity: Rare\r\nTest Ring %d\r\n" : L"\x041A\x043B\x0430\x0441\x0441 \x043F\x0440\x0435\x0434\x043C\x0435\x0442\x0430: \x041A\x043E\x043B\x044C\x0446\x0430\r\n\x0420\x0435\x0434\x043A\x043E\x0441\x0442\x044C: \x0420\x0435\x0434\x043A\x0438\x0439\r\n\x041A\x043E\x043B\x044C\x0446\x043E %d\r\n", copies);
   HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, (wcslen(t) + 1) * sizeof *t); wcscpy(GlobalLock(g), t); GlobalUnlock(g);
   if (OpenClipboard(h)) { EmptyClipboard(); SetClipboardData(CF_UNICODETEXT, g); CloseClipboard(); fprintf(out, "copied %d\n", copies); fflush(out); } else put("clipboard busy");
 }

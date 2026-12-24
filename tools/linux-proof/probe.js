@@ -65,7 +65,7 @@ const PAGE = `<title>Lootsmith test panel</title><body style="margin:0;backgroun
 <div id=drag style="-webkit-app-region:drag;height:40px;background:#123">Drag me</div><p id=out>Hover an item and press Ctrl+D</p>
 <button id=b style="width:200px;height:40px" onclick="this.textContent='clicked '+(window.c=(window.c||0)+1)">Click me</button><br><br>
 <input id=i style="width:300px;height:40px;font-size:20px" placeholder="Type a number, then Enter"
- onmousedown="document.title='type'" onkeydown="if(event.key==='Enter')document.title='done'">`;
+ onmousedown="document.title='type'" onkeydown="if(event.key==='Enter')document.title='done'"><script>for(const e of ['mousedown','click','keydown'])addEventListener(e,v=>console.log(e+' '+(v.key||v.target.id)),true)</script>`;
 function show(text) {
   panel.webContents.executeJavaScript(`document.getElementById('out').textContent=${JSON.stringify(text)}`);
   if (!panel.isVisible()) { const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea; panel.setBounds({ x: a.x + a.width - 464, y: a.y + 200, width: 440, height: 400 }); panel.showInactive(); }
@@ -83,10 +83,12 @@ function type(on) {
 app.whenReady().then(async () => {
   panel = new BrowserWindow({ width: 440, height: 400, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false, show: false, fullscreenable: false, backgroundColor: '#00000000' });
   panel.on('page-title-updated', (e, t) => { if (t === 'type') type(true); if (t === 'done') { type(false); panel.webContents.executeJavaScript(`document.title='x';i.value`).then(v => log('typed', { value: v })); } });
+  panel.webContents.on('console-message', e => log('page', { said: e.message }));
   await panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(PAGE));
   panelId = panel.getNativeWindowHandle().readUInt32LE(0);
   uIOhook.on('keyup', e => { if (e.keycode === K.D) { down = false; log('key let go'); } });
   uIOhook.on('keydown', e => { if (e.keycode === K.Escape && panel.isVisible()) { panel.hide(); log('hidden'); } });
+  uIOhook.on('mousedown', e => log('mouse', { x: e.x, y: e.y }));
   uIOhook.start(); connect(); log('ready', { platform: process.platform, scale: screen.getPrimaryDisplay().scaleFactor });
 });
 app.on('window-all-closed', () => {});

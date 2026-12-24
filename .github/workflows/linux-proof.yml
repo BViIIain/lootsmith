@@ -36,3 +36,35 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: basic-results, path: out, retention-days: 7 }
+  kde:
+    name: KDE desktop (Wayland, newest Wine)
+    needs: build
+    runs-on: ubuntu-24.04
+    container: { image: 'fedora:44', options: --privileged }
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: proof-files, path: p }
+      - run: dnf install -yq --setopt=install_weak_deps=False kwin plasma-workspace plasma-desktop spectacle xorg-x11-server-Xwayland wine-core xdotool xterm ImageMagick nodejs dbus-daemon fuse3 fuse-libs procps-ng nss atk at-spi2-atk gtk3 alsa-lib cups-libs libXt libXtst libXrandr mesa-dri-drivers mesa-libgbm mesa-libEGL dejavu-sans-fonts util-linux > /dev/null; rpm -q kwin plasma-workspace wine-core xorg-x11-server-Xwayland
+      - name: Test
+        run: |
+          useradd -m player; chmod +x p/*.AppImage; cp -r p /home/player/p; mkdir -p /run/user/1000 /home/player/.config
+          # xdotool stands in for the player's hands here, and KDE asks before any program may do that; the test program itself is still on its own
+          printf '[Xwayland]\nXwaylandEisNoPrompt=true\n[Windows]\nFocusStealingPreventionLevel=0\n' > /home/player/.config/kwinrc
+          chown -R player /home/player /run/user/1000; chmod 700 /run/user/1000
+          cat > /home/player/go.sh <<'S'
+          export XDG_RUNTIME_DIR=/run/user/1000 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 WINEDEBUG=-all KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 PROOF_NAME='KDE desktop' PROOF_OUT=/home/player/out PROOF_KDE=1
+          cd ~; mkdir -p out
+          cat > in.sh <<'I'
+          (plasmashell > out/plasmashell.txt 2>&1 &) ; wineboot -i > /dev/null 2>&1; wineserver -w; sleep 8
+          echo "DISPLAY=$DISPLAY WAYLAND_DISPLAY=$WAYLAND_DISPLAY"; env | sort > out/env.txt
+          node p/drive.js p/fakegame.exe "$HOME/p/Lootsmith-Linux-test.AppImage"; echo $? > out/code
+          I
+          dbus-run-session -- kwin_wayland --virtual --width 1920 --height 1080 --xwayland --exit-with-session "bash $HOME/in.sh" 2> out/kwin.txt
+          exit $(cat out/code)
+          S
+          code=0; timeout 600 runuser -u player -- bash /home/player/go.sh || code=$?
+          cp -r /home/player/out out; cat out/results.md >> $GITHUB_STEP_SUMMARY; tail -15 out/kwin.txt; exit $code
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: kde-results, path: out, retention-days: 7 }

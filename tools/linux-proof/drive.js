@@ -8,10 +8,14 @@ const x = (...a) => { try { return execFileSync('xdotool', a.map(String), { enco
 const probe = ev => fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map(JSON.parse).filter(e => !ev || e.ev === ev);
 const game = re => fs.readFileSync(GAME, 'utf8').split(/\r?\n/).filter(l => re.test(l));
 const until = async (f, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) { const v = f(); if (v) return v; } return null; };
-const shot = n => { try { execFileSync('import', ['-window', 'root', path.join(dir, n + '.png')], { timeout: 15000 }); } catch {} };
-const colour = (px, py) => { try { return execFileSync('import', ['-window', 'root', '-crop', `1x1+${px}+${py}`, '-depth', '8', 'txt:-'], { encoding: 'utf8', timeout: 15000 }).match(/#[0-9A-F]{6}/)?.[0]; } catch { return ''; } };
+// Under KDE's Wayland the X11 screen can't be photographed: its own screenshot program can
+const photo = f => execFileSync(...(process.env.PROOF_KDE ? ['spectacle', ['-b', '-n', '-f', '-o', f]] : ['import', ['-window', 'root', f]]), { timeout: 20000, stdio: 'ignore' });
+const shot = n => { try { photo(path.join(dir, n + '.png')); } catch {} };
+const colour = (px, py) => { try { return execFileSync(process.env.PROOF_KDE ? 'magick' : 'convert', [path.join(dir, 'panel.png'), '-crop', `1x1+${px}+${py}`, '-depth', '8', 'txt:-'], { encoding: 'utf8', timeout: 15000 }).match(/#[0-9A-F]{6}/)?.[0]; } catch (e) { return 'no picture: ' + e.message.slice(0, 80); } };
 const results = [], say = (name, ok, note = '') => { results.push({ name, ok, note: String(note) }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (note !== '' ? '  (' + note + ')' : '')); };
 const press = async () => { const was = probe('result').length; x('key', 'ctrl+d'); await until(() => probe('result').length > was, 3000); await sleep(250); };
+const at = () => x('getmouselocation', '--shell').replace(/\n/g, ' ');
+const click = async (px, py) => { x('mousemove', px, py); await sleep(150); x('mousedown', 1); await sleep(80); x('mouseup', 1); await sleep(700); };
 const focus = async name => { x('search', '--name', name, 'windowactivate'); await until(() => (probe('front').pop() || {}).title?.match(name), 4000); await sleep(500); };
 
 (async () => {
@@ -38,11 +42,12 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
   say('the panel is above the game', p && colour(p.x + 420, p.y + 380) === '#1C4F8A', p && colour(p.x + 420, p.y + 380));
   if (p) {
     const lost = game(/^focus lost/).length;
-    x('mousemove', p.x + 120, p.y + 135, 'click', 1); await sleep(700); shot('clicked');
+    const wid = at(); await click(p.x + 120, p.y + 145); shot('clicked');
+    say('clicks reach the panel', probe('page').some(e => e.said === 'click b'), wid + ' -> ' + at());
     say('clicking the panel leaves the keyboard with the game', game(/^focus lost/).length === lost); await press();
     say('a price check works after clicking the panel', game(/^asked/).length === 23);
     const keys = game(/^key /).length;
-    x('mousemove', p.x + 120, p.y + 195, 'click', 1); await sleep(700); x('type', '--delay', '60', '905'); await sleep(300); shot('typing'); x('key', 'Return');
+    await click(p.x + 120, p.y + 205); x('type', '--delay', '60', '905'); await sleep(300); shot('typing'); x('key', 'Return');
     const v = await until(() => probe('typed').pop(), 4000); await sleep(600);
     say('typing in the panel works', v?.value === '905', JSON.stringify(v?.value ?? null)); say('the game saw none of the typing', game(/^key /).length === keys, game(/^key /).length - keys);
     await press(); say('a price check works after typing', game(/^asked/).length === 24, game(/^asked/).length);
@@ -54,7 +59,7 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
   say('nothing under the mouse: no old item is shown', !e.item, e.text); x('key', 'F9'); await sleep(300);
   x('key', 'F10'); await sleep(300); await press(); e = probe('result').pop(); say('a copy that comes 0.9 seconds late still works', e.item, e.ms + ' ms'); x('key', 'F10'); await sleep(300);
 
-  kids.push(spawn('xterm', ['-T', 'Another window'], { stdio: 'ignore' })); await sleep(1500); await focus('^Another window$');
+  kids.push(spawn('xterm', ['-T', 'Another window', '-e', 'sleep', '600'], { stdio: 'ignore' })); await sleep(1500); await focus('^Another window$');
   const a = game(/^asked/).length; x('key', 'ctrl+d'); await sleep(1500); say('in another window the key does nothing', game(/^asked/).length === a && !/Path of Exile/.test(probe('front').pop().title), probe('front').pop().title);
   await focus('^Path of Exile 2$'); await press(); say('back in the game it works again', probe('result').pop().item); shot('end');
   x('key', 'Escape'); await sleep(500); say('Esc closes the panel', probe('hidden').length);
