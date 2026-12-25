@@ -2766,5 +2766,8 @@
   "It speaks English, Russian and Spanish so far. Vote for the next one, or add yours if it isn’t on the list.": "Пока он говорит по-английски, по-русски и по-испански. Проголосуйте за следующий язык или добавьте свой, если его нет в списке.",
   "Russian and Spanish are in beta. Found a translation mistake? Write to <1>hello@lootsmith.app</1>.": "Русская и испанская версии пока в бета-тестировании. Нашли ошибку в переводе? Напишите нам: <1>hello@lootsmith.app</1>.",
   "The game log was found, but no character in it yet. Log in to a character and level up once, then come back here. (Lootsmith can read the log in English, Russian or Spanish.)": "Журнал игры найден, но персонажей в нём пока нет. Зайдите в игру персонажем, получите один уровень и вернитесь сюда. (Lootsmith читает журнал на английском, русском и испанском языках.)",
+  "Join the Lootsmith Discord": "Присоединяйтесь к Lootsmith в Discord",
+  "Get help, report a bug, share an idea or hear about new versions.": "Получите помощь, сообщите об ошибке, поделитесь идеей или узнавайте о новых версиях.",
+  "Join on Discord": "Перейти в Discord",
   "ilvl": "ilvl"
 };
