@@ -16,7 +16,7 @@ let fgStarted = 0, server, main, overlay, afkWin, hook, fg, tray, quitting = fal
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const POE_TITLE = 'Path of Exile'; // the game window's title starts with this
 // Only these sites open in your browser from the app; everything else is blocked.
-const SAFE_LINK = /^mailto:hello@lootsmith\.app$|^https:\/\/((www\.pathofexile\.com|www\.poe2wiki\.net|poe2db\.tw)\/|lootsmith\.app\/(policy\.html|LICENSE\.txt|THIRD-PARTY-NOTICES\.txt)$|ko-fi\.com\/bvillain$|github\.com\/BViIIain\/lootsmith-releases\/issues\/new\?)/; // + Ko-fi and the feedback forms
+const SAFE_LINK = /^mailto:hello@lootsmith\.app$|^https:\/\/((www\.pathofexile\.com|www\.poe2wiki\.net|poe2db\.tw)\/|lootsmith\.app\/(policy\.html|LICENSE\.txt|THIRD-PARTY-NOTICES\.txt)$|ko-fi\.com\/bvillain$|discord\.gg\/6wYuYku87c$|github\.com\/BViIIain\/lootsmith-releases\/issues\/new\?)/; // + Ko-fi, our Discord and the feedback forms
 
 function guard(win) {
   win.webContents.setWindowOpenHandler(({ url }) => { const c = cardWindow(win, url); if (c) return c; if (SAFE_LINK.test(url)) shell.openExternal(url); return { action: 'deny' }; });
