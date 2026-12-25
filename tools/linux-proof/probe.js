@@ -33,7 +33,7 @@ async function watch() {
   const name = id ? await prop(id, atoms._NET_WM_NAME) : null, title = name ? name.toString('utf8') : '';
   if (id !== front.id || title !== front.title) log('front', { id, title });
   front = { id, title };
-  const real = title.startsWith('Path of Exile') && !/ [-—–] /.test(title), game = real || (id === panelId && !!gameId && panel.isVisible()); if (real) gameId = id; // the panel counts as in the game
+  const real = title.startsWith('Path of Exile') && !/ [-—–] /.test(title), game = real || (has && (!id || id === panelId)); if (real) gameId = id; // the panel with the keyboard counts as in the game
   if (game !== globalShortcut.isRegistered('Ctrl+D')) game ? log('key on', { ok: globalShortcut.register('Ctrl+D', check) }) : (globalShortcut.unregister('Ctrl+D'), log('key off'));
 }
 
@@ -43,7 +43,7 @@ async function check() {
   if (down || busy) return; // the key repeats while it is held: that is still one press
   down = busy = true; n++;
   try {
-    if (has) { keyboard(false); await sleep(60); } // the copy keys must reach the game
+    if (has) { typing = false; keyboard(false); for (let i = 0; i < 20 && front.id !== gameId; i++) { await sleep(25); await watch(); } await sleep(60); } // the copy keys must reach the game
     for (const k of [K.D, K.Ctrl, K.CtrlRight]) uIOhook.keyToggle(k, 'up');
     // Not emptied: KDE puts the old text back into an empty clipboard. A format that isn't text leaves no text to find.
     const mark = process.env.PROOF_MARK || 'custom';
@@ -66,14 +66,27 @@ async function check() {
 // ---------- the panel ----------
 // Wine holds the mouse while a game fills the only screen: clicks on the panel would land in the game. It lets go when the
 // game loses the keyboard, so the panel has the keyboard while the mouse is over it, and hands it back when the mouse leaves.
-function keyboard(on) { if (on === has) return; has = on; X.SetInputFocus(on ? panelId : gameId, 1); if (on) panel.webContents.focus(); log('keyboard', { to: on ? 'panel' : 'game' }); }
+function keyboard(on) {
+  if (on === has) return; has = on; panel.setFocusable(on); // a panel that can't have the keyboard throws its keys away
+  if (on) { X.SetInputFocus(panelId, 1); panel.webContents.focus(); } else if (!front.id || front.id === panelId) activate(gameId); // else the player already went to another window
+  log('keyboard', { to: on ? 'panel' : 'game' });
+}
+// Wine only takes the keyboard back when the window manager offers it, so the manager is asked, the way a taskbar does it.
+function activate(id) {
+  const b = Buffer.alloc(32); b[0] = 33; b[1] = 32; b.writeUInt32LE(id, 4); b.writeUInt32LE(atoms._NET_ACTIVE_WINDOW, 8); b.writeUInt32LE(2, 12);
+  X.SendEvent(root, 0, 0x180000, b);
+}
+// Linux can't move this kind of window by itself, so it follows the mouse until the button is let go.
+let drag = null;
+function startDrag() { const p = screen.getCursorScreenPoint(), b = panel.getBounds(); drag = { x: p.x - b.x, y: p.y - b.y, width: b.width, height: b.height }; follow(); }
+function follow() { if (!drag) return; const p = screen.getCursorScreenPoint(); panel.setBounds({ x: p.x - drag.x, y: p.y - drag.y, width: drag.width, height: drag.height }); setTimeout(follow, 16); }
 function hover() {
-  if (!X || !gameId || busy) return; if (!panel.isVisible()) return keyboard(false);
+  if (!X || !gameId || busy || drag) return; if (!panel.isVisible()) return keyboard(false);
   const p = screen.getCursorScreenPoint(), b = panel.getBounds(), over = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
-  if (over && !has) keyboard(true); if (!over && has && !typing) keyboard(false);
+  if (over && !has && front.id === gameId) keyboard(true); if (!over && has && !typing) keyboard(false);
 }
 const PAGE = `<title>Lootsmith test panel</title><body style="margin:0;background:#1c4f8a;color:#fff;font:16px sans-serif;border-radius:12px;height:100vh;box-sizing:border-box;padding:20px">
-<div id=drag style="-webkit-app-region:drag;height:40px;background:#123">Drag me</div><p id=out>Hover an item and press Ctrl+D</p>
+<div id=drag onmousedown="document.title='drag'" style="height:40px;background:#123">Drag me</div><p id=out>Hover an item and press Ctrl+D</p>
 <button id=b style="width:200px;height:40px" onclick="this.textContent='clicked '+(window.c=(window.c||0)+1)">Click me</button><br><br>
 <input id=i style="width:300px;height:40px;font-size:20px" placeholder="Type a number, then Enter"
  onmousedown="document.title='type'" onkeydown="if(event.key==='Enter')document.title='done'"><script>for(const e of ['mousedown','click','keydown'])addEventListener(e,v=>console.log(e+' '+(v.key||v.target.id)),true)</script>`;
@@ -90,13 +103,14 @@ function type(on) {
 }
 
 app.whenReady().then(async () => {
-  panel = new BrowserWindow({ ...{ hidden: { focusable: false }, normal: {}, notification: { type: 'notification' } }[process.env.PROOF_KIND || 'notification'], title: 'Lootsmith test panel', width: 440, height: 400, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, show: false, fullscreenable: false, backgroundColor: '#00000000' });
-  panel.on('page-title-updated', (e, t) => { if (t === 'type') type(true); if (t === 'done') { type(false); panel.webContents.executeJavaScript(`document.title='x';i.value`).then(v => log('typed', { value: v })); } });
+  panel = new BrowserWindow({ focusable: false, title: 'Lootsmith test panel', width: 440, height: 400, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, show: false, fullscreenable: false, backgroundColor: '#00000000' });
+  panel.on('page-title-updated', (e, t) => { if (t === 'type') type(true); if (t === 'drag') { startDrag(); panel.webContents.executeJavaScript(`document.title='x'`); } if (t === 'done') { type(false); panel.webContents.executeJavaScript(`document.title='x';i.value`).then(v => log('typed', { value: v })); } });
   panel.webContents.on('console-message', e => log('page', { said: e.message }));
   await panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(PAGE));
   panelId = panel.getNativeWindowHandle().readUInt32LE(0);
   uIOhook.on('keyup', e => { if (e.keycode === K.D) { down = false; log('key let go'); } });
   uIOhook.on('keydown', e => { if (e.keycode === K.Escape && panel.isVisible()) { panel.hide(); log('hidden'); } });
+  uIOhook.on('mouseup', () => { drag = null; });
   uIOhook.on('mousedown', e => log('mouse', { x: e.x, y: e.y }));
   setInterval(hover, 50); uIOhook.start(); connect(); log('ready', { panelId, platform: process.platform, scale: screen.getPrimaryDisplay().scaleFactor });
 });

@@ -10,10 +10,12 @@ const game = re => fs.readFileSync(GAME, 'utf8').split(/\r?\n/).filter(l => re.t
 const until = async (f, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) { const v = f(); if (v) return v; } return null; };
 // Under KDE's Wayland the X11 screen can't be photographed: its own screenshot program can
 const photo = f => execFileSync(...(process.env.PROOF_KDE ? ['spectacle', ['-b', '-n', '-f', '-o', f]] : ['import', ['-window', 'root', f]]), { timeout: 20000, stdio: 'ignore' });
-const shot = n => { try { photo(path.join(dir, n + '.png')); } catch {} };
+const shot = n => { if (process.env.PROOF_KDE && n !== 'panel') return; try { photo(path.join(dir, n + '.png')); } catch {} };
 const colour = (px, py) => { try { return execFileSync(process.env.PROOF_KDE ? 'magick' : 'convert', [path.join(dir, 'panel.png'), '-crop', `1x1+${px}+${py}`, '-depth', '8', 'txt:-'], { encoding: 'utf8', timeout: 15000 }).match(/#[0-9A-F]{6}/)?.[0]; } catch (e) { return 'no picture: ' + e.message.slice(0, 80); } };
+const asks = () => game(/^asked/).length;
 const results = [], say = (name, ok, note = '') => { results.push({ name, ok, note: String(note) }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (note !== '' ? '  (' + note + ')' : '')); };
 const press = async () => { const was = probe('result').length; x('key', 'ctrl+d'); await until(() => probe('result').length > was, 3000); await sleep(250); };
+const once = async () => { const a = asks(); await press(); return asks() === a + 1 && !!probe('result').pop().item; }; // one press, one copy, one item
 const at = () => x('getmouselocation', '--shell').replace(/\n/g, ' ');
 const click = async (px, py) => { x('mousemove', px - 5, py); await sleep(80); x('mousemove', px, py); await sleep(150); x('mousedown', 1); await sleep(80); x('mouseup', 1); await sleep(700); };
 const focus = async name => { x('search', '--name', name, 'windowactivate'); await until(() => (probe('front').pop() || {}).title?.match(name), 4000); await sleep(500); };
@@ -39,19 +41,19 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
   await press(); say('the next press works after holding', game(/^asked/).length === 22);
 
   say('opening the panel leaves the keyboard with the game', game(/^focus/).pop() === 'focus');
-  const p = probe('panel').pop(); shot('panel');
-  say('the panel is above the game', p && colour(p.x + 420, p.y + 380) === '#1C4F8A', p && colour(p.x + 420, p.y + 380));
+  const p = probe('panel').pop();
   if (p) {
     const lost = game(/^focus lost/).length;
     const wid = at(); await click(p.x + 120, p.y + 145); shot('clicked');
     say('clicks reach the panel', probe('page').some(e => e.said === 'click b'), `panel is ${probe('ready').pop().panelId}, under the mouse ${at()}, the game got ${game(/^click/).length}`);
-    x('mousemove', 300, 300); await sleep(500); say('the game has the keyboard again when the mouse leaves', game(/^focus/).pop() === 'focus', `${game(/^focus lost/).length - lost} switches`); await press();
-    say('a price check works after clicking the panel', game(/^asked/).length === 23);
+    x('mousemove', 300, 300); await sleep(500); say('the game has the keyboard again when the mouse leaves', game(/^focus/).pop() === 'focus', `${game(/^focus lost/).length - lost} switches`);
+    say('a price check works after clicking the panel', await once());
     const keys = game(/^key /).length;
     await click(p.x + 120, p.y + 205); x('type', '--delay', '60', '905'); await sleep(300); shot('typing'); x('key', 'Return');
     x('mousemove', 300, 300); const v = await until(() => probe('typed').pop(), 4000); await sleep(600);
     say('typing in the panel works', v?.value === '905', JSON.stringify(v?.value ?? null)); say('the game saw none of the typing', game(/^key /).length === keys, game(/^key /).length - keys);
-    await press(); say('a price check works after typing', game(/^asked/).length === 24, game(/^asked/).length);
+    say('a price check works after typing', await once());
+    await click(p.x + 120, p.y + 205); x('mousemove', 300, 300); await sleep(500); say('a price check works with the number box still open', await once());
     x('mousemove', p.x + 120, p.y + 40, 'mousedown', 1); await sleep(150); x('mousemove', p.x + 20, p.y + 90); await sleep(150); x('mousemove', p.x - 180, p.y + 140); await sleep(300); x('mouseup', 1); await sleep(500); x('mousemove', 300, 300); await sleep(300); await press();
     const q = probe('panel').pop(); say('the panel can be dragged', Math.abs(q.x - (p.x - 300)) < 40, `moved ${q.x - p.x}, ${q.y - p.y}`); shot('dragged');
   }
@@ -65,6 +67,8 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
   await focus('^Path of Exile 2$'); await press(); say('back in the game it works again', probe('result').pop().item); shot('end');
   x('key', 'Escape'); await sleep(500); say('Esc closes the panel', probe('hidden').length);
   say('no crashes', !probe('crash').length && !probe('check failed').length, [...probe('crash'), ...probe('check failed'), ...probe('x11 error')].map(e => e.error).join(' ').slice(0, 300));
+  // last, because a photo can bring the KDE test desktop down
+  await press(); const z = probe('panel').pop(); shot('panel'); const c1 = colour(z.x + 420, z.y + 380); say('the panel is above the game', c1 === '#1C4F8A', c1);
 
   const bad = results.filter(r => !r.ok).length, md = [`## ${process.env.PROOF_NAME || 'Linux test'}: ${results.length - bad} of ${results.length} passed`, '', '| | Check | Note |', '|---|---|---|', ...results.map(r => `| ${r.ok ? '✅' : '❌'} | ${r.name} | ${r.note.replace(/\|/g, '/')} |`), ''].join('\n');
   fs.writeFileSync(path.join(dir, 'results.md'), md); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);

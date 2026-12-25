@@ -21,9 +21,8 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: proof-files, path: "tools/linux-proof/dist/*.AppImage\ntools/linux-proof/dist/fakegame.exe\ntools/linux-proof/dist/drive.js", if-no-files-found: error, retention-days: 7 }
   basic:
-    name: Basic desktop, ${{ matrix.kind }} window
+    name: Basic desktop
     needs: build
-    strategy: { fail-fast: false, matrix: { kind: [hidden, normal, notification] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -32,15 +31,14 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends wine wine64 xvfb openbox xdotool xterm imagemagick x11-utils dbus-x11
       - run: chmod +x p/*.AppImage && WINEDEBUG=-all wineboot -i && wineserver -w && wine --version
       - name: Test
-        env: { WINEDEBUG: '-all', WINEDLLOVERRIDES: 'mscoree,mshtml=', PROOF_NAME: 'Basic desktop, ${{ matrix.kind }} window', PROOF_KIND: '${{ matrix.kind }}' }
+        env: { WINEDEBUG: '-all', WINEDLLOVERRIDES: 'mscoree,mshtml=', PROOF_NAME: 'Basic desktop' }
         run: xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- bash -c 'openbox & sleep 2; node p/drive.js p/fakegame.exe "$PWD/p/Lootsmith-Linux-test.AppImage"'
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: "basic-${{ matrix.kind }}", path: out, retention-days: 7 }
+        with: { name: basic, path: out, retention-days: 7 }
   kde:
-    name: KDE desktop, ${{ matrix.kind }} window
+    name: KDE desktop
     needs: build
-    strategy: { fail-fast: false, matrix: { kind: [hidden, normal, notification] } }
     runs-on: ubuntu-24.04
     container: { image: 'fedora:44', options: --privileged }
     timeout-minutes: 20
@@ -55,19 +53,20 @@ jobs:
           printf '[Xwayland]\nXwaylandEisNoPrompt=true\n[Windows]\nFocusStealingPreventionLevel=0\n' > /home/player/.config/kwinrc
           chown -R player /home/player /run/user/1000; chmod 700 /run/user/1000
           cat > /home/player/go.sh <<'S'
-          export XDG_RUNTIME_DIR=/run/user/1000 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 WINEDEBUG=err+all WINEDLLOVERRIDES=mscoree,mshtml= KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 PROOF_NAME='KDE desktop, ${{ matrix.kind }} window' PROOF_KIND=${{ matrix.kind }} PROOF_OUT=/home/player/out PROOF_KDE=1
+          export XDG_RUNTIME_DIR=/run/user/1000 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 WINEDEBUG=err+all WINEDLLOVERRIDES=mscoree,mshtml= KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 PROOF_NAME='KDE desktop' PROOF_OUT=/home/player/out PROOF_KDE=1
           cd ~; mkdir -p out
+          time timeout 150 wine wineboot -i > out/wineboot.txt 2>&1; timeout 30 wineserver -w; ls .wine
           cat > in.sh <<'I'
           for i in $(seq 50); do ls /tmp/.X11-unix/X* > /dev/null 2>&1 && break; sleep 0.2; done; ls /tmp/.X11-unix; export DISPLAY=${DISPLAY:-:0}
-          (plasmashell > out/plasmashell.txt 2>&1 &) ; time timeout 120 wineboot -i > out/wineboot.txt 2>&1; ps axfww -o pid,etime,args > out/after-wineboot.txt; timeout 30 wineserver -w; sleep 8
+          (plasmashell > out/plasmashell.txt 2>&1 &) ; sleep 6
           echo "DISPLAY=$DISPLAY WAYLAND_DISPLAY=$WAYLAND_DISPLAY"; env | sort > out/env.txt
           node p/drive.js p/fakegame.exe "$HOME/p/Lootsmith-Linux-test.AppImage"; echo $? > out/code
           I
           dbus-run-session -- kwin_wayland --virtual --width 1920 --height 1080 --xwayland --exit-with-session "bash $HOME/in.sh" 2> out/kwin.txt
-          exit $(cat out/code)
+          echo "desktop ended: $?"; exit $(cat out/code || echo 1)
           S
           code=0; timeout 600 runuser -u player -- bash /home/player/go.sh || code=$?
           cp -r /home/player/out out; cat out/results.md >> $GITHUB_STEP_SUMMARY; tail -15 out/kwin.txt; exit $code
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: "kde-${{ matrix.kind }}", path: out, retention-days: 7 }
+        with: { name: kde, path: out, retention-days: 7 }
