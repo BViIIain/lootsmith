@@ -116,7 +116,16 @@
   @media (max-width:820px) {
     .wrap { padding:0 20px; } .hero { display:block; } .say { width:auto; padding:16px 0 8px; } .ground { position:relative; inset:auto; height:410px; margin:0 -20px; overflow:hidden; } .flip { bottom:14px; left:50%; flex-direction:column; gap:6px; }
     .drop { font-size:13px; } .on .drop:not(.junk) { font-size:16px; padding:4px 12px; } .steps { grid-template-columns:1fr; } header .win { display:none; } #browser-or-app, #features, #app, #console, #download, #language { padding:52px 0; } }
-  @media (max-width:560px) { .tools { grid-template-columns:1fr; } .ctas .btn { width:100%; } header .name { font-size:23px; } header .btn { display:none; } }
+  @media (max-width:560px) { .ctas .btn { width:100%; } header .name { font-size:23px; } header .btn { display:none; } }
+  @media (max-width:640px) {
+    header.wrap { padding-top:12px; padding-bottom:12px; } h1 { font-size:36px; } .sub { font-size:18px; margin-bottom:22px; } .lede { font-size:19px; margin-bottom:22px; } .ground { height:360px; }
+    #browser-or-app, #features, #app, #console, #download, #language { padding:40px 0; }
+    /* the long rows of cards are swiped sideways, with the next card peeping in */
+    .ways, .pair { display:flex; gap:14px; margin:0 -20px; padding:0 20px 10px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:0 20px; } .ways > *, .pair > * { flex:0 0 84%; scroll-snap-align:start; } .pair { margin-bottom:28px; }
+    .way { padding:24px 20px 20px; } .lead { margin-bottom:36px; } .row { margin-top:40px; } .lead h3, .row h3 { font-size:26px; }
+    .tools { grid-template-columns:repeat(2, 1fr); gap:10px; border:0; } .tools a { padding:14px; border:1px solid var(--line); border-radius:12px; background:#ffffff08; } .tools h3 { font-size:19px; margin-bottom:4px; } .tools p { font-size:15.5px; line-height:1.4; }
+    .steps { gap:20px; } .steps li { display:grid; grid-template-columns:44px 1fr; } .steps li::before { grid-row:1 / 3; font-size:38px; margin:0; } .steps h3 { margin-bottom:2px; } section .btn { width:100%; }
+    footer a { display:inline-block; padding:4px 0; } }
   @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } .drop, .drop i { transition:none; } }
 </style>
 </head>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Lootsmith</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--TOKEN--><!--LANG-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -308,6 +308,7 @@
   #updLight { display:flex; align-items:center; justify-content:center; gap:7px; padding:2px 8px; font-size:12px; line-height:1.3; white-space:nowrap;
     color:var(--ash); background:none; border:1px solid transparent; box-shadow:none; }
   html.web [data-desk] { display:none !important; }
+  .dbody .hint a { color:var(--gold); }
   /* website: a slim bar back to the homepage, "App" badges on what only the desktop app does, and the Character teaser */
   .constep { padding-left:22px; margin:14px 0; } .constep li { margin-bottom:12px; } .constep p { margin:4px 0 0; } .constep a { color:var(--gold); } @media (max-width:640px) { .webbar:not(.beta) span { flex:1 1 0; min-width:0; height:0; overflow:hidden; visibility:hidden; } .webbar a { white-space:nowrap; } } #conDone { margin-left:8px; color:#8fd18a; }
   .webbar { display:flex; align-items:center; gap:16px; padding:6px 22px; background:#0f0b09; border-bottom:1px solid var(--line); font-size:14px; }
@@ -686,6 +687,35 @@
     #cats, #area-filter #cats { width:auto; max-height:180px; border-right:0; border-bottom:1px solid var(--bronze-dim); }
     .cards { grid-template-columns:1fr; }
   }
+  /* The website on a phone: the whole page scrolls (no boxes inside boxes), the four sections sit at the bottom under your thumb */
+  @media (max-width:820px), (max-height:500px) {
+    html.web, html.web body { height:auto; } html.web body { min-height:100vh; min-height:100dvh; padding-bottom:calc(58px + env(safe-area-inset-bottom)); }
+    html.web body::before { content:''; position:fixed; inset:0; z-index:-1; background:inherit; }
+    html.web :is(.board, .mlist, .gview, #looks, .finder .chips) { overflow:visible; max-height:none; } html.web :is(.area, .view, .mview, .board, .mlist, .gview) { flex:none; } html.web #guide-sim.on { height:auto; min-height:0; }
+    html.web :is(input, select, textarea) { font-size:16px !important; } /* smaller, and iPhones zoom in on every tap */
+    html.web .webbar { padding:4px 16px; } html.web .webbar .getapp { display:none; } html.web .webbar a { padding:5px 0; }
+    html.web header { z-index:20; padding-top:8px; padding-bottom:8px; } html.web .brand { margin-right:auto; } html.web #updLight { display:none; } html.web .hbtn, html.web .hdr-btn { min-width:40px; min-height:40px; justify-content:center; }
+    html.web nav.areas { position:fixed; inset:auto 0 0; z-index:20; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:0; margin:0; padding-bottom:env(safe-area-inset-bottom); background:#17110ef7; border-top:1px solid var(--line); }
+    html.web nav.areas button { flex-direction:column; justify-content:center; gap:3px; min-height:57px; min-width:0; padding:6px 1px; border:0; border-top:2px solid transparent; font-size:13px; text-align:center; } html.web nav.areas button[aria-selected=true] { border-top-color:#e0843f; background:#ffffff0a; }
+    html.web nav.areas svg { display:block !important; width:21px; height:21px; } html.web [data-area=character]::before { top:5px; right:8px; transform:none; }
+    html.web .toolbar { padding-top:12px; } html.web nav.sub { flex:1 0 100%; } html.web nav.sub button { flex:1; min-height:40px; font-size:15.5px; } html.web #area-filter .toolbar > button { flex:1 1 auto; min-height:44px; }
+    html.web #seg { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); width:100%; } html.web #seg button { min-height:38px; padding:4px 2px; font-size:14px; } html.web #strip .srowline > select, html.web #optToggle { flex:1 1 auto; min-height:42px; margin:0; }
+    html.web #modebar > * { margin-left:0 !important; } html.web #priceIn { display:flex; width:100%; } html.web #priceIn button { flex:1 1 auto; min-height:38px; padding:4px 5px; font-size:14px; } html.web #priceIn img { display:none; } html.web #mRefresh { display:none; }
+    html.web :is(#cats, #mcats) { position:sticky; top:0; z-index:5; max-height:none; padding:8px 0; overflow:visible; background:#17110ef7; } html.web #cats > .hint { display:none; } html.web #mcats input { width:calc(100% - 32px); margin:0 16px 8px; min-height:42px; }
+    html.web :is(#catlist, #mcatlist) { display:flex; gap:6px; overflow-x:auto; padding:0 16px; scrollbar-width:none; } html.web .mgroup { display:none; }
+    html.web :is(#catlist, #mcatlist) button { flex:none; width:auto; gap:7px; min-height:40px; padding:6px 12px; background:#ffffff0d; } html.web :is(#catlist, #mcatlist) button.on { background:var(--pick); }
+    html.web .board, html.web #looks { padding:14px 16px 28px; } html.web .finder input { flex:1 1 100%; min-height:42px; }
+    html.web .mlist { display:block; padding:14px 12px 28px; } html.web .mlist table { width:100%; min-width:0; } html.web .mlist th { top:0; position:static; } html.web .mlist td.nm { min-width:0; overflow-wrap:anywhere; } html.web .mlist :is(td, th) { padding:6px 8px; } html.web .mlist :is(.bell, td.vol, th[data-sort=vol], td.nm .lk) { display:none; } html.web .mlist td.trend svg { width:56px; margin-right:0; } html.web #mLeague { flex:1 0 100%; text-align:left; }
+    html.web .gtabs { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; width:100%; margin:0; } html.web .gtabs button { white-space:normal; min-height:42px; padding:4px 6px; font-size:14px; line-height:1.15; text-align:center; justify-content:center; } html.web .gtabs button:not([aria-selected=true]) { background:#ffffff0d; }
+    html.web #area-guides:has(#guide-sim.on) .cs-mode { width:100%; margin:0; } html.web .cs-mode button { flex:1; min-height:42px; padding:4px 6px; }
+    html.web .guide { padding:16px 16px 32px; } html.web .guide .gintro { font-size:15px; } html.web .gctl { position:static; margin:0 -16px; padding:8px 16px; } html.web .gctl input[type=search] { flex:1 1 100%; max-width:none; min-height:42px; } html.web .gsort button { min-height:36px; padding:4px 12px; font-size:14px; }
+    /* the simulator: what you tapped keeps its button (or why it can't be used) in reach, above the bottom bar */
+    html.web #guide-sim { padding:12px 16px 24px; } html.web .cs:not(.od) { display:flex; flex-direction:column; align-items:stretch; gap:10px; } html.web .cs:not(.od) :is(.cs-r, #simOdds) { display:contents; } html.web .gd :is(.cs-r > section, #simOdds > *), html.web .cs:not(.od, .gd) .cs-it { order:-1; }
+    html.web .cs:not(.od) :is(.cs-tap, .cs-put, .cs-why) { position:sticky; top:8px; bottom:calc(66px + env(safe-area-inset-bottom)); z-index:6; margin:4px 0; padding:11px 14px; border:1px solid #e0843f; border-radius:10px; background:#4a2a18; color:#fff3dc; font-size:15px; text-align:center; box-shadow:0 6px 18px #000a; } html.web .cs:not(.od) .cs-why { border-color:#ffffff26; background:#241d19; }
+    html.web #dlgMenu p > button { width:100%; min-height:44px; margin:3px 0; }
+    html.web dialog.drawer { width:100vw; height:100dvh; max-height:100dvh; } html.web .srow:has(input[type=text], select) { flex-wrap:wrap; gap:10px; } html.web .srow > div:first-child:has(+ :is(input[type=text], select)) { flex:1 0 100%; } html.web .srow :is(input[type=text], select) { width:100%; min-height:42px; } html.web .dx { width:44px; height:44px; }
+    html.web #toast { bottom:calc(72px + env(safe-area-inset-bottom)); max-width:92%; }
+  }
   @media (prefers-reduced-motion:reduce) { #game .dot.live { animation:none; } * { transition:none !important; } }
 </style>
 </head>
@@ -922,7 +952,7 @@
   </div>
   <div class="guide" id="guide-sim" role="tabpanel" aria-label="Crafting simulator">
     <h2>Crafting simulator</h2>
-    <p class="hint gintro">Drag a currency onto the item, just like in game. The prices are real; the item isn't.</p>
+    <p class="hint gintro">Drag a currency onto the item, just like in game, or tap it on a phone. The prices are real; the item isn't.</p>
     <div id="simBody"></div>
   </div>
 </div>
@@ -2055,7 +2085,7 @@ function gdPanel(p) {
   const a = gdNow, art = n => { const src = simPrices()[n]?.icon || db.artOf(n); return src ? `<img src="${esc(src)}" alt="">` : '<span></span>'; }, name = simCur, back = '<div class="gd-act"><button data-sim="step">Back to the step</button></div>';
   if (name && name !== a.name && !a.omens.includes(name)) {
     const op = Craft.tool(p, name)?.op, t = Craft.TOOLS[name], notes = Craft.OMENS[name] && simNotes(name), info = GD_INFO[op], why = simWhy(p, name), adds = op === 'up' && p.craft.made[name].at[p.bases[sim.item.base][0]];
-    el.innerHTML = `<div class="cs-head">${art(name)}<b>${esc(name)}</b></div>${notes ? `<ul class="cs-how">${notes.how.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : info ? `<dl class="gd-info"><dt>What it does</dt><dd>${info[0]}${t?.min && op !== 'bone' ? ` This version only adds modifiers of level ${t.min} or higher, so the weakest tiers are skipped.` : ''}</dd>${adds ? `<dt>On this item</dt><dd>${adds.map(n => `<span class="${p.mods[n][0]}">${oneLine(p.mods[n][5])}</span>`).join('<br>or ')}</dd>` : ''}<dt>What it doesn’t do</dt><dd>${info[1]}</dd><dt>When to use it</dt><dd>${info[2]}</dd></dl>` : ''}${why ? `<p class="hint cs-why" style="margin-top:9px">Not right now: ${esc(why[0].toLowerCase() + why.slice(1))}.</p>` : `<button class="cs-tap" data-sim="use">${!Craft.OMENS[name] ? 'Use it' : sim.omens.includes(name) ? 'Take it out of its box' : 'Put it in a box'}</button>`}${back}`; return;
+    el.innerHTML = `<div class="cs-head">${art(name)}<b>${esc(name)}</b></div>${notes ? `<ul class="cs-how">${notes.how.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : info ? `<dl class="gd-info"><dt>What it does</dt><dd>${info[0]}${t?.min && op !== 'bone' ? ` This version only adds modifiers of level ${t.min} or higher, so the weakest tiers are skipped.` : ''}</dd>${adds ? `<dt>On this item</dt><dd>${adds.map(n => `<span class="${p.mods[n][0]}">${oneLine(p.mods[n][5])}</span>`).join('<br>or ')}</dd>` : ''}<dt>What it doesn’t do</dt><dd>${info[1]}</dd><dt>When to use it</dt><dd>${info[2]}</dd></dl>` : ''}${why ? `<p class="hint cs-why" style="margin-top:9px">Not right now: ${esc(why[0].toLowerCase() + why.slice(1))}.</p>` : `<button class="cs-tap" data-sim="use">${!Craft.OMENS[name] ? `<span>Use it</span> <b>${esc(name)}</b>` : sim.omens.includes(name) ? 'Take it out of its box' : 'Put it in a box'}</button>`}${back}`; return;
   }
   const go = a.name ? 'Use it for me' : { fresh: 'Take a new white base', pick: 'Pick another item', reveal: 'Reveal it', reforge: 'Reforge it', choose: 'Take the glowing one' }[a.action], op = Craft.tool(p, a.name)?.op, keep = a.name ? gdKeep(p, a.name) : [], extra = a.name ? sim.omens.filter(o => Craft.OMENS[o].on === op && !a.omens.includes(o) && !keep.includes(o)) : [];
   el.innerHTML = `<div class="cs-head">${a.name ? art(a.name) : '<span></span>'}<div><b>Step ${a.at + 1}: ${esc(a.title)}</b>${a.name ? `<br><small>Use ${/^[AEIO]/.test(a.name) ? 'an' : 'a'} ${esc(a.name)}${a.omens.length ? ' with ' + esc(a.omens.join(' and ')) : ''}</small>` : ''}</div></div><p class="gd-say">${esc(a.say)}</p>${keep.length ? `<p class="hint">It also uses the ${esc(keep.join(' and '))} from your box.</p>` : ''}${extra.length ? `<p class="hint cs-why">Take ${esc(extra.join(' and '))} out of its box first. It would change what this orb does.</p>` : ''}
@@ -2286,7 +2316,7 @@ async function renderSim(done) {
     const boxes = Array.from({ length: Math.max(gdMode ? 2 : 4, sim.omens.length + sim.omens.length % 2) }, (x, i) => sim.omens[i]);
     mid = `<div class="cs-top"><div class="cs-obs"><small>Omens</small>${boxes.map(o => o ? `<div class="cs-ob full" data-box="${esc(o)}"><button class="cs-t" data-cur="${esc(o)}" aria-label="${esc(o)}" title="${esc(o)}">${priced[o]?.icon || db.artOf(o) ? `<img src="${esc(priced[o]?.icon || db.artOf(o))}" alt="" draggable="false">` : esc(o.slice(8, 14))}</button><button class="cs-x" data-unomen="${esc(o)}" aria-label="Take out ${esc(o)}">×</button></div>` : '<div class="cs-ob" title="Drag an omen here"></div>').join('')}</div><div class="cs-mid">${simArt(it.base)}<h3 class="${it.rarity}">${it.rarity === 'Normal' ? '' : it.rarity + ' '}${esc(it.base)}</h3><small>item level ${it.ilvl}${it.quality ? `, quality ${it.quality.pct}%${it.quality.tag ? ` (${it.quality.tag})` : ''}` : ''}${it.seed != null ? ', foresees the next currency' : ''}</small></div></div>
       ${it.gone ? '<p class="red">The item was destroyed. Undo brings it back.</p>' : `<ul>${(it.enchants || []).map(e => li('ench' + is(e.text), 'E', 'Enchantment', oneLine(e.text), e.from ? Craft.ranges(e.from) : '')).join('')}${(it.sockets || []).map(s => li(s ? 'sock' + is(s.text) : 'free', '◇', s ? esc(s.name) : 'Empty socket', s ? oneLine(s.text) : 'empty socket')).join('')}${it.implicits.map(m => li('', 'I', 'Implicit: every item of this base has it', oneLine(m.text), m.from ? Craft.ranges(m.from) : '')).join('')}${side('P')}${side('S')}</ul>
-      ${gdMode && it.mods.some(m => !m.hidden) ? '<p class="hint" style="margin:8px 0 0;font-size:12px">✓ most builds want it, ✗ depends on your build. Click to change it.</p>' : ''}${it.rarity === 'Normal' && !it.locked && !gdMode ? '<p class="hint" style="margin:12px 0 0">A plain white item. Drag an Orb of Transmutation or an Orb of Alchemy here to start.</p>' : ''}${it.locked ? `<p class="red">${esc(it.twice ? 'Twice Corrupted' : it.locked)}</p>` : ''}${well}`}
+      ${gdMode && it.mods.some(m => !m.hidden) ? '<p class="hint" style="margin:8px 0 0;font-size:12px">✓ most builds want it, ✗ depends on your build. Click to change it.</p>' : ''}${it.rarity === 'Normal' && !it.locked && !gdMode ? '<p class="hint" style="margin:12px 0 0">A plain white item. Start with an Orb of Transmutation or an Orb of Alchemy.</p>' : ''}${it.locked ? `<p class="red">${esc(it.twice ? 'Twice Corrupted' : it.locked)}</p>` : ''}${well}`}
       <div class="cs-act"><button data-sim="undo" ${sim.log.length ? '' : 'disabled'}>Undo</button><button data-sim="again" ${sim.log.length ? '' : 'disabled'}>Start again</button><button data-sim="pick">Change item</button><button data-sim="save" title="Keep this craft with its steps, to open again later">Save</button><button data-sim="sound" aria-pressed="${!simQuiet()}">Sound ${simQuiet() ? 'off' : 'on'}</button></div>`;
   }
   const log = sim && !simPick ? sim.log : [], names = simUsed(log), sum = names.reduce((n, x) => n + (priced[x]?.ex || 0), 0), missing = names.filter(n => priced[n]?.ex == null).length;
@@ -2314,7 +2344,7 @@ function simOdds(p) {
     const { list: high, guess, rough, note } = Craft.chances(p, it, name, sim.omens, simAt), max = high[0]?.p || 1, known = high[0]?.p != null, uneven = known && high.length > 1 && high.at(-1).p < max - 1e-9, list = simUp ? high.slice().reverse() : high, pct = v => (v < 0.1 ? 'under 0.1' : v < 10 ? v.toFixed(1) : Math.round(v)) + '%';
     if (it.seed != null && t.op !== 'mark') { const r = Craft.use(p, it, name, sim.omens); more += `<div class="cs-see"><b>Foreseen:</b> ${[...r.removed.map(m => '− ' + oneLine(m.text)), ...r.added.map(m => '+ ' + oneLine(m.text).replace(/^\+/, '')), ...(r.note ? [esc(r.note)] : [])].join('<br>')}</div>`; }
     const say = { annul: 'It removes one of these. You can’t choose which.', chaos: 'First it removes a modifier, then it adds one of these.', alch: 'The chance that each one is on the finished item.', fracture: 'It locks one of these.', up: 'It adds this.', swap: 'It adds this, in place of a random modifier.', emotion: 'It adds this, in place of a random modifier.', flux: 'One resistance turns into one of these.', infuse: 'One of these happens.', mark: list.length ? 'It could become one of these.' : 'Click the modifier you want to replace.', vaal: 'One of these happens.', architect: 'One of these happens.', bone: 'It adds a hidden modifier.', augment: 'In this item:' }[t.op] || (list.length ? 'What it can add, at any tier.' : '');
-    more += `${t.op === 'mark' ? '' : '<button class="cs-tap" data-sim="use">Use it</button>'}${say ? `<p class="hint">${say}</p>` : ''}${guess ? GUESS : rough ? ROUGH : ''}${note ? `<p class="hint">${esc(note)}</p>` : ''}
+    more += `${t.op === 'mark' ? '' : `<button class="cs-tap" data-sim="use"><span>Use it</span> <b>${esc(name)}</b></button>`}${say ? `<p class="hint">${say}</p>` : ''}${guess ? GUESS : rough ? ROUGH : ''}${note ? `<p class="hint">${esc(note)}</p>` : ''}
       ${uneven ? `<div class="cs-sort"><span>Modifier</span><button data-sim="sort" title="Click to turn the list around">${simUp ? 'Lowest first ▲' : 'Highest first ▼'}</button></div>` : ''}<ul class="cs-odds${simAll ? ' all' : ''}">${list.slice(0, simAll ? 999 : 7).map(v => `<li${uneven ? ` style="--w:${v.p / max * 100}%; --k:${v.slot === 'S' ? '#5fa65c26' : '#c9a64026'}"` : ''}><span class="${v.slot}">${simName(v.text)}</span>${known && list.length > 1 ? `<b>${pct(v.p)}</b>` : ''}</li>`).join('')}</ul>${list.length > 7 ? `<button class="cs-more" data-sim="all">${simAll ? 'Show fewer' : `Show all ${list.length}`}</button>` : ''}`;
   }
   el.innerHTML = `<div class="cs-head">${icon ? `<img src="${esc(icon)}" alt="">` : '<span></span>'}<b>${esc(name)}</b><span class="px">${x?.ex != null ? priceHtml(x.ex) : ''}</span></div>${does || min ? `<p class="hint">${esc(does.replace(/\s+/g, ' '))}${does ? '. ' : ''}${esc(min)}</p>` : ''}${om.length ? `<p class="hint S">With ${esc(om.join(' and '))}.</p>` : ''}${omen || why ? more : ''}${notes ? `<ul class="cs-how">${notes.how.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="hint"><b>Where it drops:</b> ${esc(notes.from)}</p>` : ''}${omen || why ? '' : more}${simOwn(p, name)}`;
@@ -2691,6 +2721,8 @@ document.addEventListener('keydown', async e => {
 }, true);
 
 // ---------- tabs, header ----------
+// The website on a phone scrolls as one page: another section or list starts at its top
+if (WEB) document.addEventListener('click', e => { const b = e.target.closest('nav.areas button, nav.sub button, .gtabs button, [data-cat], [data-mcat]'); if (!b || document.documentElement.scrollHeight <= innerHeight) return; const list = b.closest('#cats, #mcats'); scrollTo(0, list ? Math.min(scrollY, list.parentElement.getBoundingClientRect().top + scrollY) : 0); }, true);
 $$('nav.areas [data-area]').forEach(b => b.onclick = () => {
   $$('nav.areas [data-area]').forEach(x => x.setAttribute('aria-selected', x === b)); $$('.area').forEach(a => a.classList.toggle('on', a.id === 'area-' + b.dataset.area));
   if (b.dataset.area === 'character') renderCharacter(); else if (b.dataset.area === 'market') renderMarket(); else if (b.dataset.area === 'guides') renderGuides(); else if ($('#looks').classList.contains('on')) renderLooks(); else renderBoard();
