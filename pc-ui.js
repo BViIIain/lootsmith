@@ -198,7 +198,8 @@
     /* the item's base numbers kept small, two to a line, so the modifiers below stand out */
     .pc-base .pc-r { gap:6px; padding:2px 7px 2px 9px; font-size:12.5px; }
     .pc-base .pc-bx { width:34px; padding:2px 0; font-size:11.5px; }
-    .pc-base .tx { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pc-pair .pc-bx { width:30px; }
+    .pc-base .tx { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pc-pair .pc-bx { width:30px; } .pc-pair .tx { white-space:normal; }
+    .pc-grid.way .tx { white-space:normal; } /* long names go on a second line, or their number is cut off */
     .pc-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); }
     .pc-grid .pc-r + .pc-r { border-top:0; } .pc-grid .pc-r:nth-child(even) { box-shadow:-1px 0 0 var(--line); } /* a divider that keeps the switched-on colour bar */
     .pc-grid .pc-r:nth-child(n+3), .pc-pair + .pc-grid .pc-r { border-top:1px solid var(--line); }
@@ -221,7 +222,12 @@
     .pc-wm.bad { color:#ff8a70; font-weight:600; }
     .pc-wm button { flex:none; width:22px; height:20px; padding:0; border-radius:5px; font-size:12px; line-height:1; cursor:pointer; color:#5d5764; background:#ffffff08; border:1px solid var(--line); }
     .pc-wm button:hover { color:var(--bone); border-color:#d2503c99; }
-    .pc-wm.bad button { color:#fff; background:#c2412e; border-color:#e06a55; }
+    .pc-wm.bad [data-avoid] { color:#fff; background:#c2412e; border-color:#e06a55; }
+    .pc-way .wh .g { color:#9fd07a; }
+    .pc-wm.good { color:#9fd07a; font-weight:600; }
+    .pc-wm [data-want]:hover { border-color:#6fae4a99; }
+    .pc-wm.good [data-want] { color:#fff; background:#4c8a2c; border-color:#7dbb58; }
+    .pc-wm button + button, .pc-wm span + button { margin-left:-4px; }
     .pc-way .wn { color:#9a8d7c; font-size:11px; }
     .pc-split { display:block; height:1px; margin:3px 12px; background:#c9a86a66; }
     .pc-split + .pc-r { border-top:0; }
@@ -418,6 +424,7 @@
   const AVOID_START = ['#% maximum player resistances', 'players have #% less recovery rate of life and energy shield', 'monsters fire # additional projectiles',
     'players are periodically cursed with temporal chains', 'monster damage penetrates #% elemental resistances'];
   const avoided = () => { try { const a = JSON.parse(localStorage.getItem('lootsmith.avoid')); if (Array.isArray(a)) return new Set(a); } catch {} return new Set(AVOID_START); };
+  const wanted = () => { try { const a = JSON.parse(localStorage.getItem('lootsmith.waywant')); if (Array.isArray(a)) return new Set(a); } catch {} return new Set(); };
   const BONUS = /more (rarity|waystones|pack size|magic and rare)|increased (waystones|number of rare)|additional modifier|more chance of monster modifiers|more effectiveness/i;
   // how many trials each area level gives (the trade site can't search by it, so we show it)
   function trialBlock(it, lo, hi) { // lo-hi: the Area level line's current range, to outline the range picked
@@ -430,13 +437,13 @@
   }
   function wayBlock(it) {
     const tiled2 = k => it.mods.some(m => m.tile && m.short === k); // bonuses the search can use are lines of their own
-    const av = avoided(), mods = it.mods.filter(m => m.type !== 'item' && !m.pseudo), bad = mods.filter(m => av.has(wayKey(m.text)));
+    const av = avoided(), wt = wanted(), mods = it.mods.filter(m => m.type !== 'item' && !m.pseudo), bad = mods.filter(m => av.has(wayKey(m.text))), good = mods.filter(m => wt.has(wayKey(m.text)));
     return `<div class="pc-way${bad.length ? ' bad' : ''}" data-way>
-      <div class="wh">${bad.length ? `⚠ ${bad.length} modifier${bad.length > 1 ? 's' : ''} you avoid` : mods.length ? '✓ Nothing you avoid' : 'No modifiers'}</div>
+      <div class="wh"><span>${bad.length ? `⚠ ${bad.length} modifier${bad.length > 1 ? 's' : ''} you avoid` : mods.length ? '✓ Nothing you avoid' : 'No modifiers'}</span>${good.length ? `<span class="g">✓ ${good.length} modifier${good.length > 1 ? 's' : ''} you want</span>` : ''}</div>
       ${it.area?.some(([k]) => !tiled2(k)) ? `<div class="wb">${it.area.filter(([k]) => !tiled2(k)).map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join('')}</div>` : ''}
-      ${mods.map(m => { const k = wayKey(m.text), on = av.has(k), bonus = BONUS.test(m.text);
-        return `<div class="pc-wm${on ? ' bad' : ''}">${bonus ? '<span style="width:22px"></span>' : `<button data-avoid="${esc(k)}" aria-pressed="${on}" title="${on ? 'You avoid this one. Click to stop warning about it' : 'Warn me about this modifier'}">⚠</button>`}<span>${esc(m.text)}</span></div>`; }).join('')}
-      ${mods.some(m => !BONUS.test(m.text)) ? '<div class="wn">Click ⚠ to mark a modifier you avoid. Lootsmith warns you whenever a waystone has one.</div>' : ''}
+      ${mods.map((m, n) => { const k = wayKey(m.text), on = av.has(k), yes = wt.has(k), bonus = BONUS.test(m.text);
+        return `<div class="pc-wm${on ? ' bad' : yes ? ' good' : ''}">${bonus ? '<span style="width:22px"></span>' : `<button data-avoid="${esc(k)}" aria-pressed="${on}" aria-label="${on ? 'You avoid this one. Click to stop warning about it' : 'Warn me about this modifier'}" aria-describedby="wm${n}" title="${on ? 'You avoid this one. Click to stop warning about it' : 'Warn me about this modifier'}">⚠</button>`}<button data-want="${esc(k)}" aria-pressed="${yes}" aria-label="${yes ? 'You want this one. Click to unmark it' : 'I want this modifier'}" aria-describedby="wm${n}" title="${yes ? 'You want this one. Click to unmark it' : 'I want this modifier'}">✓</button><span id="wm${n}">${esc(m.text)}</span></div>`; }).join('')}
+      ${mods.length ? '<div class="wn">Click ⚠ on a modifier you avoid, or ✓ on one you want. Lootsmith points them out on every waystone.</div>' : ''}
     </div>`;
   }
   // ---- gear check window: how good an item is for you, and what it can still roll ----
@@ -683,10 +690,11 @@
     const way = !!it.area, rows = it.mods.map((m, i) => ({ m, i })), slot = m => way ? undefined : /empty_(prefix|suffix|affix)_mods$/.exec(m.id)?.[1], // free slots sit among the modifiers; a waystone has no such list
       mainRows = rows.filter(x => (x.m.type !== 'item' || slot(x.m)) && !x.m.gone && !way).sort((a, b) => grp(a) - grp(b)), tileRows = rows.filter(x => x.m.tile), itemRows = rows.filter(x => x.m.type === 'item' && !x.m.tile && !slot(x.m));
     let status = body.status || 'available', listed = body.listed || '', rarity = body.rarity || it.rarity.toLowerCase(), sameBase = !!body.sameBase;
-    const levels = tileRows.filter(x => /^(type\.ilvl|req\.lvl|type\.quality|misc\.gem_level|misc\.area_level)$/.test(x.m.id)), stats = tileRows.filter(x => !levels.includes(x));
+    const levels = tileRows.filter(x => /^(type\.ilvl|req\.lvl|type\.quality|misc\.gem_level|misc\.area_level|map\.map_tier)$/.test(x.m.id)).sort((a, b) => !!b.m.wayTier - !!a.m.wayTier), stats = tileRows.filter(x => !levels.includes(x));
     const hiddenCount = mainRows.filter(x => x.m.hidden && !on.has(x.i)).length;
     const val = (o, i, d) => Number.isFinite(o[i]) ? o[i] : d;
-    const least = (m, i) => m.mine && !m.low && !((val(maxes, i, m.max) ?? Infinity) < m.value) ? m.value : m.min, most = m => m.mine && m.low ? m.value : m.max; // the box shows your own roll; Close and Broad then allow a bit less, unless you set a number
+    rows.forEach(x => { if (x.m.wayTier) on.add(x.i); }); // always searched: a waystone's price means nothing without its tier
+    const least = (m, i) => m.wayTier ? Math.min(m.value, val(maxes, i, m.value)) : m.mine && !m.low && !((val(maxes, i, m.max) ?? Infinity) < m.value) ? m.value : m.min, most = m => m.wayTier ? (mins[it.mods.indexOf(m)] > m.value ? null : m.value) : m.mine && m.low ? m.value : m.max; // the box shows your own roll; Close and Broad then allow a bit less, unless you set a number
     const nice = v => v == null ? '' : String(+(+v).toFixed(2)); // two decimals: 1.15 attacks per second
     const SLOT = { prefix: 'P', suffix: 'S', affix: 'x' };
     const tag = m => slot(m) ? `<span class="tg ${SLOT[slot(m)]}" data-tip="${{ prefix: 'P|Prefix', suffix: 'S|Suffix', affix: '|Prefix or suffix' }[slot(m)]}">${{ prefix: 'P', suffix: 'S', affix: 'P/S' }[slot(m)]}</span>` : m.affix ? `<span class="tg ${m.affix}${m.tier === 1 ? ' t1' : ''}" data-tip="${m.affix}|${m.affix === 'P' ? 'Prefix' : 'Suffix'}${m.swapped ? '|Swapped in' : ` · Tier ${m.tier ?? '?'}|${several.has(m) ? 'One modifier with several lines, joined here. It takes one slot. ' : ''}Tier 1 is the best`}">${m.affix}${m.tier ?? ''}</span>`
@@ -707,14 +715,15 @@
     // armour with several defences shows them all ("798 / 725, AR / EV"), as they are now; the hint says what 20% quality makes of them
     const defs = /^(ar|ev|es|ward)$/.test(mk) ? it.mods.filter(m => m.tile && /^equipment\.(ar|ev|es|ward)$/.test(m.id)).map(m => ({ k: m.id.split('.')[1], v: m.value })) : [];
     const lots = l => defs.length > 1 && l.stats;
+    const plain = l => way ? +/Tier (\d+)/.exec(l.card?.base)?.[1] || null : l.ilvl, PLAIN = way ? 'Tier' : 'ilvl'; // no DPS or defence to show: a waystone's tier, else the item level
     // the listings so far, ten to a page, sorted by the heading you click. "Next" past the last one fetches ten more; after PAGES the trade site is the better place.
-    const PAGES = 5, all = () => r.all || r.listings, sum = l => lots(l) ? defs.reduce((a, d) => a + (l.stats[d.k] || 0), 0) : mk ? l.stats?.[mk] : l.ilvl;
+    const PAGES = 5, all = () => r.all || r.listings, sum = l => lots(l) ? defs.reduce((a, d) => a + (l.stats[d.k] || 0), 0) : mk ? l.stats?.[mk] : plain(l);
     const SORT = { price: l => l.ex, stat: l => sum(l) == null ? null : -sum(l), listed: l => l.indexed ? -new Date(l.indexed) : null, like: l => l.like == null ? null : -l.like }; // lowest first: cheapest, highest number, newest, most like yours
     const sorted = () => { const [k, d] = r.sort || ['price', 1], v = SORT[k]; return [...all()].sort((a, b) => { const x = v(a), y = v(b); return x == null || y == null ? (x == null) - (y == null) : d * (x - y); }); };
-    const stat = l => { const many = lots(l), of = k => l.stats[k] || 0, v = many ? defs.reduce((a, d) => a + of(d.k), 0) : mk ? l.stats?.[mk] : l.ilvl, mine = many ? defs.reduce((a, d) => a + d.v, 0) : mk ? main.value : it.ilvl;
-      const name = mk ? many ? defs.map(d => MK[d.k]).join(' / ') : MK[mk] : 'ilvl', full = Object.entries(l.stats?.full || {}).filter(([k]) => MK[k]).map(([k, x]) => x + ' ' + MK[k]).join(', ');
+    const stat = l => { const many = lots(l), of = k => l.stats[k] || 0, v = many ? defs.reduce((a, d) => a + of(d.k), 0) : mk ? l.stats?.[mk] : plain(l), mine = many ? defs.reduce((a, d) => a + d.v, 0) : mk ? main.value : way ? it.tier : it.ilvl;
+      const name = mk ? many ? defs.map(d => MK[d.k]).join(' / ') : MK[mk] : PLAIN, full = Object.entries(l.stats?.full || {}).filter(([k]) => MK[k]).map(([k, x]) => x + ' ' + MK[k]).join(', ');
       const cls = v == null || mine == null ? '' : v > mine * 1.05 ? ' up' : v < mine * 0.95 ? ' down' : '';
-      return `<span class="st${cls}" title="${mk ? name + ' as it is now' : 'Item level'}${mk && full ? '. With 20% quality: ' + full : ''}${l.stats?.req ? '. Requires level ' + l.stats.req : ''}">${v == null ? '—' : many ? defs.map(d => Math.round(of(d.k))).join(' / ') : esc(mk ? Math.round(v) : v)}<small>${many ? '' : name}${l.stats?.req ? (many ? '' : ' · ') + 'lv ' + l.stats.req : ''}</small></span>`; };
+      return `<span class="st${cls}" title="${mk ? name + ' as it is now' : way ? 'Waystone tier' : 'Item level'}${mk && full ? '. With 20% quality: ' + full : ''}${l.stats?.req ? '. Requires level ' + l.stats.req : ''}">${v == null ? '—' : many ? defs.map(d => Math.round(of(d.k))).join(' / ') : esc(mk ? Math.round(v) : v)}<small>${many ? '' : name}${l.stats?.req ? (many ? '' : ' · ') + 'lv ' + l.stats.req : ''}</small></span>`; };
     // one line per listing: equal prices can hide very different items (the DPS column shows the better buy)
     const PURSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 2.2h5.6L9.4 4.6c2.9 1 4.6 3.7 4.6 6.3 0 2.5-2.4 3.4-6 3.4s-6-.9-6-3.4c0-2.6 1.7-5.3 4.6-6.3z" fill="currentColor"/><path d="M5.6 4.9h4.8" stroke="#2a1608" stroke-width="1.1" stroke-linecap="round"/></svg>';
     const listing = l => { const person = l.whisper ? l : null; return `<div class="pc-l"${l.card ? ` tabindex="0" data-l="${all().indexOf(l)}"${l.id ? ` data-id="${esc(l.id)}"` : ''}` : ''}>
@@ -754,7 +763,7 @@
       ${(tileRows.length || rareish) && !r.market ? `<div class="pc-sec"><span>Item</span>${/^(Normal|Magic|Rare)$/.test(it.rarity) && !way ? `<button class="pc-rar ${rarity}" data-rar title="Which rarity to compare with">${RARITIES[rarity]}</button>
           <div class="pc-menu" popover>${Object.entries(RARITIES).map(([k, t]) => `<button class="${k}${k === rarity ? ' on' : ''}" data-rarity="${k}">${t}</button>`).join('')}</div>` : ''}${rareish ? `<span class="pc-seg" title="Compare with every item of this kind, or only with this base type">
           <button data-base="0" class="${sameBase ? '' : 'on'}">All ${esc(it.cls)}</button><button data-base="1" class="${sameBase ? 'on' : ''}">${esc(it.base)} only</button></span>` : ''}</div>
-        ${tileRows.length ? `<div class="pc-rows pc-base">${levels.length ? `<div class="pc-pair">${levels.map(row).join('')}</div>` : ''}${stats.length ? `<div class="pc-grid">${stats.map(row).join('')}</div>` : ''}</div>` : ''}` : ''}
+        ${tileRows.length ? `<div class="pc-rows pc-base">${levels.length ? `<div class="pc-pair">${levels.map(row).join('')}</div>` : ''}${stats.length ? `<div class="pc-grid${way ? ' way' : ''}">${stats.map(row).join('')}</div>` : ''}</div>` : ''}` : ''}
       ${it.trialGuide ? (() => { const x = rows.find(x => x.m.id === 'misc.area_level'); return trialBlock(it, x && val(mins, x.i, x.m.min), x && val(maxes, x.i, x.m.max)); })() : ''}
       ${mainRows.length && !r.market ? `
         <div class="pc-sec"><span>Modifiers</span><span class="pc-seg"><button data-swap class="${swapMode ? 'on' : ''}" title="When on, click a modifier to replace it with another one in the search">Swap</button></span><span class="seg pc-seg"><button data-mode="close" data-say="Close match" class="${broad ? '' : 'on'}" title="Rolls at least 90% as good as yours">Close</button><button data-mode="broad" class="${broad ? 'on' : ''}" title="Rolls at least 80% as good as yours, and one of your modifiers may be missing. Never one you swapped in or typed a number for">Broad</button></span></div>
@@ -764,7 +773,7 @@
       ${itemRows.length && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}</div>` : ''}
       ${r.part ? '<p class="pc-note">The trade site only answered part of this search, so there may be cheaper ones. Press Search again in a moment.</p>' : ''}
       <p class="pc-note" data-dirty ${dirty ? '' : 'hidden'}>Changed. Press Search for an updated price.</p>
-      <div class="pc-act">${r.market ? '' : `<button class="pc-go" data-go${el._pcBusy ? ' disabled' : ''}>Search</button>`}${opts.save && body.text ? `<button class="pc-more" data-save title="Keep this item and your choices in your saved list">${opts.saved(body.text) ? '★ Saved' : '☆ Save'}</button>` : ''}${opts.gear && body.text && !way && !r.market && it.ilvl && ['Normal', 'Magic', 'Rare'].includes(it.rarity) ? '<button class="pc-more" data-gear title="How good this item is for you, and what it can still roll">Gear check ›</button>' : ''}
+      <div class="pc-act">${r.market ? '' : `<button class="pc-go" data-go${el._pcBusy ? ' disabled' : ''}>Search</button>`}${opts.save && body.text ? `<button class="pc-more" data-save title="Keep this item and your choices in your saved list">${opts.saved(body.text) ? '★ Saved' : '☆ Save'}</button>` : ''}${opts.gear && body.text && !/^\s*Rarity: /.test(body.text) /* copied on a website: no prefixes and suffixes to check */ && !way && !r.market && it.ilvl && ['Normal', 'Magic', 'Rare'].includes(it.rarity) ? '<button class="pc-more" data-gear title="How good this item is for you, and what it can still roll">Gear check ›</button>' : ''}
         <a href="${esc(r.url)}" data-ext target="_blank" rel="noopener">Trade site ↗</a></div>
       ${r.market ? '' : `<div class="pc-lf"><span>Sellers</span><span class="pc-seg">${Object.entries(SELLERS).map(([k, t]) => `<button data-status="${k}" class="${status === k ? 'on' : ''}">${t}</button>`).join('')}</span>
         <span>Listed</span><span class="pc-seg">${Object.entries(LISTED).map(([k, t]) => `<button data-listed="${k}" class="${listed === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>`}
@@ -783,16 +792,17 @@
       const swappable = m.type !== 'item' && !m.pseudo && !m.prop;
       if (swappable) rw.addEventListener('click', e => { if (swapMode && !e.target.closest('[data-b]')) { e.stopImmediatePropagation(); openPick(rw, i, m); } });
       if (!m.id) return;
-      rw.addEventListener('click', e => { if (e.target.closest('[data-b]') || (swapMode && swappable)) return; on.has(i) ? on.delete(i) : on.add(i); rw.classList.toggle('on', on.has(i)); changed(); });
+      rw.addEventListener('click', e => { if (e.target.closest('[data-b]') || (swapMode && swappable) || m.wayTier) return; on.has(i) ? on.delete(i) : on.add(i); rw.classList.toggle('on', on.has(i)); changed(); });
       const shows = [], showAll = () => shows.forEach(f => f()); // a maximum below your roll changes what the minimum shows
       rw.querySelectorAll('[data-b]').forEach(bx => {
         const isMin = bx.dataset.b === 'min', store = isMin ? mins : maxes;
         const show = () => { const v = val(store, i, isMin ? least(m, i) : most(m)); bx.value = v == null ? '' : nice(v); bx.classList.toggle('set', Number.isFinite(store[i])); };
         shows.push(show);
+        const within = v => m.cap == null ? v : Math.min(Math.max(v, 0), m.cap); // a waystone's numbers stop at the most the game can roll
         bx.addEventListener('wheel', e => {
           e.preventDefault();
-          const cur = val(store, i, isMin ? (least(m, i) ?? m.value) : (most(m) ?? m.value ?? m.min)) ?? 0, step = Math.abs(m.value ?? cur) >= 100 ? 5 : Number.isInteger(+cur) ? 1 : 0.1;
-          store[i] = Math.round((+cur + (e.deltaY < 0 ? step : -step)) * 10) / 10;
+          const cur = val(store, i, isMin ? (least(m, i) ?? m.value) : (most(m) ?? (m.wayTier ? mins[i] : m.value) ?? m.min)) ?? 0, step = Math.abs(m.value ?? cur) >= 100 ? 5 : Number.isInteger(+cur) ? 1 : 0.1;
+          store[i] = within(Math.round((+cur + (e.deltaY < 0 ? step : -step)) * 10) / 10);
           turnOn(rw, i); showAll(); changed(); // changing a value switches the line on, like Exiled Exchange
         }, { passive: false });
         bx.addEventListener('contextmenu', e => { e.preventDefault(); delete store[i]; showAll(); changed(); });
@@ -809,7 +819,7 @@
           if (e.key === 'Escape') { cancel = true; bx.blur(); }
         });
         bx.addEventListener('blur', () => {
-          const t = bx.value.trim().replace(',', '.'), v = Number(t);
+          const t = bx.value.trim().replace(',', '.'), v = within(Number(t));
           if (!cancel && t === '' && Number.isFinite(store[i])) { delete store[i]; changed(); }
           else if (!cancel && t !== '' && Number.isFinite(v) && typed && v !== store[i]) { store[i] = v; turnOn(rw, i); changed(); }
           cancel = typed = false; showAll(); freeKeys();
@@ -879,9 +889,10 @@
       check(el, mine(), { ...opts, showListings: true });
     });
     // marking a waystone modifier only redraws this block: no new search
-    const wireWay = () => el.querySelectorAll('[data-avoid]').forEach(b => b.addEventListener('click', () => {
-      const av = avoided(), k = b.dataset.avoid; av.has(k) ? av.delete(k) : av.add(k);
-      localStorage.setItem('lootsmith.avoid', JSON.stringify([...av]));
+    const wireWay = () => el.querySelectorAll('[data-avoid], [data-want]').forEach(b => b.addEventListener('click', () => {
+      const av = avoided(), wt = wanted(), k = b.dataset.avoid ?? b.dataset.want, [to, other] = b.dataset.want == null ? [av, wt] : [wt, av];
+      if (!to.delete(k)) { to.add(k); other.delete(k); } // one or the other, never both
+      localStorage.setItem('lootsmith.avoid', JSON.stringify([...av])); localStorage.setItem('lootsmith.waywant', JSON.stringify([...wt]));
       $('[data-way]').outerHTML = wayBlock(it); wireWay();
     }));
     wireWay();
@@ -906,7 +917,7 @@
     function fill() {
       const ls = sorted(), n = Math.ceil(ls.length / 10), at = r.page = Math.min(r.page || 0, n - 1), [by, dir] = r.sort || ['price', 1], cheap = by === 'price' && dir === 1, last = at === n - 1, more = r.more && !r.end && n < PAGES;
       const head = (k, t, tip) => `<button data-sort="${k}" class="${by === k ? 'on' : ''}" title="${tip}${by === k ? '. Click again to turn it round' : ''}">${t}${by === k ? `<i>${(k === 'price') === (dir === 1) ? '▲' : '▼'}</i>` : ''}</button>`;
-      list.innerHTML = `<div class="pc-l hd"><span></span>${head('price', 'Price', 'Cheapest first')}${head('stat', defs.length > 1 ? defs.map(d => MK[d.k]).join(' / ') : mk ? MK[mk] : 'ilvl', 'Highest first')}<span>Seller${ls.some(l => l.like != null) ? head('like', 'Match', 'Most like yours first') : ''}</span>${head('listed', 'Listed', 'Newest first')}</div>${ls.slice(at * 10, at * 10 + 10).map(listing).join('')}`;
+      list.innerHTML = `<div class="pc-l hd"><span></span>${head('price', 'Price', 'Cheapest first')}${head('stat', defs.length > 1 ? defs.map(d => MK[d.k]).join(' / ') : mk ? MK[mk] : PLAIN, 'Highest first')}<span>Seller${ls.some(l => l.like != null) ? head('like', 'Match', 'Most like yours first') : ''}</span>${head('listed', 'Listed', 'Newest first')}</div>${ls.slice(at * 10, at * 10 + 10).map(listing).join('')}`;
       const pg = $('[data-page]'), of = cheap ? `of ${r.about ? 'about ' : ''}${r.total >= 10000 ? '10,000+' : Math.max(r.total, ls.length).toLocaleString()}` : `of the ${ls.length} cheapest`;
       pg.hidden = n < 2 && !more; pg.innerHTML = `<span class="pc-seg">${n > 1 ? [...Array(n)].map((_, k) => `<button data-p="${k}" class="${k === at ? 'on' : ''}" aria-label="Page ${k + 1}">${k + 1}</button>`).join('') : ''}</span>` +
         (last && !more ? '' : `<button class="pc-more" data-next>${last && !cheap ? 'Load 10 more' : 'Next ›'}</button>`) + `<small>${at * 10 + 1}–${Math.min(at * 10 + 10, ls.length)} ${of}</small>` + (last && !more && !r.end && n >= PAGES ? `<a href="${esc(r.url)}" data-ext target="_blank" rel="noopener">More on the trade site ↗</a>` : '');

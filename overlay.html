@@ -94,10 +94,11 @@
   window.lsMine = text => { ++checks; mode('Lootsmith my gear', 'Click a lit box to save the item · hover a box to see it · Esc closes'); PC.mine(document.getElementById('out'), text); };
   window.lsShift = () => PC.pinCard(); // the game has the keyboard, so the app passes Shift on
   // nothing copied: it says so, never another item's price; your last check is one click away
-  window.lsCheck = async (text, body) => {
+  window.lsSite = text => window.lsCheck(text, null, 'Press the item’s Copy button on the website first, then your price check key.');
+  window.lsCheck = async (text, body, none = 'The game didn’t copy an item. Keep the mouse still over it and press the key again.') => {
     const n = ++checks, out = $('out'); if (!text) {
       mode('Lootsmith price check', FOOT); out._pcSeq = (out._pcSeq || 0) + 1; out._pcBusy = false; out._pcItem = 'gear|'; // so PC.last draws your check again
-      out.innerHTML = '<div class="pc"><p class="pc-msg">The game didn’t copy an item. Keep the mouse still over it and press the key again.</p>' + (out._pcLast ? '<p class="pc-msg"><button class="pc-more" id="again">Show my last check</button></p>' : '') + '</div>';
+      out.innerHTML = '<div class="pc"><p class="pc-msg">' + none + '</p>' + (out._pcLast ? '<p class="pc-msg"><button class="pc-more" id="again">Show my last check</button></p>' : '') + '</div>';
       if (out._pcLast) $('again').onclick = () => { PC.last(out); setTimeout(fit, 50); };
       return setTimeout(fit, 50); }
     mode('Lootsmith price check', FOOT); await rates(); if (n === checks) PC.check(out, body || { text }, body ? { ...link, showListings: true } : link);

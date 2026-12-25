@@ -140,26 +140,34 @@ function logCandidates() {
     path.join(pf86, 'Grinding Gear Games', 'Path of Exile 2', 'logs', 'Client.txt'), path.join(pf, 'Grinding Gear Games', 'Path of Exile 2', 'logs', 'Client.txt')];
 }
 let logFile, player = null;
+const LOG_TAIL = 3 * 1024 * 1024;
+// Your level and zone from the game log: the end of it the first time, then only the lines added since
+function playerReader() {
+  let file, at, ups, friends, area;
+  return f => {
+    const size = fs.statSync(f).size;
+    if (f !== file || size < at) { file = f; at = 0; ups = new Map(); friends = new Set(); area = null; } // first read, or the log was cleared
+    if (size > at) {
+      const from = Math.max(at, size - LOG_TAIL), b = Buffer.alloc(size - from), fd = fs.openSync(f, 'r');
+      let end; try { end = b.lastIndexOf(10, fs.readSync(fd, b, 0, b.length, from) - 1) + 1; } finally { fs.closeSync(fd); } // a line still being written waits for the next read
+      for (const l of b.toString('utf8', 0, end).split(/\r?\n/)) {
+        const s = said(l); let m;
+        // e.g. "[INFO Client 29736] : Exile_Name (Warrior) is now level 29"
+        if (m = s.match(LEVEL_UP)) { ups.delete(m[1]); ups.set(m[1], { name: m[1], cls: heroClass(m), level: +m[3] }); }
+        else if (m = s.match(JOINED)) friends.add(m[1]); // players who joined your area: their level-ups aren't yours, also the ones just before
+        // e.g. 'Generating level 28 area "G2_8" with seed 3801279260' (towns and hideouts don't count)
+        else if ((m = s.match(/^Generating level (\d+) area "([^"]+)"/)) && !/town|hideout/i.test(m[2])) area = { areaLevel: +m[1], areaId: m[2], at: l.slice(0, 19) };
+      }
+      at = from + end;
+    }
+    return { ...[...ups.values()].filter(u => !friends.has(u.name)).pop(), ...area };
+  };
+}
+const logPlayer = playerReader();
 function readPlayer() {
   logFile = logFile && fs.existsSync(logFile) ? logFile : logCandidates().find(f => fs.existsSync(f));
   if (!logFile) return (player = null);
-  try {
-    const size = fs.statSync(logFile).size, len = Math.min(size, 3 * 1024 * 1024), fd = fs.openSync(logFile, 'r');
-    const b = Buffer.alloc(len); fs.readSync(fd, b, 0, len, size - len); fs.closeSync(fd);
-    const lines = b.toString('utf8').split(/\r?\n/);
-    let lvl = null, area = null;
-    const friends = new Set(lines.map(l => said(l).match(JOINED)?.[1])); // players who joined your area: their level-ups aren't yours
-    for (let i = lines.length - 1; i >= 0 && (!lvl || !area); i--) {
-      const l = lines[i];
-      // e.g. "[INFO Client 29736] : Exile_Name (Warrior) is now level 29"
-      const m1 = !lvl && said(l).match(LEVEL_UP);
-      if (m1 && !friends.has(m1[1])) lvl = { name: m1[1], cls: heroClass(m1), level: +m1[3] };
-      // e.g. 'Generating level 28 area "G2_8" with seed 3801279260' (towns and hideouts don't count)
-      const m2 = !area && said(l).match(/^Generating level (\d+) area "([^"]+)"/);
-      if (m2 && !/town|hideout/i.test(m2[2])) area = { areaLevel: +m2[1], areaId: m2[2], at: l.slice(0, 19) };
-    }
-    return (player = { ...(lvl || {}), ...(area || {}) });
-  } catch (e) { log('Log read failed:', e.message); return player; }
+  try { return (player = logPlayer(logFile)); } catch (e) { log('Log read failed:', e.message); return player; }
 }
 
 // ---------- character summary (whole game log, then only the new lines) ----------
@@ -474,7 +482,7 @@ async function start({ embedded: inApp = false } = {}) {
 }
 // When you went AFK (seconds), or null: read from the game log, for the AFK screen.
 const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
-module.exports = { server, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
+module.exports = { server, playerReader, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
 if (require.main === module) start().catch(e => {
   if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
   else { log('Could not start:', e.message); process.exit(1); }

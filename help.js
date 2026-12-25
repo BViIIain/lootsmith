@@ -136,12 +136,13 @@
       [118, 390, 'Lit boxes are where this item can go. One click saves it, replacing what was there.'],
       [169, 205, 'Hover a saved item to see all of it, as it was when you saved it.'],
     ] },
-    waystone: { w: 434, h: 410, notes: [
+    waystone: { w: 434, h: 574, notes: [
       [24, 140, 'Waystones are priced by tier.'],
-      [24, 229, 'Red: how many modifiers you avoid are on it. Green: none.'],
+      [24, 229, 'Red: how many modifiers you avoid are on it. Green: how many you want.'],
       [24, 254, 'Grey ⚠: click to be warned about this modifier on every waystone.'],
       [24, 281, 'Red ⚠: a modifier you avoid. Click to stop the warning.'],
-      [24, 358, 'Bonus modifiers have no ⚠: they only make the map more rewarding.'],
+      [24, 358, 'Green ✓: a modifier you want. Click ✓ on any modifier to mark it. Bonus modifiers have no ⚠: they only make the map more rewarding.'],
+      [18, 461, 'The tier to search. Raise the first number to look for that tier or better.'],
     ] },
   };
   const ALT = { filter: 'The Loot filter page', looks: 'A tier card on the Style your loot page', market: 'The Market page', guides: 'The Anoints guide on the Guides page', guideme: 'Guide me in the crafting simulator, with a Magic Sapphire Ring and the next step on the right', sim: 'Craft it yourself in the crafting simulator, with a Rare Sapphire Ring and the chances of an Exalted Orb', chances: 'What are my chances? in the crafting simulator, with the ways to craft a Sapphire Ring with Life and Fire Resistance', pricecheck: 'The price check panel, checking a fractured rare body armour with a rune in one of its two sockets', gearcheck: 'The gear check panel for a rare Ruby Ring, with two of the four modifiers the player wants, compared with the ring they wear', mygear: 'The My gear window: the saved items in boxes laid out like the inventory, with both ring boxes lit', waystone: 'The price check panel, checking a Tier 15 waystone with two modifiers the player avoids' };
@@ -257,6 +258,7 @@
         <li><b>Two lines, one modifier</b>: some prefixes and suffixes give two things, like Physical Damage and Accuracy. A bracket joins them under one tag, as they share one slot. You can still switch each line on or off.</li>
         <li><b>Armour, evasion, energy shield and DPS are the real numbers</b>, as the item is now. The trade site itself counts every item as if it had 20% quality, so its own page can show ones that are lower. Point at a number in the list to see what it would be with 20% quality.</li>
         <li><b>The same modifier twice</b>, like 124% and 28% increased Physical Damage: the trade site adds them together, so with both on you search for their sum.</li>
+        <li><b>Items on a build website</b>: on the site that shows other players’ characters, press an item’s <b>Copy</b> button, then your price check key. It opens the price check you know from the game. Press Copy again for the next item.</li>
         <li><b>Hover</b> any tag or button, like P3, S4, Close or Broad, for a short explanation.</li>
         <li><b>Modifier order</b>: runes come first, then the item’s built-in (implicit) lines, then its other modifiers, with a line between each group. Built-in lines always show, but start switched off.</li>
         <li><b>Swap</b>: switch it on, then click a modifier to search for a different one instead. The list only holds modifiers that can roll on this kind of item: a prefix shows its prefixes, a suffix its suffixes, and a built-in line the built-in lines of that item type (every ring’s, for a ring). Type to search the list. Picking one searches again straight away; set a minimum and press <b>Search</b> to narrow it. A modifier you swap in, or type a number for, is always on the items you’re shown, with <b>Broad</b> too. Pick <b>Back to this item’s own line</b> to undo. Swap switches off for every new item.</li>
@@ -313,10 +315,11 @@
     ['waystone', 'Waystones', `
       <p>Some waystone modifiers make a map far harder for your build, like less maximum resistances or monsters firing extra projectiles. Price check a waystone before you run it and Lootsmith warns you about any modifier you’ve chosen to avoid.</p>
       ${fig('waystone')}
-      <ul><li><b>Your own list</b>: everyone’s build is different, so you choose which modifiers to avoid. One click on ⚠ adds or removes a modifier, and Lootsmith remembers your list next time.</li>
+      <ul><li><b>Your own list</b>: everyone’s build is different, so you choose. Click ⚠ on a modifier you avoid and it turns red, or ✓ on one you want and it turns green. Click again to undo it. Lootsmith remembers both next time.</li>
+        <li><b>Another tier</b>: the search starts at your waystone’s own tier. Raise the first number, say from 10 to 11, and press <b>Search</b> to find tier 11 or better. The second number sets a highest tier.</li>
         <li><b>New players</b> start with five that hurt almost every build: less maximum resistances, less life and energy shield recovery, extra projectiles, Temporal Chains and elemental penetration.</li>
-        <li><b>Bonuses</b>, like more pack size, item rarity or waystone drop chance, are lines you can search by. They start off, because waystones mostly sell by tier. Switch one on to find waystones with at least your bonus.</li>
-        <li>The warning counts any roll of a modifier, so avoiding “Monsters fire 2 additional Projectiles” also warns about 3.</li></ul>`],
+        <li><b>Bonuses</b>, like more pack size, item rarity or waystone drop chance, are lines you can search by. They start off, because waystones mostly sell by tier. Switch one on to find waystones with at least your bonus. The boxes stop at the highest the game can roll.</li>
+        <li>⚠ and ✓ count any roll of a modifier, so avoiding “Monsters fire 2 additional Projectiles” also warns about 3.</li></ul>`],
     ['share', 'Sharing your filter', `
       <p>Send your whole filter to a friend as one line of text: your strictness, tier moves, added items and looks.</p>
       <ol><li>Open <b>More…</b> (next to Save) and click <b>Copy a share code</b>. The code starts with <b>LS1:</b> and is usually short enough for a Discord message.</li>

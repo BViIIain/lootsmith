@@ -89,9 +89,13 @@ function plog(msg) {
 // press anyway, so if the shortcut is pressed in game and the registered key doesn't arrive, Lootsmith registers it
 // again and runs the check itself.
 // The gear check and My gear keys work the same way and open the same panel, showing their own view instead.
-let busy = false, gameInFront = false, watchTimer = null;
+// On the build website the price check key works too, but apart from all this: no keys are pressed, it reads the item you
+// copied there with the site's own Copy button. See siteCheck.
+let busy = false, gameInFront = false, siteInFront = false, watchTimer = null;
+const isGame = t => t.startsWith(POE_TITLE) && !/ [-—–] /.test(t); // not a folder or web page with that name: "… - Google Chrome"
+const SITE = /^Builds - .*Path of Exile 2 - poe\.ninja\b/, PANEL = 'Lootsmith price check'; // window titles. shortcut: the site's English pages, add others if it gets them
 const KEYS = { price: { of: () => server.settings().hotkey }, gear: { of: () => server.settings().gearHotkey }, mine: { of: () => server.settings().mineHotkey } };
-const CALLS = { price: 'lsCheck', gear: 'lsGear', mine: 'lsMine' }; // what the panel is asked to show // each also has: registered, lastFire, lastHookPress
+const CALLS = { price: 'lsCheck', gear: 'lsGear', mine: 'lsMine', site: 'lsSite' }; // what the panel is asked to show // each also has: registered, lastFire, lastHookPress
 const accelerator = h => [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join('+');
 const keyName = () => accelerator(server.settings().hotkey); // the price check key as you set it, e.g. "Alt+1"
 const unregister = k => { if (k.registered) globalShortcut.unregister(k.registered); k.registered = null; };
@@ -103,7 +107,7 @@ function register(kind, want) {
   catch (e) { plog('register failed: ' + e.message); }
 }
 function syncHotkey() {
-  const want = k => gameInFront ? accelerator(k.of()) : null, stale = Object.entries(KEYS).filter(([, k]) => want(k) !== (k.registered || null) || (want(k) && !globalShortcut.isRegistered(want(k))));
+  const want = k => gameInFront || (siteInFront && k === KEYS.price) ? accelerator(k.of()) : null, stale = Object.entries(KEYS).filter(([, k]) => want(k) !== (k.registered || null) || (want(k) && !globalShortcut.isRegistered(want(k))));
   for (const [, k] of stale) unregister(k); // all of them first: the two keys may have been swapped
   for (const [kind, k] of stale) register(kind, want(k));
 }
@@ -112,7 +116,7 @@ async function watchGame() { // checks twice a second which window is in front
   const t = await fg.title();
   // The price panel counts as "in the game" too, so you can check the next item without clicking back first.
   const panelUp = overlayUp();
-  if (t != null) { const now = (t.startsWith(POE_TITLE) && !/ [-—–] /.test(t)) /* not a folder or web page with that name: "… - Google Chrome" */ || (panelUp && t === 'Lootsmith price check'); if (now !== gameInFront) { gameInFront = now; plog(now ? 'game in front: price check key active' : 'game not in front'); } }
+  if (t != null) { const onPanel = panelUp && t === PANEL; siteInFront = SITE.test(t) || (onPanel && siteInFront); const now = isGame(t) || (onPanel && !siteInFront); if (now !== gameInFront) { gameInFront = now; plog(now ? 'game in front: price check key active' : 'game not in front'); } }
   syncHotkey();
   if (panelUp) keepOnTop();
   checkAfk();
@@ -148,9 +152,9 @@ async function checkAfk() {
 function keepOnTop() { if (!overlay || overlay.isDestroyed()) return; for (const w of [overlay, ...[...cards].filter(([, c]) => c.from === overlay).map(([w]) => w)]) { w.setAlwaysOnTop(true, 'screen-saver'); w.moveTop(); } } // its cards above it
 // Backup path through the keyboard hook (see above).
 function onHookKey(e) {
-  if (!gameInFront) return;
+  if (!gameInFront && !siteInFront) return;
   const [kind, k] = Object.entries(KEYS).find(([, { of }]) => { const hk = of(); return e.keycode === hookKeys[hk.key] && !!e.ctrlKey === hk.ctrl && !!e.altKey === hk.alt && !!e.shiftKey === hk.shift; }) || [];
-  if (!k) return;
+  if (!k || (siteInFront && kind !== 'price')) return;
   const at = Date.now(), repeat = at - (k.lastHookPress || 0) < 600; // holding the key repeats it: one press only
   k.lastHookPress = at;
   if (repeat) return;
@@ -168,6 +172,13 @@ let missed = null; // where the mouse was and when, if the last press copied not
 async function priceCheck(how, kind = 'price') {
   if (busy) return; busy = true;
   const release = setTimeout(() => { busy = false; }, 3000); // never stay stuck if something hangs
+  // Just switched from the game to the website? Then no keys may be pressed there. It answers in a few ms, and never holds up a check in game for long.
+  if (gameInFront && fg && SITE.test(await Promise.race([fg.title().catch(() => null), sleep(80)]) || '')) { gameInFront = false; siteInFront = true; if (kind !== 'price') { clearTimeout(release); busy = false; return; } }
+  if (siteInFront) { // which window is in front is only checked twice a second: ask again now, so a quick switch to the game never shows the website's item
+    const t = fg && await fg.title().catch(() => null);
+    if (t && isGame(t)) { siteInFront = false; gameInFront = true; }
+    else { try { if (t && (SITE.test(t) || (overlayUp() && t === PANEL))) await siteCheck(); } catch (e) { plog('website price check failed: ' + e.message); } finally { clearTimeout(release); busy = false; } return; }
+  }
   const hk = KEYS[kind].of();
   plog({ price: '', gear: 'gear check, ', mine: 'my gear, ' }[kind] + how + ': ' + accelerator(hk));
   if (server.settings().keySound && overlay && !overlay.isDestroyed()) overlay.webContents.executeJavaScript('window.lsKey()').catch(() => {}); // heard at once: the copy can take a second
@@ -204,6 +215,20 @@ async function priceCheck(how, kind = 'price') {
     showOverlay(text, kind);
   } catch (e) { plog('price check failed: ' + e.message); }
   finally { clearTimeout(release); busy = false; }
+}
+
+// The website's copy starts with "Rarity:", the game's with "Item Class:", so an item copied in game is never taken for one from here.
+// It is taken off the clipboard once read: every check needs a new Copy, so an old item can't come back.
+let siteRead = 0; // when a website item was last read
+async function siteCheck() {
+  if (typing) stopTyping();
+  const text = (await readClip()).trim(), ok = /^Rarity: /.test(text);
+  // the key held a little long comes again (after up to a second): with nothing new copied, the price stays
+  if (ok || Date.now() - siteRead < 1100) siteRead = Date.now();
+  if (!ok && siteRead > Date.now() - 50) return;
+  if (ok) await clipboard.clear();
+  plog('website: ' + (ok ? 'item copied' : 'no item copied'));
+  showOverlay(ok ? text : '', 'site');
 }
 
 function showOverlay(text, kind = 'price') {

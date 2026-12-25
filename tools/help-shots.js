@@ -140,19 +140,19 @@ async function gearcheck(meta) {
   await waystone(meta);
 }
 
-// a waystone check: the top of the panel, with a new player's avoid list
+// a waystone check: the top of the panel, with a new player's avoid list and one modifier marked as wanted
 async function waystone(meta) {
   const o = new BrowserWindow({ width: 434, height: 900, show: false, transparent: true, frame: false });
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1500);
   const js = s => o.webContents.executeJavaScript(s);
-  await js(`localStorage.removeItem('lootsmith.avoid'); lsCheck(${JSON.stringify(WAYSTONE)})`);
+  await js(`localStorage.removeItem('lootsmith.avoid'); localStorage.setItem('lootsmith.waywant', '["#% more pack size"]'); lsCheck(${JSON.stringify(WAYSTONE)})`);
   for (let i = 0; i < 40 && !(await js(`!!document.querySelector('[data-way]')`)); i++) await wait(500);
   for (let i = 0; i < 20 && !(await js(`[...document.images].every(i => i.complete && i.naturalWidth)`)); i++) await wait(500); // icons
   await wait(1000);
-  const h = await js(`Math.ceil(document.querySelector('[data-way]').getBoundingClientRect().bottom + 12)`);
+  const h = await js(`Math.ceil(document.querySelector('.pc-base').getBoundingClientRect().bottom + 12)`);
   await o.webContents.executeJavaScript('Promise.all([...document.fonts].map(f => f.load())).then(() => true)'); await o.webContents.capturePage(); await wait(800); // the bold font only loads once it is painted
   meta.push(await shot(o, 'waystone', { x: 0, y: 0, width: 434, height: h }, {
-    head: '.pc-way .wh', bonus: '.pc-way .wb', avoided: '.pc-wm.bad button', other: '.pc-wm:not(.bad) button', bonusMod: '.pc-wm:not(:has(button))', value: '.vt' }));
+    head: '.pc-way .wh', bonus: '.pc-way .wb', avoided: '.pc-wm.bad button', other: '.pc-wm:not(.bad) button', wanted: '.pc-wm.good [data-want]', tier: '.pc-pair .pc-r', value: '.vt' }));
   done(meta);
 }
 function done(meta) { fs.writeFileSync(path.join(OUT, 'shots.json'), JSON.stringify(meta, null, 1)); console.log(meta.map(m => JSON.stringify([m.name, m.w, m.h, m.rects])).join('\n')); app.exit(0); }
@@ -200,7 +200,7 @@ async function scenes(board) {
     <div style="position:absolute;left:48px;top:182px;font-size:29px;width:520px">Your free Path of Exile 2 companion</div><ul style="position:absolute;left:52px;top:244px;list-style:none;margin:0;padding:0;font-size:25px;width:530px">${['A loot filter that follows the market', 'Price check and gear check in game', 'A crafting simulator that guides you', 'Orb of Chance, anoint and socket guides', 'Live prices and seven-day trends'].map(li).join('')}</ul>
     <div style="position:absolute;left:48px;top:540px;font-size:22px;color:#b9ab93"><b style="color:#e9c27a">lootsmith.app</b>&ensp;Free, no account needed</div>`);
 }
-const WAYSTONE = 'Item Class: Waystones\nRarity: Rare\nDoom Haven\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nMonster Pack Size: +24% (augmented)\nItem Rarity: +32% (augmented)\nWaystone Drop Chance: +60% (augmented)\n--------\nItem Level: 79\n--------\nMonsters deal 22% of Damage as Extra Cold\n-10% maximum Player Resistances\nMonsters fire 2 additional Projectiles\nMonsters are Armoured\n23% more Pack size';
+const WAYSTONE = 'Item Class: Waystones\nRarity: Rare\nDoom Haven\nWaystone (Tier 15)\n--------\nRevives Available: 0 (augmented)\nItem Rarity: +32% (augmented)\nPack Size: +24% (augmented)\nMonster Rarity: +23% (augmented)\nMonster Effectiveness: +29% (augmented)\nWaystone Drop Chance: +60% (augmented)\n--------\nItem Level: 79\n--------\nMonsters deal 22% of Damage as Extra Cold\n-10% maximum Player Resistances\nMonsters fire 2 additional Projectiles\nMonsters are Armoured\n23% more Pack size';
 // the sword in tools/scene.jpg
 const SWORD = ['Item Class: Two Hand Swords', 'Rarity: Rare', 'Vortex Scalpel', 'Arming Longsword', '--------', 'Quality: +20% (augmented)', 'Physical Damage: 218-363 (augmented)', 'Critical Hit Chance: 6.25% (augmented)', 'Attacks per Second: 1.20', '--------', 'Requires: Level 45, 50 Str, 50 Dex', '--------', 'Sockets: S S ', '--------', 'Item Level: 46', '--------', '36% increased Physical Damage (rune)', '--------',
   '{ Prefix Modifier "Glinting" (Tier: 6) — Physical, Attack }', '28(25-34)% increased Physical Damage', '+64(47-72) to Accuracy Rating', '{ Prefix Modifier "Cruel" (Tier: 4) — Physical, Attack }', '124(110-134)% increased Physical Damage', '{ Suffix Modifier "of Triumph" (Tier: 4) — Life }', 'Gain 39(27-40) Life per enemy killed', '{ Suffix Modifier "of the Lion" (Tier: 5) — Attribute }', '+19(17-20) to Strength', '{ Suffix Modifier "of Puncturing" (Tier: 5) — Attack, Critical }', '25(20-26)% increased Critical Hit Chance'].join('\n');

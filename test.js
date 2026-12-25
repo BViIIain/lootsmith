@@ -103,7 +103,7 @@ assert(db.all.filter(i => i.kind === 'uname').every(i => i.icon), 'every unique 
 }
 const t1 = window.LOOT_DB.gear.lists.uniques.t1[0];
 assert.strictEqual(find(t1, 'unique').auto, 'S', 'NeverSink T1 unique base is S');
-assert.strictEqual(find(window.LOOT_DB.gear.lists.rr.t1_top[0], 'rare').auto, 'A');
+assert.strictEqual(find(window.LOOT_DB.gear.lists.rr.t1_top[0], 'rare').auto, 'D', 'a good base alone is nothing to shout about');
 
 // NeverSink parser.
 const ns = parseNeverSink('Show # %D5 $type->rr $tier->t1_top !x\n\tItemLevel >= 82\n\tBaseType == "Expert Plate" "Gold Ring"\n\tSetFontSize 40\n\n#Show # $type->uniques $tier->t1\n#\tBaseType == "Nope"\nShow # $type->uniques $tier->t1 !a\n\tRarity Unique\n\tBaseType == "Ring"\n');
@@ -158,8 +158,17 @@ assert(/BaseType "Uncut Skill Gem"\n    GemLevel == \d+/.test(out), 'uncut gems 
 assert(/# Unique Items — Chase\nShow\n    Rarity Unique\n    BaseType == [^\n]+\n/.test(out), 'unique tiers');
 // Without the community gear blocks (old data): Lootsmith's own rare-base rules.
 const dbOld = C.buildDb({ ...window.LOOT_DB, gear: { ...window.LOOT_DB.gear, blocks: undefined } });
-assert(!dbOld.nsBlocks && /# Rare Gear Bases, item level 65–81 — Good\nShow\n    Rarity Rare\n    ItemLevel >= 65\n/.test(C.generate(fresh, dbOld)), 'T1 rare 65–81 drops one tier');
-assert(db.nsBlocks && /\(rr t1_top\) — Great\nShow\n/.test(C.generate(fresh, db)), 'with the community blocks: his top rare bases, at their tier');
+assert(!dbOld.nsBlocks && /# Rare Gear Bases, item level 65–81(, yellow)? — Low\nShow\n    Rarity Rare\n    ItemLevel >= 65\n/.test(C.generate(fresh, dbOld)), 'rare bases stay quiet without the community blocks too');
+assert(db.nsBlocks && /\(rr t1_top\)(, yellow)? — Low\nShow\n/.test(C.generate(fresh, db)), 'with the community blocks: his top rare bases, quiet');
+// Unidentified yellow items in maps: at every strictness and on every base, a higher tier never looks quieter than a lower one, and tier 1–2 never has a sound or beam.
+for (const strictness of [0, 1, 2, 3, 4, 5, 6, 'auto']) {
+  const cond = (l, it) => { const [, k, op, v] = l.match(/^(\w+)\s*(>=|<=|==|>|<|=)?\s*(.*)$/), names = [...v.matchAll(/"([^"]+)"/g)].map(x => x[1]);
+    if (k === 'BaseType') return op === '==' ? names.includes(it.base) : names.some(n => it.base.includes(n)); if (k === 'Class') return names.includes(it.cls); if (k === 'Rarity') return v.split(' ').includes('Rare');
+    const x = { AreaLevel: 80, ItemLevel: 80, UnidentifiedItemTier: it.t }[k] ?? 0; if (!/^\d+$/.test(v)) return false; return op === '>=' ? x >= +v : op === '<=' ? x <= +v : op === '>' ? x > +v : op === '<' ? x < +v : x === +v; };
+  const blocks = C.generate(C.normalizeProfile({ strictness }), db).split('\n\n').slice(1).map(b => { const l = b.split('\n').map(s => s.trim()), at = l.findIndex(s => s === 'Show' || s === 'Hide'); return { t: l[0], hide: l[at] === 'Hide', c: l.slice(at + 1).filter(s => s && !/^(Set|Play|Custom|Minimap|Disable)/.test(s)), loud: /Play|CustomAlert/.test(b) ? +b.match(/SetFontSize (\d+)/)[1] : 0 }; });
+  for (const [cls, base] of [['Body Armours', window.LOOT_DB.gear.lists.rr.t1_top.find(b => /Cuirass|Garb/.test(b))], ['Gloves', window.LOOT_DB.gear.lists.rr.t2_top.find(b => /Cuffs/.test(b))], ['Gloves', window.LOOT_DB.gear.lists.rr.t3_top.find(b => /Gloves/.test(b))], ['Gloves', 'Unlisted Gloves'], ['Rings', 'Amethyst Ring'], ['Rings', 'Gold Ring'], ['Rings', 'Iron Ring']]) {
+    assert(base); let last = -1; for (const t of [0, 1, 2, 3, 4, 5]) { const b = blocks.find(b => b.c.every(l => cond(l, { cls, base, t }))), v = b.hide ? -1 : b.loud;
+      assert(v >= last, `${base} tier ${t} is quieter than a lower tier at strictness ${strictness}: ${b.t}`); if (t < 3) assert(v <= 0, `${base} tier ${t} makes noise: ${b.t}`); last = v; } } }
 
 // Strictness.
 assert.strictEqual(fresh.strictness, 'auto', 'auto is the default');
@@ -278,16 +287,23 @@ for (const d of [db, dbOld]) {
 }
 // Gear with sockets / quality (Style your loot): off by default; turned on, right after your own items, always shown, in its own look
 {
+  { const u = C.generate(C.normalizeProfile({ strictness: 6 }), db), at = n => u.split('\n\n').find(b => b.startsWith('# ' + n)); // worth by the stack, and cheap uncut gems, at the hardest level
+    assert(/^Show$/m.test(at('Verisium, stacks of 1,000+')) && u.indexOf('Verisium, stacks of 30+') < u.indexOf('# Verisium & Alloys'), 'big Verisium stacks always show');
+    for (const i of db.all.filter(i => i.gemLevel && /Skill|Support/.test(i.base))) assert.strictEqual(C.isHidden(C.normalizeProfile({ strictness: 6 }), i, 80), !(i.ex >= 5 || 'SA'.includes(i.auto)), i.name); }
+  // A low tier row you hide leaves the good ones alone, and the filter and the app agree about a base put on Low, where it is anyway
+  { const at = (key, t, s = 4) => C.generate(C.normalizeProfile({ strictness: s, assign: { [key]: t } }, db), db), of = (f, n) => f.split('\n\n').find(b => b.startsWith('# ' + n + ' —'));
+    for (const n of ['r:rarejew', 'r:rare82']) { const r = db.all.find(i => i.key === n); assert(/UnidentifiedItemTier <= 2/.test(of(at(n, 'H'), r.name)), n + ' hidden: only the low tiers'); assert(!/UnidentifiedItemTier/.test(at(n, 'P').split('\n\n').find(b => b.startsWith('# ' + r.name))), n + ' Personal: all of them'); }
+    const base = db.all.find(i => i.kind === 'rare' && i.auto === 'D'), was = C.normalizeProfile({ strictness: 4 }, db), low = C.normalizeProfile({ strictness: 4, assign: { [base.key]: 'D' } }, db); assert.strictEqual(C.generate(low, db).split('\n\n').slice(1).join(), C.generate(was, db).split('\n\n').slice(1).join()); assert.strictEqual(C.isHidden(low, base, 80), C.isHidden(was, base, 80));
+    const old = C.generate(C.normalizeProfile({ strictness: 6, assign: { [base.key]: 'P' } }, dbOld), dbOld); assert(old.indexOf('# Rare Gear Bases, item level 82+') < old.indexOf('unidentified tier 5'), 'your own base first, without the community blocks too'); }
   assert.deepStrictEqual(C.normalizeProfile({}).salvage, { sockets: false, quality: 0 }, 'off by default');
   assert.deepStrictEqual(C.normalizeProfile({ salvage: { sockets: 'yes', quality: 99.4 } }).salvage, { sockets: false, quality: 30 }, 'only real values');
   assert(!/Gear with sockets/.test(C.generate(C.normalizeProfile({ strictness: 6 }, db), db)), 'nothing written when off');
   const p = C.normalizeProfile({ strictness: 6, own: { 'Iron Ring': 'P' }, salvage: { sockets: true, quality: 10 }, styles: { X: { text: [1, 2, 3, 255], font: 41, sound: { type: 'game', id: 4, volume: 200 } } } }, db);
   const f = C.generate(p, db).split('\n\n'), own = f.findIndex(b => b.startsWith('# Your items')), so = f.findIndex(b => b.startsWith('# Gear with sockets')), qu = f.findIndex(b => b.startsWith('# Gear with 10%+ quality'));
-  assert(own > 0 && qu === so + 1 && f.slice(own + 1, so).every(b => /^# (Top .* to salvage|Other rare gear.*rr t1)/.test(b) && /^Show$/m.test(b) && /(Sockets > 0|Quality >= 10)/.test(b)), 'right after your own items and your top bases that have them, before everything else');
+  assert(own > 0 && qu === so + 1 && f.slice(own + 1, so).every(b => /^# Top .* to salvage/.test(b) && /^Show$/m.test(b) && /(Sockets > 0|Quality >= 10)/.test(b)), 'right after your own items and your top bases that have them, before everything else');
   assert(/# Top special bases to salvage — Chase/.test(f.slice(own + 1, so).join('\n')), 'a Chase base with sockets keeps its own look');
-  // the community's top rare bases too, only where their own block shows them
   const t1 = C.generate(C.normalizeProfile({ strictness: 2, salvage: { sockets: true } }, db), db).split('\n\n'), top = t1.findIndex(b => /rr t1_top/.test(b));
-  assert(/Sockets > 0/.test(t1[top]) && top < t1.findIndex(b => b.startsWith('# Gear with sockets')) && !t1.slice(0, top).some(b => /^Hide/m.test(b) && /Sockets > 0/.test(b)), 'top rare bases with sockets come before the farming look');
+  assert(top > t1.findIndex(b => b.startsWith('# Gear with sockets')), 'rare bases are quiet now: the ones with sockets wear the farming look');
   for (const b of [f[so], f[qu]]) assert(/^Show$/m.test(b) && /SetTextColor 1 2 3 255/.test(b) && /SetFontSize 41/.test(b) && /PlayAlertSound 4 200/.test(b) && !/AreaLevel/.test(b), 'shown everywhere in your look');
   assert(/Sockets > 0/.test(f[so]) && /Quality >= 10/.test(f[qu]) && /"Life Flasks"/.test(f[qu]) && !/"Life Flasks"/.test(f[so]), 'sockets on gear; quality on gear, flasks and charms');
 }
@@ -453,13 +469,27 @@ assert.strictEqual(cq.filters.trade_filters.filters.price.option, 'exalted_divin
 const now = Date.now(), lots = Array(40).fill(now - 1000);
 assert.strictEqual(PCK.waitTime({ until: 0, rules: [{ max: 5, per: 10, hits: [now - 1000] }, { max: 600, per: 21600, hits: lots }] }, now), 0);
 assert(PCK.waitTime({ until: 0, rules: [{ max: 5, per: 10, hits: Array(4).fill(now - 1000) }] }, now) > 8000, 'waits before the limit, not after');
-{ const w = PCK.parseItem('Item Class: Waystones\nRarity: Rare\nDoom Haven\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nMonster Pack Size: +24% (augmented)\nItem Rarity: +32% (augmented)\nWaystone Drop Chance: +60% (augmented)\n--------\nItem Level: 79\n--------\nMonsters deal 22% of Damage as Extra Cold\n-10% maximum Player Resistances\nMonsters fire 2 additional Projectiles');
-  assert.deepStrictEqual([w.tier, w.area, w.mods.map(m => m.text)], [15, [['Monster Pack Size', '+24%'], ['Item Rarity', '+32%'], ['Waystone Drop Chance', '+60%']], ['Monsters deal 22% of Damage as Extra Cold', '-10% maximum Player Resistances', 'Monsters fire 2 additional Projectiles']], 'waystone: bonuses and modifiers');
+{ const w = PCK.parseItem('Item Class: Waystones\nRarity: Rare\nDoom Haven\nWaystone (Tier 15)\n--------\nRevives Available: 0 (augmented)\nItem Rarity: +32% (augmented)\nPack Size: +24% (augmented)\nMonster Rarity: +23% (augmented)\nMonster Effectiveness: +29% (augmented)\nWaystone Drop Chance: +60% (augmented)\n--------\nItem Level: 79\n--------\nMonsters deal 22% of Damage as Extra Cold\n-10% maximum Player Resistances\nMonsters fire 2 additional Projectiles');
+  assert.deepStrictEqual([w.tier, w.area, w.mods.map(m => m.text)], [15, [['Revives Available', '0'], ['Item Rarity', '+32%'], ['Pack Size', '+24%'], ['Monster Rarity', '+23%'], ['Monster Effectiveness', '+29%'], ['Waystone Drop Chance', '+60%']], ['Monsters deal 22% of Damage as Extra Cold', '-10% maximum Player Resistances', 'Monsters fire 2 additional Projectiles']], 'waystone: bonuses and modifiers');
   w.mods.forEach((m, i) => { m.id = 'explicit.way' + i; m.value = 1; }); PCK._addProps(w);
   assert(PCK.autoPick(w).every(i => w.mods[i].type === 'item'), 'waystone: searched by tier, not by its modifiers');
+  assert.deepStrictEqual(w.mods.filter(m => /^map\.map_(?!tier)/.test(m.id)).map(m => [m.short, m.id.slice(8), m.value]), [['Item Rarity', 'iir', 32], ['Pack Size', 'packsize', 24], ['Waystone Drop Chance', 'bonus', 60], ['Revives Available', 'revives', 0], ['Monster Rarity', 'rare_monsters', 23], ['Monster Effectiveness', 'magic_monsters', 29]], 'every bonus the game lists can be searched, the names as on real waystones (checked Dec 2026)');
+  assert.deepStrictEqual(w.mods.filter(m => /^map\./.test(m.id)).map(m => m.cap), [100, 65, 165, 5, 103, 86, 16], 'and each knows the most it can be');
+  { const x = PCK.parseItem('Item Class: Waystones\nRarity: Rare\nDoom Haven\nWaystone (Tier 15)\n--------\nPack Size: +70% (augmented)'); PCK._addProps(x); assert.strictEqual(x.mods.find(m => m.id === 'map.map_packsize').cap, 70, 'never below your own waystone’s number'); }
+  for (const head of ['Rarity: Rare\nDoom Haven\nWaystone (Tier 10)', 'Rarity: Magic\nTough Waystone (Tier 10) of Exposure', 'Rarity: Normal\nWaystone (Tier 10)']) { const x = PCK.parseItem(`Item Class: Waystones\n${head}\n--------\nRevives Available: 1 (augmented)\n--------\nItem Level: 74`); PCK._addProps(x); assert.deepStrictEqual(x.mods.filter(m => m.wayTier).map(m => m.value), [10], 'the tier line shows, with the tier read from the name'); }
+  assert.deepStrictEqual(['Clase de objeto: Piedras guía\nRareza: Raro\nDoom Haven\nPiedra guía (grado 10)\n--------\nNivel de objeto: 74', 'Класс предмета: Путевые камни\nРедкость: Редкий\nDoom Haven\nПутевой камень (Ур. 10)\n--------\nУровень предмета: 74'].map(x => PCK.parseItem(x).tier), [10, 10], 'also from the Spanish and Russian game');
+  { const a = { cls: 'Waystones', rarity: 'Rare', base: 'Waystone (Tier 15)', tier: 15, area: [], advanced: true, prefixes: 2, suffixes: 1, mods: [] }; PCK._addProps(a); assert(!a.mods.some(m => /empty/.test(m.id)), 'a waystone has no lines for empty slots'); }
   { const iir = w.mods.findIndex(m => m.id === 'map.map_iir');
     assert(iir >= 0 && w.mods.some(m => m.id === 'map.map_packsize') && w.mods.some(m => m.id === 'map.map_bonus') && !PCK.autoPick(w).includes(iir), 'waystone bonuses are lines, off at first');
     assert.deepStrictEqual(PCK.buildQuery(w, [iir]).query.filters.map_filters.filters.map_iir, { min: 32 }, 'waystone: at least its item rarity'); }
+  { const t = w.mods.findIndex(m => m.id === 'map.map_tier'), q = (mins, maxes) => { const x = PCK.buildQuery(w, PCK.autoPick(w), false, 0.9, mins, 0, maxes).query; return [x.type, x.filters.type_filters?.filters.category?.option, x.filters.map_filters?.filters.map_tier]; };
+    assert.deepStrictEqual(q({}, { [t]: 7 })[2], { min: 7, max: 7 }, 'a lower maximum on its own searches that tier, not “at least 10, at most 7”');
+    assert.strictEqual(t, w.mods.length - 1, 'last: checks saved before it was there keep their choices');
+    assert.deepStrictEqual(q({}, {}), ['Waystone (Tier 15)', undefined, undefined], 'waystone: its own tier at first');
+    assert.deepStrictEqual(PCK.buildQuery(w, []).query.type, 'Waystone (Tier 15)', 'also when an older saved check doesn’t name the tier');
+    assert.deepStrictEqual(q({ [t]: 16 }, {}), [undefined, 'map.waystone', { min: 16 }], 'a higher minimum: that tier or better');
+    assert.deepStrictEqual(q({ [t]: 13 }, {}), [undefined, 'map.waystone', { min: 13, max: 15 }], 'a lower one: up to yours');
+    assert.deepStrictEqual(q({ [t]: 16 }, { [t]: 16 }), [undefined, 'map.waystone', { min: 16, max: 16 }], 'one other tier'); }
   assert(!PCK.parseItem('Item Class: Rings\nRarity: Rare\nA\nRuby Ring\n--------\nItem Level: 80\n--------\n+20 to maximum Life').area, 'only waystones get bonuses'); }
 // Lines the game writes in other ways: commas in big numbers, catalyst quality, tiers of unidentified items, twice corrupted and the rest
 { const it = (cls, rarity, names, ...secs) => { const x = PCK.parseItem([`Item Class: ${cls}\nRarity: ${rarity}\n${names}`, ...secs].join('\n--------\n')); PCK._addProps(x); return x; }, q = x => PCK.buildQuery(x).query, id = (x, k) => x.mods.find(m => m.id === k), misc = x => q(x).filters.misc_filters?.filters || {};
@@ -637,6 +667,18 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
   process.env.LOOTSMITH_DIR = dir;
   const { save, expandEnv } = require('./server.js');
   process.env.LOOTSMITH_T = 'D:\\Me'; assert.strictEqual(expandEnv('%LOOTSMITH_T%\\Documents\\%NOPE_X%'), 'D:\\Me\\Documents\\%NOPE_X%', 'a moved Documents folder from the registry');
+  { // your level and zone from the game log: only what was added since the last look is read
+    const f = require('path').join(dir, 'Client.txt'), L = s => `2026/12/12 10:00:00 1 a [INFO Client 1] ${s}\n`, zone = (n, a) => L(`Generating level ${n} area "${a}" with seed 1`), up = (who, n) => L(`: ${who} (Monk) is now level ${n}`), at = r => { const p = r(f); return [p.name, p.level, p.areaId].join(); };
+    const read = require('./server.js').playerReader(), real = fs.readSync; let bytes = 0;
+    fs.writeFileSync(f, 'x'.repeat(4e6) + '\n' + up('Hero', 5) + zone(3, 'G1_2') + zone(1, 'G1_town')); assert.strictEqual(at(read), 'Hero,5,G1_2', 'the first look finds both');
+    try { fs.readSync = (...a) => { const n = real(...a); bytes += n; return n; };
+      at(read); assert.strictEqual(bytes, 0, 'nothing new: nothing is read');
+      const add = up('Hero', 6); fs.appendFileSync(f, add); assert.strictEqual(at(read), 'Hero,6,G1_2'); assert.strictEqual(bytes, add.length, 'only the new line is read');
+    } finally { fs.readSync = real; }
+    const half = zone(9, 'G1_8'); fs.appendFileSync(f, half.slice(0, 60)); assert.strictEqual(at(read), 'Hero,6,G1_2', 'half a line waits'); fs.appendFileSync(f, half.slice(60)); assert.strictEqual(at(read), 'Hero,6,G1_8', 'and counts once it is whole');
+    fs.appendFileSync(f, up('Pal', 90)); at(read); fs.appendFileSync(f, L(': Pal has joined the area.')); assert.strictEqual(at(read), 'Hero,6,G1_8', 'a friend’s level isn’t yours, also when they join after');
+    fs.appendFileSync(f, up('Pal', 91)); assert.strictEqual(at(read), 'Hero,6,G1_8', 'nor later');
+    fs.writeFileSync(f, up('New_One', 2)); assert.strictEqual(at(read), 'New_One,2,', 'a cleared log starts again'); fs.unlinkSync(f); }
   { const { checkHotkey } = require('./server.js'), hk = (key, mods = {}) => () => checkHotkey({ key, ...mods });
     assert.throws(hk('F'), /Add Ctrl or Alt/, 'the letter F alone would fire while typing'); assert.throws(hk('C', { ctrl: true, alt: true }), /Ctrl\+Alt\+C/, "the copy keys can't be the price check key");
     hk('F5')(); hk('F', { ctrl: true })(); hk('D', { ctrl: true, alt: true })();
@@ -811,14 +853,17 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     assert(g.item.corrupted && g.roll.locked === 'Corrupted' && keys.size === g.all.length && keys.has(g.roll.own[0].key) && g.all.length > 25, 'a corrupted, low level ring still offers the whole list');
     assert.throws(() => PCK.gearInfo(head('Unique')), /Normal, Magic and Rare/); assert.throws(() => PCK.gearInfo(head('Rare', '\n--------\nUnidentified')), /Identify/);
     assert.throws(() => PCK.gearInfo('Item Class: Rings\nRarity: Rare\nTest Band\nRuby Ring\n--------\nItem Level: 80\n--------\n+80 to maximum Life'), /press the key again/); }
+  // copied on the build website: no "Item Class" line, so it comes from the base (real texts, Dec 2026)
+  for (const [head, cls, base] of [['Rare\nBrood Twirl\nGold Ring', 'Rings', 'Gold Ring'], ['Unique\nChernobog\'s Pillar\nBlacksteel Tower Shield', 'Shields', 'Blacksteel Tower Shield'], ['Magic\nBubbling Ultimate Life Flask of the Bottomless', 'Life Flasks'], ['Unique\nRite of Passage\nGolden Charm', 'Charms', 'Golden Charm'], ['Rare\nEmpyrean Ram\nChronal Sceptre', 'Sceptres', 'Chronal Sceptre']]) {
+    const i = PCK.parseItem('Rarity: ' + head + '\n--------\nItem Level: 80\n--------\n+22% to Chaos Resistance\n'); assert.deepStrictEqual([i.cls, i.ilvl, i.mods.length], [cls, 80, 1], head); if (base) assert.strictEqual(i.base, base); }
   // the two keys in app.js, with a stand-in for Electron: each opens its own check, only with the game in front, also when Windows drops a press
-  await (async () => { const got = {}, shown = [], sleep = ms => new Promise(r => setTimeout(r, ms)); let clip = '';
+  await (async () => { let last = ''; const got = {}, shown = [], sleep = ms => new Promise(r => setTimeout(r, ms)); let clip = '';
     const s = { hotkey: { key: '1', ctrl: false, alt: true, shift: false }, gearHotkey: { key: '2', ctrl: false, alt: true, shift: false }, mineHotkey: { key: '3', ctrl: false, alt: true, shift: false }, zoom: 1 }, codes = { 1: 1, 2: 2, 3: 4, C: 3, Ctrl: 'Ctrl ', Alt: 'Alt ' }, toggles = []; let empty = false, knocks = 0, reads = 0, copies = 0;
-    const win = { isDestroyed: () => false, isVisible: () => false, getBounds: () => ({ x: 0, y: 0, width: 460, height: 340 }), setBounds() {}, showInactive() {}, setAlwaysOnTop() {}, moveTop() {}, webContents: { executeJavaScript: async t => { if (/lsKey/.test(t)) return knocks++; shown.push(/lsGear|lsCheck\(""|lsCheck|lsMine\(""|lsMine/.exec(t)[0]); } } };
+    const win = { isDestroyed: () => false, isVisible: () => false, getBounds: () => ({ x: 0, y: 0, width: 460, height: 340 }), setBounds() {}, showInactive() {}, setAlwaysOnTop() {}, moveTop() {}, webContents: { executeJavaScript: async t => { if (/lsKey/.test(t)) return knocks++; shown.push(/lsGear|lsCheck\(""|lsCheck|lsMine\(""|lsMine|lsSite\(""|lsSite/.exec(t)[0]); last = t; } } };
     const electron = { app: { requestSingleInstanceLock: () => true, setAppUserModelId() {}, on() {}, whenReady: () => new Promise(() => {}), getPath: () => TEST_DATA }, ipcMain: { on() {}, handle() {} }, clipboard: { readText: () => { reads++; return clip; }, writeText: t => { clip = t; }, clear: () => { clip = ''; }, has: async m => m === 'text/plain' && !!clip },
       screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }), getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
       globalShortcut: { register: (k, f) => { if (got[k]) return false; got[k] = f; return true; }, unregister: k => { delete got[k]; }, isRegistered: k => !!got[k], unregisterAll() {} } };
-    const a = new Function('require', 'process', '__dirname', fs.readFileSync('app.js', 'utf8') + ';return { go: (s, w, h, c) => { server = { settings: () => s, APP_URL: "http://app/" }; overlay = w; hook = h; hookKeys = c; }, front: on => { gameInFront = on; syncHotkey(); }, onHookKey, cardWindow, watchCards, closeCards, held, hideOverlay };')
+    const a = new Function('require', 'process', '__dirname', fs.readFileSync('app.js', 'utf8') + ';return { go: (s, w, h, c) => { server = { settings: () => s, APP_URL: "http://app/" }; overlay = w; hook = h; hookKeys = c; }, front: on => { gameInFront = on; siteInFront = false; syncHotkey(); }, title: t => { fg = { title: async () => t }; }, watchGame, where: () => gameInFront ? "game" : siteInFront ? "site" : "", onHookKey, cardWindow, watchCards, closeCards, held, hideOverlay };')
       (n => n === 'electron' ? electron : require(n), process, __dirname);
     a.go(s, win, { keyToggle: (k, d) => toggles.push(k + d), keyTap: () => { copies++; if (!empty) clip = 'Item Class: Rings\nRarity: Rare\nTest Band'; } }, codes);
     const keys = () => Object.keys(got).sort().join(); a.front(true); assert.strictEqual(keys(), 'Alt+1,Alt+2,Alt+3', 'all keys taken in game');
@@ -831,6 +876,17 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     assert.deepStrictEqual([copies, reads], [7, 5], 'GGG’s rules: one copy for each key press, and the clipboard read at most once');
     if (fs.existsSync('node_modules/electron/electron.d.ts')) { const d = fs.readFileSync('node_modules/electron/electron.d.ts', 'utf8'), has = d.slice(d.indexOf('interface Clipboard {')).split('\n  }')[0]; for (const [, f] of fs.readFileSync('app.js', 'utf8').matchAll(/\bclipboard\.(\w+)\(/g)) assert(has.includes('  ' + f + '('), 'Electron’s clipboard has no ' + f); } assert.deepStrictEqual(toggles.filter(t => t === 'Alt down').length, 6, 'pressed again after nothing: the plain copy');
     assert.strictEqual(knocks, 0, 'no key sound when it is off'); s.keySound = true; got['Alt+2'](); await sleep(2200); assert.deepStrictEqual([knocks, shown[7]], [1, 'lsCheck(""'], 'a key press is heard, and with no item the price check says so');
+    // the build website: only the price check key, no keys pressed, and never an old item, on either side
+    { const web = 'Builds - Someone - Path of Exile 2 - poe.ninja - Google Chrome', copied = n => 'Rarity: Rare\n' + n + '\nGold Ring\n--------\nItem Level: 80', at = async t => { a.title(t); await a.watchGame(); }, press = async () => { const n = shown.length; got['Alt+2'](); await until(n + 1); return shown[n]; };
+      s.keySound = false; s.afkScreen = false; empty = false; await at(web); assert.deepStrictEqual([a.where(), keys()], ['site', 'Alt+2'], 'only the price check key is taken there'); const before = copies, held = toggles.length;
+      clip = 'Item Class: Rings\nRarity: Rare\nGame Band'; assert.strictEqual(await press(), 'lsSite(""', 'an item copied in game is never shown as the website’s'); assert(clip.includes('Game Band'), 'and stays on the clipboard');
+      clip = copied('Web One'); assert(await press() === 'lsSite' && last.includes('Web One')); { const n = shown.length; got['Alt+2'](); await sleep(150); assert.strictEqual(shown.length, n, 'the key held a little long: the price stays'); await sleep(1150); } assert.strictEqual(await press(), 'lsSite(""', 'pressed again without a new Copy: not the old item');
+      clip = copied('Web Two'); assert(await press() === 'lsSite' && last.includes('Web Two')); assert.deepStrictEqual([copies, toggles.length], [before, held], 'no key is pressed for the website');
+      clip = copied('Web Old'); a.title('Path of Exile 2'); assert(await press() === 'lsCheck' && last.includes('Test Band') && !last.includes('Web Old'), 'switched to the game a moment ago: the game’s item, not the website’s'); assert.strictEqual(a.where(), 'game');
+      clip = copied('Web Old'); empty = true; const none = await press(); assert.strictEqual(none, 'lsCheck(""', 'in game with no item under the mouse: never the website’s item'); empty = false;
+      await at('Path of Exile 2'); { const c = copies, t = toggles.length; clip = copied('Web Quick'); a.title(web); assert(await press() === 'lsSite' && last.includes('Web Quick'), 'switched to the website a moment ago: its item'); assert.deepStrictEqual([copies, toggles.length], [c, t], 'and no keys are pressed there'); }
+      await at(web); clip = 'my password'; a.title('Bank - Google Chrome'); { const n = shown.length; got['Alt+2'](); await sleep(150); assert.deepStrictEqual([shown.length, clip], [n, 'my password'], 'another window by now: nothing happens'); }
+      for (const [t, w] of [['Bank - Google Chrome', ''], ['Path of Exile 2 - poe.ninja - Google Chrome', ''], ['Path of Exile 2', 'game']]) { await at(t); assert.strictEqual(a.where(), w, t); } }
     { s.mineHotkey = { key: '3', ctrl: false, alt: false, shift: false }; a.front(true); const n = copies; await sleep(600); for (let i = 0; i < 12; i++) { got['3'](); await sleep(100); } assert.strictEqual(copies, n + 1, 'holding a key down is one press'); a.front(false); }
     a.front(false); assert.strictEqual(keys(), '', 'neither key is taken outside the game');
     // item cards on their own: a window only for our card page, kept on the screen; the panel stays open until the last one is closed

@@ -32,9 +32,9 @@ A copy run this way doesn't update itself. Close the installed Lootsmith first: 
 | `web/`, `tools/build-web.js` | The website and the browser version |
 
 ## What it reads, sends and presses
-- **Reads:** the game's log file (`Client.txt`), the date on some game files (to notice a game update), and the clipboard once each time you press a Lootsmith key. To find the game, it looks at Windows' list of installed programs, Steam's list of library folders and the names of folders where the game may be.
+- **Reads:** the game's log file (`Client.txt`), the date on some game files (to notice a game update), and the clipboard once each time you press a Lootsmith key. To know when its keys should work, it checks the title of the window in front. To find the game, it looks at Windows' list of installed programs, Steam's list of library folders and the names of folders where the game may be.
 - **Hears:** your key presses and mouse, to notice your Lootsmith keys and to close its pop-ups. They're never saved or sent.
-- **Writes:** your filter and its sounds, in the folder the game provides for filters. Settings, saved gear and prices go in Lootsmith's own folder. Each Lootsmith key press empties the clipboard, then the game puts the item on it.
+- **Writes:** your filter and its sounds, in the folder the game provides for filters. Settings, saved gear and prices go in Lootsmith's own folder. Each Lootsmith key press empties the clipboard, then the game puts the item on it. On a supported build website, the price check key only reads an item you copied there yourself, then takes it off the clipboard.
 - **Presses:** the game's own copy keys, once each time you press a Lootsmith key, after letting go of the keys you were holding. Nothing else.
 - **Sends:** searches to the official trade site, and requests for public prices, item data and updates. No account, no tracking.
 - **Trade site:** price checks use the same search as the trade website. Grinding Gear Games doesn't document it for apps. Lootsmith keeps to its rate limits and never logs in.

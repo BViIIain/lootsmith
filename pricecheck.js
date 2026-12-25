@@ -124,7 +124,16 @@ async function leagueFor(preferred) {
 // ---------- item text ----------
 const LOCAL_CLASSES = /bows?|crossbows?|claws?|daggers?|wands?|maces?|sceptres?|staves|staff|quarterstaves|spears?|flails?|axes?|swords?|body armours?|helmets?|gloves|boots|shields?|targes?|bucklers?|foci|talismans?|traps?/i;
 const TAGS = ['implicit', 'rune', 'enchant', 'desecrated', 'fractured', 'crafted', 'sanctum', 'skill'];
+// A build website copies an item without its "Item Class" line: it is worked out from the base.
+const KIND_CLASS = { Gloves: 'Gloves', Boots: 'Boots', Focus: 'Foci', Staff: 'Staves', Warstaff: 'Quarterstaves', TowerShield: 'Shields', CrestShield: 'Shields', Targe: 'Shields', TrapTool: 'Traps', LifeFlask: 'Life Flasks', ManaFlask: 'Mana Flasks', UtilityFlask: 'Charms' };
+function withClass(text) {
+  const t = String(text || '').replace(/\r/g, '').trim(); if (!/^Rarity: /.test(t)) return text;
+  const { bases } = modPools(), line = t.split('\n--------')[0].split('\n').pop().trim();
+  const base = bases[line] ? line : Object.keys(bases).filter(b => line.includes(b)).sort((a, b) => b.length - a.length)[0], kind = base && bases[base][1]; // a magic item's name is around its base
+  return kind ? `Item Class: ${KIND_CLASS[kind] || kind + 's'}\n${t}` : text;
+}
 function parseItem(text) {
+  text = withClass(text);
   if (foreign.isItem(text)) text = foreign.toEnglish(text, n => !!modPools().bases[n], n => { const p = modPools(), b = p.bases[n]; return b ? [...p.pools[b[0]].map(i => p.mods[i][5]), ...(p.implicits[b[1]] || [])] : []; }); // copied from the Russian or Spanish game
   const t = String(text || '').replace(/\r/g, '').trim();
   if (!/^Item Class: /m.test(t) || !/^Rarity: /m.test(t)) throw new Error('That is not item text. In game, hover an item and press Ctrl+C.');
@@ -136,6 +145,7 @@ function parseItem(text) {
   const names = head.slice(2); if (!names.length) throw new Error('That is not item text. In game, hover an item and press Ctrl+C.');
   item.name = names[0]; item.base = item.line = names[names.length - 1].replace(item.rarity === 'Currency' ? /^Superior / : /^(Superior|Exceptional) /, ''); // line: as written, base: may be shortened by resolveBase
   if (names.length < 2) item.name = null;
+  if (waystone) item.tier = +(item.base.match(/\(Tier (\d+)\)/) || [])[1] || undefined; // the game only writes it in the name
   let modType = 'explicit', incr = 0, affix = null; // affix: { slot: 'P' | 'S', tier } from the advanced copy's headers, incr: "40% Increased" there (catalyst quality)
   item.prefixes = 0; item.suffixes = 0; item.affixes = []; // affixes: { slot, tier, name, text }, one per prefix or suffix (its lines together)
   const TAG = / \((implicit|rune|enchant|desecrated|fractured|crafted)\)$/, headed = /^\{ /m.test(t);
@@ -319,20 +329,26 @@ function addProps(item) {
   if (item.rarity === 'Gem' && item.gemLevel && !/^Uncut /.test(item.base))
     item.mods.push({ text: `Gem level ${item.gemLevel}`, short: 'Gem level', shown: String(item.gemLevel), type: 'item', id: 'misc.gem_level', filter: ['misc_filters', 'gem_level'], value: item.gemLevel, exact: true, pin: true, level: true, tile: true });
   // Waystone bonuses the trade site can search: off at first (waystones sell by tier), at least yours when switched on.
-  for (const [k, v] of item.area || []) { const key = WAY_FILTERS.find(([re]) => re.test(k))?.[1]; if (!key || !(parseFloat(v) > 0)) continue;
-    item.mods.push({ text: `${k}: ${v}`, short: k, shown: v, type: 'item', id: 'map.' + key, filter: ['map_filters', key], value: parseFloat(v), exact: true, tile: true, optional: true }); }
+  // The ones added in Dec 2026 come after the others, so a check saved before keeps its choices.
+  const late = ([k]) => /^(Revives|Monster (Rarity|Effectiveness))/.test(k);
+  for (const [k, v] of [...item.area || []].sort((a, b) => late(a) - late(b))) { const [, key, cap] = WAY_FILTERS.find(([re]) => re.test(k)) || []; if (!key || !(parseFloat(v) >= 0)) continue;
+    item.mods.push({ text: `${k}: ${v}`, short: k, shown: v, type: 'item', id: 'map.' + key, filter: ['map_filters', key], value: parseFloat(v), cap: Math.max(cap, parseFloat(v)), exact: true, tile: true, optional: true }); }
   if (unique) return;
-  // Open affix slots (known from the advanced copy): crafting room buyers pay for. Rares 3+3 (jewels and tablets 2+2), magic 1+1.
-  if (item.advanced && (item.rarity === 'Rare' || item.rarity === 'Magic')) {
+  // Open affix slots (known from the advanced copy): crafting room buyers pay for, though not on waystones. Rares 3+3 (jewels and tablets 2+2), magic 1+1.
+  if (item.advanced && !item.area && (item.rarity === 'Rare' || item.rarity === 'Magic')) {
     const left = [], max = s => item.rarity === 'Magic' ? 1 : (/Jewel|Tablet/.test(item.cls) ? 2 : 3) + allowed(item, s);
     for (const [slot, n] of [['prefix', max('Prefix') - item.prefixes], ['suffix', max('Suffix') - item.suffixes]]) if (n > 0) { left.push(n);
       item.mods.push({ text: `${n} empty ${slot}${n > 1 ? 'es' : ''}`.replace('prefixes', 'prefix slots').replace('suffixes', 'suffix slots').replace(/empty (prefix|suffix)$/, 'empty $1 slot'), type: 'item', id: `pseudo.pseudo_number_of_empty_${slot}_mods`, value: n, exact: true, pin: true, optional: true }); } // pin: as many as yours, not more
     const any = left.reduce((a, b) => a + b, 0);
     if (any) item.mods.push({ text: any > 1 ? `${any} empty slots, any kind` : '1 empty slot, any kind', type: 'item', id: 'pseudo.pseudo_number_of_empty_affix_mods', value: any, exact: true, pin: true, optional: true });
   }
+  // Waystone tier: always searched, exactly yours at first; a higher minimum means that tier or better
+  if (item.area && item.tier) item.mods.push({ text: `Waystone tier ${item.tier}`, short: 'Waystone tier', shown: String(item.tier), type: 'item', id: 'map.map_tier', value: item.tier, cap: 16, exact: true, pin: true, level: true, tile: true, wayTier: true }); // last, so a check saved by an older version keeps its choices
 }
 
-const WAY_FILTERS = [[/pack size/i, 'map_packsize'], [/item rarity/i, 'map_iir'], [/waystone drop/i, 'map_bonus'], [/magic monsters/i, 'map_magic_monsters'], [/rare monsters/i, 'map_rare_monsters']];
+// [name, trade filter, the most it can be]: the best 4 prefixes and 4 suffixes a corrupted waystone can hold, added up from the game's data and checked against the highest ones listed (Dec 2026)
+// shortcut: fixed numbers, look them up again when a patch changes waystone modifiers (your own waystone's number is always allowed)
+const WAY_FILTERS = [[/pack size/i, 'map_packsize', 65], [/item rarity/i, 'map_iir', 100], [/waystone drop/i, 'map_bonus', 165], [/monster effectiveness/i, 'map_magic_monsters', 86], [/monster rarity/i, 'map_rare_monsters', 103], [/revives/i, 'map_revives', 5]];
 // [trade filter, tile label, value, shown as, "augmented" if any of these were, local lines it includes, ticked by default]
 const PROPS = [
   ['dps', 'DPS', p => p.aps && (p.pdmg + p.edmg + p.cdmg) * p.aps, v => v.toFixed(1), 'pdmg,edmg,cdmg,aps', /damage|attack speed/i, true],
@@ -369,12 +385,16 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   if (LISTED.includes(trade.listed)) set('trade_filters', 'indexed', { option: trade.listed });
   if (item.rarity === 'Unique' && item.name && !item.unid) { q.query.name = item.name; q.query.type = item.base; }
   else if (item.rarity === 'Unique') { q.query.type = item.base; set('type_filters', 'rarity', { option: 'unique' }); } // unidentified: any unique on this base
-  else if (/Waystone/.test(item.base) && item.tier) q.query.type = `Waystone (Tier ${item.tier})`;
+  else if (/Waystone/.test(item.base) && item.tier) {
+    const m = item.mods.find(m => m.wayTier), min = m ? minFor(item, m, factor, mins, maxes) : item.tier, max = m ? maxFor(item, m, factor, maxes, mins) : item.tier;
+    if (min === item.tier && max === item.tier) q.query.type = `Waystone (Tier ${item.tier})`;
+    else { set('type_filters', 'category', { option: 'map.waystone' }); set('map_filters', 'map_tier', { min, ...(max != null ? { max } : {}) }); }
+  }
   else if (/^Uncut /.test(item.base) && item.gemLevel) q.query.type = `${item.base.replace(/ \(Level \d+\)$/, '')} (Level ${item.gemLevel})`;
   else if (!(["Rare", "Magic"].includes(item.rarity) && categoryOf(item.cls) && !sameBase)) q.query.type = item.base;
   else set("type_filters", "category", { option: categoryOf(item.cls) });
   if (['Rare', 'Magic', 'Normal'].includes(item.rarity) && !/Waystone/.test(item.base)) set('type_filters', 'rarity', { option: RARITIES.includes(trade.rarity) ? trade.rarity : item.rarity.toLowerCase() }); // magic items are compared with magic ones, unless you choose another
-  const on = picked || autoPick(item), mods = item.mods.filter((m, i) => m.id && on.includes(i)), own = [];
+  const on = picked || autoPick(item), mods = item.mods.filter((m, i) => m.id && on.includes(i) && !m.wayTier), own = [];
   const asked = m => { const i = item.mods.indexOf(m); return m.swapped || Number.isFinite(mins[i]) || Number.isFinite(maxes[i]); }; // swapped in, or a number set by hand: always required
   // One stat from two modifiers (124% and 28% increased Physical Damage): the trade site has a single number for it, 152%, fractured and desecrated ones included (checked Dec 2026; runes aren't). So lines with the same stat are asked for as their sum, once.
   const code = m => OWN_TYPE.includes(m.type) && !m.filter && m.id.replace(/^\w+\./, ''), alike = m => m.id.startsWith('explicit.') && code(m) ? mods.filter(x => code(x) === code(m)) : [m];
@@ -390,15 +410,15 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   // Broad: items may miss `spare` of your own modifiers (a trade "count" group); totals, item filters and lines you asked for still apply.
   if (own.length) q.query.stats.push({ type: 'count', value: { min: Math.max(1, own.length - spare) }, filters: own });
   const searched = mods.filter(m => !m.flag && !m.level); // levels alone don't make it a search by modifiers: then it's the base type
-  if (!searched.length && !q.query.type) q.query.type = item.base, delete f.type_filters.filters.category;
+  if (!searched.length && !q.query.type && !f.map_filters?.filters.map_tier) q.query.type = item.base, delete f.type_filters.filters.category;
   if (!searched.length && !on.some(i => item.mods[i]?.id === 'type.ilvl') && item.ilvl && item.rarity !== 'Unique' && !item.area && !item.areaLevel && /Rare|Magic|Normal/.test(item.rarity)) set('type_filters', 'ilvl', { min: item.ilvl });
   return q;
 }
 // The minimum searched for a line: yours if you set one, the exact value for counts (item level, empty slots),
 // otherwise rolls at least ~90% as good as yours (Close) or ~80% (Broad), like EE2's stat range.
-const minFor = (item, m, factor, mins = {}) => { const i = item.mods.indexOf(m), dps = m.id === 'equipment.pdps' ? mins[item.mods.findIndex(x => x.id === 'equipment.dps')] : null; // a lower DPS set by hand lowers Physical DPS too
-  return Number.isFinite(mins[i]) ? mins[i] : Number.isFinite(dps) ? Math.min(dps, rollMin(m.value, factor)) : m.atMost || m.low ? null : m.span ? m.value - m.span : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
-const maxFor = (item, m, factor, maxes = {}, mins = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.span ? m.value + m.span : m.atMost || m.pin ? Math.max(m.value, mins[i] ?? m.value) : /* a higher minimum set by hand lifts it */ m.low ? Math.ceil(m.value * factor) : null; };
+const minFor = (item, m, factor, mins = {}, maxes = {}) => { const i = item.mods.indexOf(m), dps = m.id === 'equipment.pdps' ? mins[item.mods.findIndex(x => x.id === 'equipment.dps')] : null; // a lower DPS set by hand lowers Physical DPS too
+  return Number.isFinite(mins[i]) ? mins[i] : m.wayTier && maxes[i] < m.value ? maxes[i] /* a lower tier asked for */ : Number.isFinite(dps) ? Math.min(dps, rollMin(m.value, factor)) : m.atMost || m.low ? null : m.span ? m.value - m.span : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
+const maxFor = (item, m, factor, maxes = {}, mins = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.wayTier && mins[i] > m.value ? null : m.span ? m.value + m.span : m.atMost || m.pin ? Math.max(m.value, mins[i] ?? m.value) : /* a higher minimum set by hand lifts it */ m.low ? Math.ceil(m.value * factor) : null; };
 // Same idea as Exiled Exchange 2: search for rolls at least ~90% as good as yours.
 const rollMin = (v, f = 0.9) => v < 0 ? Math.round(v * (2 - f)) : v >= 10 ? Math.floor(v * f) : Math.round(v * f * 10) / 10;
 // What a search ticks by default (PoE Overlay II's model): every searchable modifier of the item's own, with
