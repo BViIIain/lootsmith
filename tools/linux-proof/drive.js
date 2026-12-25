@@ -54,7 +54,7 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
     say('typing in the panel works', v?.value === '905', JSON.stringify(v?.value ?? null)); say('the game saw none of the typing', game(/^key /).length === keys, game(/^key /).length - keys);
     say('a price check works after typing', await once());
     await click(p.x + 120, p.y + 205); x('mousemove', 300, 300); await sleep(500); say('a price check works with the number box still open', await once());
-    x('mousemove', p.x + 120, p.y + 40, 'mousedown', 1); await sleep(150); x('mousemove', p.x + 20, p.y + 90); await sleep(150); x('mousemove', p.x - 180, p.y + 140); await sleep(300); x('mouseup', 1); await sleep(500); x('mousemove', 300, 300); await sleep(300); await press();
+    x('mousemove', p.x + 120, p.y + 40); await sleep(150); x('mousedown', 1); await sleep(150); x('mousemove', p.x + 20, p.y + 90); await sleep(150); x('mousemove', p.x - 180, p.y + 140); await sleep(300); x('mouseup', 1); await sleep(500); x('mousemove', 300, 300); await sleep(300); await press();
     const q = probe('panel').pop(); say('the panel can be dragged', Math.abs(q.x - (p.x - 300)) < 40, `moved ${q.x - p.x}, ${q.y - p.y}`); shot('dragged');
   }
 

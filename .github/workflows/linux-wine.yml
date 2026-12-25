@@ -1,0 +1,30 @@
+# Temporary: which Linux image can set Wine up without getting stuck?
+name: Linux wine
+on: { push: { branches: [linux-proof], paths: ['.github/workflows/linux-wine.yml'] } }
+permissions: { contents: read }
+jobs:
+  try:
+    name: ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: { image: "${{ matrix.image }}", options: --privileged }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: fedora44 with screen, image: 'fedora:44', pk: 'dnf install -yq --setopt=install_weak_deps=False wine-core xorg-x11-server-Xvfb procps-ng util-linux xwininfo xdotool ImageMagick', ov: 'mscoree,mshtml=' }
+          - { n: fedora44 no overrides, image: 'fedora:44', pk: 'dnf install -yq --setopt=install_weak_deps=False wine-core xorg-x11-server-Xvfb procps-ng util-linux xwininfo xdotool ImageMagick', ov: '' }
+          - { n: fedora44 whole wine, image: 'fedora:44', pk: 'dnf install -yq wine xorg-x11-server-Xvfb procps-ng util-linux xwininfo xdotool ImageMagick', ov: 'mscoree,mshtml=' }
+          - { n: arch, image: 'archlinux:latest', pk: 'pacman -Syu --noconfirm --needed wine xorg-server-xvfb procps-ng util-linux xorg-xwininfo xdotool imagemagick', ov: 'mscoree,mshtml=' }
+    steps:
+      - run: ${{ matrix.pk }} > /dev/null 2>&1; wine --version
+      - run: |
+          useradd -m player; cat > /home/player/t.sh <<'S'
+          cd ~; Xvfb :5 -screen 0 1280x800x24 > /dev/null 2>&1 & sleep 2; export DISPLAY=:5 WINEDLLOVERRIDES="${{ matrix.ov }}" WINEDEBUG=err+all,fixme-all
+          time timeout 90 wine wineboot -i > w.txt 2>&1; echo "wineboot ended: $?"
+          ps axfww -o pid,etime,stat,args | grep -v 'ps axf' | tail -25; xwininfo -root -tree | head -30; tail -25 w.txt; import -window root shot.png; ls -la .wine
+          S
+          chown -R player /home/player; timeout 200 runuser -u player -- bash /home/player/t.sh; cp /home/player/shot.png . || true
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "${{ matrix.n }}", path: shot.png, retention-days: 3 }
