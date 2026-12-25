@@ -2674,7 +2674,6 @@
   "ES": "Энерг. щит",
   "Explicit": "Свойство предмета",
   "Want Lootsmith in your language?": "Нужен Lootsmith на вашем языке?",
-  "It speaks English and Russian so far. Vote for the next one, or add yours if it isn’t on the list.": "Пока он говорит по-английски и по-русски. Проголосуйте за следующий язык или добавьте свой, если его нет в списке.",
   "Vote for a language": "Проголосовать за язык",
   "New league items": "Предметы новой лиги",
   "Rune · Limited to: {0}": "Руна · Не больше: {0}",
@@ -2708,8 +2707,6 @@
   "{0} prices, updated {1}. 1 divine = {2} exalted. Prices update several times a day.": "Цены лиги {0}, обновлено: {1}. 1 божественная сфера = {2} {2|сфера|сферы|сфер} возвышения. Цены обновляются несколько раз в день.",
   "Price alerts and live trade listings are in the app": "Оповещения о цене и предложения с торгового сайта есть в приложении",
   "One modifier with several lines, joined here. It takes one slot. Tier 1 is the best": "Одно свойство из нескольких строк, здесь они объединены. Оно занимает одно место. Уровень 1 — лучший",
-  "The Russian version is a beta. Found a translation mistake? Write to <1>hello@lootsmith.app</1>.": "Русская версия пока в бета-тестировании. Нашли ошибку в переводе? Напишите нам: <1>hello@lootsmith.app</1>.",
-  "The game log was found, but no character in it yet. Log in to a character and level up once, then come back here. (Lootsmith can read the log in English or Russian.)": "Журнал игры найден, но персонажей в нём пока нет. Зайдите в игру персонажем, получите один уровень и вернитесь сюда. (Lootsmith читает журнал на английском и русском языках.)",
   "Voting is on GitHub and needs a free account. Without one, write to <1>hello@lootsmith.app</1>.": "Голосование проходит на GitHub, для него нужна бесплатная учётная запись. Если её нет, напишите на <1>hello@lootsmith.app</1>.",
   "The game didn’t copy an item. Keep the mouse still over it and press the key again.": "Игра не скопировала предмет. Держите курсор над ним и нажмите клавишу ещё раз.",
   "Show my last check": "Показать последнюю проверку",
@@ -2765,5 +2762,9 @@
   "Get the Linux test": "Скачать тест для Linux",
   "About 120 MB, <1>how to help</1>": "Около 120 МБ, <1>как помочь</1>",
   "Play on Linux? Help get Lootsmith working": "Играете на Linux? Помогите запустить Lootsmith",
-  "A Linux version is being tested, and volunteers are welcome. <1>Get the small test program</1>, try it in game for 10 minutes, then send what worked and what didn’t to <2>hello@lootsmith.app</2>.": "Версия для Linux сейчас тестируется, и мы будем рады добровольцам. <1>Скачайте небольшую тестовую программу</1>, проверьте её в игре минут 10 и напишите на <2>hello@lootsmith.app</2>, что сработало, а что нет."
+  "A Linux version is being tested, and volunteers are welcome. <1>Get the small test program</1>, try it in game for 10 minutes, then send what worked and what didn’t to <2>hello@lootsmith.app</2>.": "Версия для Linux сейчас тестируется, и мы будем рады добровольцам. <1>Скачайте небольшую тестовую программу</1>, проверьте её в игре минут 10 и напишите на <2>hello@lootsmith.app</2>, что сработало, а что нет.",
+  "It speaks English, Russian and Spanish so far. Vote for the next one, or add yours if it isn’t on the list.": "Пока он говорит по-английски, по-русски и по-испански. Проголосуйте за следующий язык или добавьте свой, если его нет в списке.",
+  "Russian and Spanish are in beta. Found a translation mistake? Write to <1>hello@lootsmith.app</1>.": "Русская и испанская версии пока в бета-тестировании. Нашли ошибку в переводе? Напишите нам: <1>hello@lootsmith.app</1>.",
+  "The game log was found, but no character in it yet. Log in to a character and level up once, then come back here. (Lootsmith can read the log in English, Russian or Spanish.)": "Журнал игры найден, но персонажей в нём пока нет. Зайдите в игру персонажем, получите один уровень и вернитесь сюда. (Lootsmith читает журнал на английском, русском и испанском языках.)",
+  "ilvl": "ilvl"
 };

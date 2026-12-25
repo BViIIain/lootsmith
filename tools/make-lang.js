@@ -1,9 +1,10 @@
 // Builds lang/<code>-game.js: the game's own words in another language, paired with the English ones. Run again after a game patch.
-//   node tools/make-lang.js
+//   node tools/make-lang.js        every language; node tools/make-lang.js es: only that one
 // Names, modifiers, descriptions and story text come from the game data (RePoE export), currency names from the official trade site.
 const fs = require('fs'), path = require('path');
 const { lines } = require('../lang.js');
-const LANGS = { ru: ['Russian', 'https://ru.pathofexile.com'] };
+// folder in the export, trade site, how a jewel-like item's text begins
+const LANGS = { ru: ['Russian', 'https://ru.pathofexile.com', 'Пока этот предмет активен в вашем инвентаре, '], es: ['Spanish', 'https://es.pathofexile.com', 'Mientras este objeto esté activo en tu inventario, '] };
 const EXPORT = 'https://repoe-fork.github.io/poe2/', UA = { 'user-agent': 'Lootsmith/1.0 (loot filter and price check tool)' };
 const get = async u => { const r = await fetch(u, { headers: UA }); if (!r.ok) throw new Error(r.status + ' for ' + u); return r.json(); };
 // "[Armour|броне]" -> "броне", "<if:MS>{Здравый}<elif:FS>{Здравая}…" -> every form, the masculine one first
@@ -12,11 +13,11 @@ const forms = s => { const l = [...String(s).matchAll(/<(?:el)?if:\w+>\{([^}]*)\
 const usable = s => s && !/^\[?(DNT|UNUSED)|DO ?NOT ?USE|^\s*$/i.test(s);
 
 async function make(code) {
-  const [folder, site] = LANGS[code], both = f => Promise.all([get(EXPORT + f), get(EXPORT + folder + '/' + f)]);
-  const names = {}, classes = {}, heroes = {}, texts = {}, affixes = {}, stats = [], seen = new Set(), marked = {}, votes = new Map();
-  const name = (e, f) => { e = plain(e); if (!usable(e) || !f) return; const l = forms(f); if (l[0] && l[0] !== e && !(e in names)) names[e] = l[0]; };
+  const [folder, site, active] = LANGS[code], both = f => Promise.all([get(EXPORT + f), get(EXPORT + folder + '/' + f)]);
+  const names = {}, classes = {}, heroes = {}, texts = {}, affixes = {}, stats = [], seen = new Set(), marked = {}, votes = new Map(), same = {};
+  const name = (e, f) => { e = plain(e); if (!usable(e) || !f) return; const l = forms(f.replace(/ \(Liga [^)]*\)$/, '')); if (l[0] === e) same[e] = e; else if (l[0] && !(e in names)) names[e] = l[0]; };
   const text = (e, f) => { const a = plain(e).split('\n').map(x => x.trim()), b = plain(f).replace(/<[^>]*>/g, '').split('\n').map(x => x.trim()); if (usable(a.join(' ')) && b.join(' ') && a.join() !== b.join()) texts[a.join(' ')] = b.join(' ');
-    const s = 'While this item is active in your inventory ', x = 'Пока этот предмет активен в вашем инвентаре, '; if (a.join(' ').startsWith(s) && b.join(' ').startsWith(x)) texts[a.join(' ').slice(s.length)] = b.join(' ').slice(x.length); }; // the guides leave that part out
+    const s = 'While this item is active in your inventory ', x = active; if (a.join(' ').startsWith(s) && b.join(' ').startsWith(x)) texts[a.join(' ').slice(s.length)] = b.join(' ').slice(x.length); }; // the guides leave that part out
   const pair = (e, f) => { if (!usable(e) || !f || e === f || seen.has(e + '|' + f)) return; seen.add(e + '|' + f); stats.push([e, f]); };
 
   // The word forms the game marks as keywords: "[Ignite|поджога]" -> поджога: Ignite
@@ -63,16 +64,17 @@ async function make(code) {
     const p = plain(e[k].text).split('\n'), q = plain(r[k].text).split('\n'); if (p.length === q.length && ['item', 'desecrated', 'misc'].includes(e[k].domain)) p.forEach((l, i) => { if (!/\d/.test(l)) pair(l, q[i]); vote(l, q[i]); }); } }
   // Where the trade site words a modifier differently from the item itself ("увеличение", "повышение"), Lootsmith shows the item's wording.
   const shows = lines(stats, 0, 1), shown = [];
-  for (const [a, v] of votes) { const b = Object.keys(v).sort((x, y) => v[y] - v[x])[0], ex = a.replace(/\{(\d+)\}/g, (m, i) => 11 + +i); if (shows(ex) !== b.replace(/\{(\d+)\}/g, (m, i) => 11 + +i)) shown.push([a, b]); }
+  for (const [a, v] of votes) { const b = Object.keys(v).sort((x, y) => v[y] - v[x])[0], ex = a.replace(/\{(\d+)\}/g, (m, i) => 11 + +i); if (shows(ex) !== b.replace(/\{(\d+)\}/g, (m, i) => 11 + +i)) (/ de$/.test(b) ? stats : shown).push([a, b]); } // a Spanish text cut off at its missing part is only for reading
 
   { const [e, r] = await both('skills.min.json'), walk = (a, b) => { for (const k in a) if (typeof a[k] === 'string') { if (/desc|text|name/i.test(k) && typeof b?.[k] === 'string') (/name/i.test(k) ? name : text)(a[k], b[k]); } else if (a[k] && typeof a[k] === 'object' && k !== 'per_level') walk(a[k], b?.[k]); }; walk(e, r); const [g, h] = await both('skill_gems.min.json'); walk(g, h); }
 
   const terms = await get(EXPORT + 'keywords.min.json'), marks = {};
   for (const w in marked) { const id = Object.keys(marked[w]).sort((a, b) => marked[w][b] - marked[w][a])[0], n = Object.values(marked[w]).reduce((a, b) => a + b), t = plain(terms[id]?.term); if (t && marked[w][id] >= n * 0.9) marks[w] = t; } // a form that stands for two keywords marks neither
 
-  const data = { names, classes, heroes, affixes, texts, marks, shown, stats };
+  const data = { names: { ...same, ...names }, classes, // a name that stays as it is must be known too, or a sentence with it stays English
+    heroes, affixes, texts, marks, shown, stats };
   fs.mkdirSync(path.join(__dirname, '../lang'), { recursive: true });
   fs.writeFileSync(path.join(__dirname, `../lang/${code}-game.js`), `// Generated by tools/make-lang.js from the game's own data - do not edit by hand.\n(typeof module !== 'undefined' ? module.exports : window).LANG_GAME = ${JSON.stringify(data)};\n`);
   console.log(code, 'names', Object.keys(names).length, 'affixes', Object.keys(affixes).length, 'texts', Object.keys(texts).length, 'modifiers', stats.length, 'worded differently', shown.length);
 }
-(async () => { for (const c of Object.keys(LANGS)) await make(c); })().catch(e => { console.error(e); process.exit(1); });
+(async () => { for (const c of process.argv[2] ? [process.argv[2]] : Object.keys(LANGS)) await make(c); })().catch(e => { console.error(e); process.exit(1); });

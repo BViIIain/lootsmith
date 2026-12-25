@@ -4,7 +4,7 @@
 //  - check({ text } | { name, type }): finds the cheapest live listings and an estimate in exalted orbs.
 const fs = require('fs');
 const path = require('path');
-const ru = require('./lang/ru-item.js');
+const foreign = require('./lang/item.js');
 const Craft = require('./craft.js');
 
 const SITE = 'https://www.pathofexile.com';
@@ -125,7 +125,7 @@ async function leagueFor(preferred) {
 const LOCAL_CLASSES = /bows?|crossbows?|claws?|daggers?|wands?|maces?|sceptres?|staves|staff|quarterstaves|spears?|flails?|axes?|swords?|body armours?|helmets?|gloves|boots|shields?|targes?|bucklers?|foci|talismans?|traps?/i;
 const TAGS = ['implicit', 'rune', 'enchant', 'desecrated', 'fractured', 'crafted', 'sanctum', 'skill'];
 function parseItem(text) {
-  if (ru.isItem(text)) text = ru.toEnglish(text, n => !!modPools().bases[n]); // copied from the Russian game
+  if (foreign.isItem(text)) text = foreign.toEnglish(text, n => !!modPools().bases[n], n => { const p = modPools(), b = p.bases[n]; return b ? [...p.pools[b[0]].map(i => p.mods[i][5]), ...(p.implicits[b[1]] || [])] : []; }); // copied from the Russian or Spanish game
   const t = String(text || '').replace(/\r/g, '').trim();
   if (!/^Item Class: /m.test(t) || !/^Rarity: /m.test(t)) throw new Error('That is not item text. In game, hover an item and press Ctrl+C.');
   const sections = t.split(/\n-{8}\n?/).map(s => s.split('\n').map(l => l.trim()).filter(Boolean));

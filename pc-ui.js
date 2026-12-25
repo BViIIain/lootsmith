@@ -644,7 +644,7 @@
     return `<div class="pc-peek ${RARITY[c.rarity] || 'n'}"><button class="x" data-unpin aria-label="Close this card">×</button><header>${c.name ? `<span>${esc(c.name)}</span>` : ''}<span>${esc(c.base)}</span></header>` +
       box(...c.props.map(p => line(...p)), c.sockets && line('Sockets', c.sockets + (c.inside.length ? ` (${c.inside.join(', ')})` : ''))) + box(c.ilvl && line('Item level', c.ilvl), c.req && line('Requires', c.req)) +
       c.groups.map(g => box(...g.map(m => `<div class="${/^[PS]/.exec(m.tier || '')?.[0] || ''} ${esc(m.kind)}">${m.tier ? `<i>${esc(m.tier)}</i>` : ''}${m.tier && m.text.includes('\n') ? `<span class="two">${esc(m.text)}</span>` : esc(m.text)}${kind(m)}</div>`))).join('') +
-      (c.flavour ? `<section class="fl">${esc(c.flavour)}</section>` : '') + (c.flags.length ? `<section class="bad">${esc(c.flags.join(' · '))}</section>` : '') + `<footer>${l ? `<b>${own(l.amount, l.currency)}</b> · ${l.instant ? 'Instant' : esc(l.seller)}` : 'Shift keeps this card open. Click the line to compare.'}</footer></div>`;
+      (c.flavour ? `<section class="fl">${esc(c.flavour)}</section>` : '') + (c.flags.length ? `<section class="bad">${esc(c.flags.join(' · '))}</section>` : '') + `<footer>${l ? `<b>${own(l.amount, l.currency)}</b> · ${l.instant ? 'Instant' : `<span translate="no">${esc(l.seller)}</span>`}` : 'Shift keeps this card open. Click the line to compare.'}</footer></div>`;
   }
   // Shift gives the open card a window of its own (card.html, placed by app.js): drag it anywhere, as many as you like. In game the app hears the key and calls this.
   const loose = new Map(); let toClose = null; // id -> its window
@@ -720,7 +720,7 @@
     const listing = l => { const person = l.whisper ? l : null; return `<div class="pc-l"${l.card ? ` tabindex="0" data-l="${all().indexOf(l)}"${l.id ? ` data-id="${esc(l.id)}"` : ''}` : ''}>
         ${l.icon ? `<img class="ic" src="${esc(l.icon)}" alt="">` : '<span></span>'}
         <span class="pr">${own(l.amount, l.currency)}</span>${stat(l)}
-        <span class="who"><i class="${l.instant ? 'instant' : esc(l.online)}" title="${l.instant ? 'Instant buyout' : l.online === 'offline' ? 'In person, seller offline' : 'In person, seller online'}"></i>${l.instant ? 'Instant' : esc(l.seller)}${l.like == null ? '' : `<small${l.like >= 95 ? ' class="hi"' : ''} title="How much of your item this one has: each line you search with counts the same, and a better roll counts as a full match">${l.like}% match</small>`}</span>
+        <span class="who"><i class="${l.instant ? 'instant' : esc(l.online)}" title="${l.instant ? 'Instant buyout' : l.online === 'offline' ? 'In person, seller offline' : 'In person, seller online'}"></i>${l.instant ? 'Instant' : `<span translate="no">${esc(l.seller)}</span>`}${l.like == null ? '' : `<small${l.like >= 95 ? ' class="hi"' : ''} title="How much of your item this one has: each line you search with counts the same, and a better roll counts as a full match">${l.like}% match</small>`}</span>
         <span class="end">${l.indexed ? ago(l.indexed) : ''}${l.instant ? `<a class="go" href="${esc(l.url || r.url)}" ${l.id ? `data-travel="${esc(l.id)}"` : 'data-ext'} target="_blank" rel="noopener" title="Open just this item on the trade site, where you can travel to the seller's hideout">${PURSE}Travel</a>`
           : person ? `<button data-whisper="${esc(person.whisper)}" title="Copy the trade message for ${esc(person.seller)}">Whisper</button>` : ''}</span>
         ${l.card ? peek(l.card) : ''}</div>`; };

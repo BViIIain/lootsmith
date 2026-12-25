@@ -379,6 +379,7 @@
   .srow > div:first-child { flex:1; min-width:0; }
   .srow.col { flex-direction:column; align-items:stretch; gap:10px; }
   .sl { display:block; color:var(--bone); font-weight:600; font-size:15.5px; }
+  .srow p a { color:var(--gold); }
   .srow p { margin:2px 0 0; color:var(--ash); font-size:13.5px; line-height:1.4; }
   .srow input[type=text], .srow select { width:190px; flex:none; }
   .srow kbd { flex:none; min-width:96px; text-align:center; }
@@ -939,8 +940,8 @@
   <div class="dhead"><h3 id="setTitle">Settings</h3><button class="dx" onclick="dlgSettings.close()" aria-label="Close settings">✕</button></div>
   <div class="dbody">
     <h4 class="grp">Display</h4>
-    <label class="srow"><div><span class="sl">Language · Язык</span><p>The Russian version is a beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app" target="_blank" rel="noopener">hello@lootsmith.app</a>.</p></div>
-      <select id="setLang" translate="no" aria-label="Language"><option value="en">English</option><option value="ru">Русский (бета)</option></select></label>
+    <label class="srow"><div><span class="sl">Language · Язык · Idioma</span><p>Russian and Spanish are in beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app" target="_blank" rel="noopener">hello@lootsmith.app</a>.</p></div>
+      <select id="setLang" translate="no" aria-label="Language"><option value="en">English</option><option value="ru">Русский (бета)</option><option value="es">Español (beta)</option></select></label>
     <div class="srow col" data-desk><div><span class="sl">Display size</span><p>Text, pictures and the in-game price check. Go bigger on 4K screens.</p></div>
       <div class="seg" id="setZoom" role="group" aria-label="Display size"></div></div>
     <label class="srow"><div><span class="sl">Ember animation</span><p>The drifting embers in the title bar. They already pause while you play.</p></div>
@@ -1120,7 +1121,7 @@ const WEB_FILES = { iteminfo: 'data/iteminfo.json', history: 'data/history.json'
 const GET_APP = 'needs the desktop app. <a href="../#download">Get Lootsmith for Windows</a>, it\'s free.';
 if (WEB) { document.documentElement.classList.add('web');
   addEventListener('DOMContentLoaded', () => document.body.insertAdjacentHTML('afterbegin', '<div class="webbar"><a href="../">← lootsmith.app</a><span>You\'re using the browser version. The app adds price checks and keeps your filter updated by itself.</span><a class="getapp" href="../#download">Download the app</a></div>')); }
-if (window.Lang && !localStorage.getItem('lootsmith.betaSeen')) addEventListener('DOMContentLoaded', () => { document.body.insertAdjacentHTML('afterbegin', '<div class="webbar beta"><span>The Russian version is a beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app" target="_blank" rel="noopener">hello@lootsmith.app</a>.</span><button>Got it</button></div>');
+if (window.Lang && !localStorage.getItem('lootsmith.betaSeen')) addEventListener('DOMContentLoaded', () => { document.body.insertAdjacentHTML('afterbegin', '<div class="webbar beta"><span>Russian and Spanish are in beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app" target="_blank" rel="noopener">hello@lootsmith.app</a>.</span><button>Got it</button></div>');
   const bar = document.querySelector('.webbar.beta'); bar.querySelector('button').onclick = () => { localStorage.setItem('lootsmith.betaSeen', 1); bar.remove(); }; });
 async function api(p, body, more) {
   if (WEB) { const f = !body && WEB_FILES[p]; if (!f) throw new Error('This needs the desktop app'); const r = await fetch(f); if (!r.ok) throw new Error(r.status); return r.json(); }
@@ -1336,9 +1337,9 @@ const itemInfo = () => INFO || (INFO = api('iteminfo').catch(() => ({})).then(j 
 // Game keywords in item text: the word forms the game marks ("Ignited" -> Ignite) and what each keyword means, from the item data.
 let KW = null, kwRe = null;
 function kwLoad(inf) {
-  const k = inf?.__kw; if (!k?.alias || KW === k) return; KW = k; if (window.LANG_GAME) Object.assign(k.alias, LANG_GAME.marks);
-  const forms = Object.keys(k.alias).filter(f => /^([A-Z][A-Za-z -]+|[а-яё -]+)$/i.test(f) && !/^[a-z]/.test(f) && (!/[а-яё]/i.test(f) || k.def[k.alias[f]])).sort((a, b) => b.length - a.length);
-  kwRe = forms.length ? new RegExp('(?<![\\wа-яё])(' + forms.join('|') + ')(?![\\wа-яё])', 'g') : null;
+  const k = inf?.__kw; if (!k?.alias || KW === k) return; KW = k; const own = window.LANG_GAME?.marks; Object.assign(k.alias, own);
+  const forms = Object.keys(k.alias).filter(f => /^([A-Z][A-Za-z -]+|[а-яёà-ÿa-z -]+)$/i.test(f) && (own?.[f] ? k.def[k.alias[f]] : !/^[a-z]/.test(f))).sort((a, b) => b.length - a.length);
+  kwRe = forms.length ? new RegExp('(?<![\\wа-яёà-ÿ])(' + forms.join('|') + ')(?![\\wа-яёà-ÿ])', 'g') : null;
 }
 // Escapes the text, then marks its keywords. Words only (no HTML in a word form), so it never breaks the escaped text.
 const kwHtml = t => { const h = esc(window.Lang ? Lang.T(t) : t); return kwRe ? h.replace(kwRe, m => `<span class="kw" data-kw="${esc(KW.alias[m])}">${m}</span>`) : h; };
@@ -2505,7 +2506,7 @@ async function renderCharacter() {
   let r; try { r = await api('journal' + (charName ? '?char=' + encodeURIComponent(charName) : '')); } catch (e) { if (turn === charTurn) $('#charView').innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
   if (turn !== charTurn) return;
   if (r.none) { $('#charView').innerHTML = '<p class="hint">Lootsmith couldn’t find Path of Exile 2’s game log (the file logs\\Client.txt in the game’s folder). Start the game once with this PC’s Steam or standalone client, then come back here.</p>'; return; }
-  if (!r.character) { $('#charView').innerHTML = '<p class="hint">The game log was found, but no character in it yet. Log in to a character and level up once, then come back here. (Lootsmith can read the log in English or Russian.)</p>'; return; }
+  if (!r.character) { $('#charView').innerHTML = '<p class="hint">The game log was found, but no character in it yet. Log in to a character and level up once, then come back here. (Lootsmith can read the log in English, Russian or Spanish.)</p>'; return; }
   setHtml($('#charPick'), r.characters.map(c => `<option value="${esc(c.name)}" ${c.name === r.character.name ? 'selected' : ''}>${esc(c.name)}, level ${c.level} ${esc(c.cls)}</option>`).join(''));
   const c = r.character, m = r.maps, se = r.session, t = r.totals, maxLv = Math.max(...r.perLevel.map(l => l.time), 1);
   const groups = PLACE_GROUPS.map(([name, col, test]) => ({ name, col, time: r.places.filter(p => test(p.place)).reduce((n, p) => n + p.time, 0) })).filter(g => g.time > 0);
@@ -2547,7 +2548,7 @@ async function renderCharacter() {
     <div class="c-card c-half" style="--a:var(--c5)"><h3>Recent maps</h3>${m.recent.length ? `<table class="c-table"><thead><tr><th>Map</th><th class="n">Area level</th><th class="n">Time</th><th class="n">Deaths</th><th>When</th></tr></thead><tbody>
       ${m.recent.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.level}</td><td class="n">${hm(x.time)}</td><td class="n">${x.deaths || ''}</td><td class="hint">${when(x.at)}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No maps yet. They appear here once you reach the endgame.</p>'}</div>
     <div class="c-card c-half" style="--a:var(--c1)"><h3>Play time, last 14 days</h3>
-      <div class="daycols" role="img" aria-label="Play time per day">${r.daily.map(d => `<div class="col ${d.time ? '' : 'zero'}" style="height:${d.time ? Math.max(3, d.time / Math.max(...r.daily.map(x => x.time), 1) * 100).toFixed(1) : 2}%" title="${new Date(d.day + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}: ${d.time ? hm(d.time) : 'not played'}"></div>`).join('')}</div>
+      <div class="daycols" role="img" aria-label="Play time per day">${r.daily.map(d => `<div class="col ${d.time ? '' : 'zero'}" style="height:${d.time ? Math.max(3, d.time / Math.max(...r.daily.map(x => x.time), 1) * 100).toFixed(1) : 2}%" title="${new Date(d.day + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}: ${d.time ? hm(d.time) : Lang.T('not played')}"></div>`).join('')}</div>
       <div class="cols-x"><span>${new Date(r.daily[0].day + 'T12:00').toLocaleDateString([], { day: 'numeric', month: 'short' })}</span><span>Today, ${hm(r.daily[13].time)}</span></div></div>
     <div class="c-card c-half" style="--a:var(--c7)"><h3>Deadliest zones</h3>${r.deadliest.length ? r.deadliest.map(d => `<div class="deadbar"><span>${esc(d.place)}</span><div class="track"><div class="fill" style="width:${(d.n / r.deadliest[0].n * 100).toFixed(1)}%"></div></div><span class="n">${d.n}</span></div>`).join('') : '<p class="hint">No deaths yet.</p>'}</div>
     <div class="c-card c-full" style="--a:var(--c3)"><h3>Most-run maps</h3>${r.topMaps.length ? `<table class="c-table"><thead><tr><th>Map</th><th class="n">Runs</th><th class="n">Average</th><th class="n">Fastest</th><th class="n">Deaths</th></tr></thead><tbody>
@@ -2613,7 +2614,7 @@ async function saveSettings(patch) {
   catch (e) { $('#hotkeyMsg').textContent = e.message; return false; }
 }
 async function renderSettings() {
-  $('#setLang').value = window.Lang ? 'ru' : 'en'; $('#setPName').value = profile.pName || '';
+  $('#setLang').value = window.Lang ? document.documentElement.lang : 'en'; $('#setPName').value = profile.pName || '';
   $('#setEmbers').checked = localStorage.getItem('lootsmith.embers') !== 'off';
   $('#setPerChar').checked = profile.perChar; $('#setPerChar').disabled = !TOKEN;
   $('#setAfk').checked = settings.afkScreen !== false; $('#setAfk').disabled = !window.lootsmith; $('#setKeySound').checked = settings.keySound !== false; $('#setKeySound').disabled = !window.lootsmith; $('#setSimilar').checked = settings.similar !== false; $('#setAutoUpd').checked = settings.autoUpdate !== false;

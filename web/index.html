@@ -122,9 +122,9 @@
 <body>
 <div class="top">
   <header class="wrap"><a class="name" href="./"><img src="icon.svg" width="42" height="42" alt="">Lootsmith</a>
-    <select id="lang" translate="no" aria-label="Language"><option value="en">English</option><option value="ru">Русский (бета)</option></select>
+    <select id="lang" translate="no" aria-label="Language"><option value="en">English</option><option value="ru">Русский (бета)</option><option value="es">Español (beta)</option></select>
     <a class="btn cyan" href="app/">Open in browser</a><a class="btn gold win" href="https://github.com/BViIIain/lootsmith-releases/releases/latest" data-exe>Download the app</a></header>
-  <div class="wrap beta" id="beta" hidden><p>The Russian version is a beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app">hello@lootsmith.app</a>.</p></div>
+  <div class="wrap beta" id="beta" hidden><p>Russian and Spanish are in beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app">hello@lootsmith.app</a>.</p></div>
   <div class="wrap hero">
     <div class="say">
       <h1>See the loot worth picking up</h1>
@@ -261,7 +261,7 @@
 
 <section id="language"><div class="wrap">
   <h2>Want Lootsmith in your language?</h2>
-  <p>It speaks English and Russian so far. Vote for the next one, or add yours if it isn’t on the list.</p>
+  <p>It speaks English, Russian and Spanish so far. Vote for the next one, or add yours if it isn’t on the list.</p>
   <a class="btn cyan" href="https://github.com/BViIIain/lootsmith-releases/issues/1">Vote for a language</a>
   <p>Voting is on GitHub and needs a free account. Without one, write to <a href="mailto:hello@lootsmith.app?subject=Lootsmith%20in%20my%20language">hello@lootsmith.app</a>.</p>
 </div></section>
@@ -276,7 +276,7 @@
   <p>Contact <a href="mailto:hello@lootsmith.app">hello@lootsmith.app</a>, or find <a href="https://github.com/BViIIain/lootsmith-releases">Lootsmith on GitHub</a>. The <a href="https://github.com/BViIIain/lootsmith">source code</a> is public. <a href="policy.html#privacy">Privacy</a> and <a href="policy.html#signing">code signing policy</a>.</p>
 </div></footer>
 <script>
-  { const l = document.getElementById('lang'); l.value = window.Lang ? 'ru' : 'en'; document.getElementById('beta').hidden = !window.Lang; l.onchange = () => { try { localStorage.setItem('lootsmith.lang', l.value); } catch {} location.href = location.pathname; }; } // the browser version uses the same choice
+  { const l = document.getElementById('lang'); l.value = window.Lang ? document.documentElement.lang : 'en'; document.getElementById('beta').hidden = !window.Lang; l.onchange = () => { try { localStorage.setItem('lootsmith.lang', l.value); } catch {} location.href = location.pathname; }; } // the browser version uses the same choice
   { const ground = document.getElementById('ground'), flip = document.getElementById('flip'), b = flip.querySelector('button'), all = ground.querySelectorAll('.drop').length, good = ground.querySelectorAll('.drop:not(.junk)').length;
     const set = on => { ground.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? 'Turn the filter off' : 'Turn the filter on'; flip.lastElementChild.textContent = on ? good + ' of ' + all + ' drops left' : all + ' drops on the ground'; };
     let mine = false; b.onclick = () => { mine = true; set(!ground.classList.contains('on')); }; flip.hidden = false;

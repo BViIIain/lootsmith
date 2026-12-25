@@ -1102,16 +1102,30 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     for (const f of files.filter(f => f.endsWith('.js') && f !== 'data.js')) for (const [, r] of read(f).matchAll(/require\('\.\/([^']+)'\)/g)) assert(inside(r), f + ' needs ' + r + ' in the installer');
     for (const [, f] of read('server.js').split('const STATIC = {')[1].split('};')[0].matchAll(/: '([^']+)'/g)) assert(inside(f), 'the installer ships ' + f);
     const safe = eval(read('app.js').match(/const SAFE_LINK = (\/.+\/);/)[1]); assert(safe.test('https://poe2db.tw/us/Ignite') && safe.test('https://www.pathofexile.com/trade2') && !['https://poe2db.tw.evil.com/', 'http://poe2db.tw/', 'https://evil.com/https://poe2db.tw/', 'file:///C:/x'].some(u => safe.test(u)), 'only the listed sites open'); }
-  // Russian: a copied item reads the same as its English twin, the game's Russian log counts, and texts keep their numbers and plurals
-  { const { LANG_GAME } = require('./lang/ru-game.js'), { LANG_UI } = require('./lang/ru.js');
+  // Russian and Spanish: a copied item reads the same as its English twin, the game's log counts, and texts keep their numbers and plurals
+  { const ITEMS = {
+      ru: a => 'Класс предмета: Кольца\nРедкость: Редкий\nDoom Loop\nЗолотое кольцо\n--------\nТребуется: Уровень 40\n--------\nУровень предмета: 75\n--------\n{ Свойство-префикс "' + a + '" (Уровень: 13) — Здоровье }\n+15(10-19) к максимуму здоровья\n--------\nОсквернено',
+      es: a => 'Clase de objeto: Anillos\nRareza: Raro\nDoom Loop\nAnillo de oro\n--------\nRequiere: Nivel 40\n--------\nNivel de objeto: 75\n--------\n{ Mod. de prefijo "' + a + '" (Grado: 13) — Vida }\n+15(10-19) a la vida máxima\n--------\nCorrupto' };
     const en = PCK.parseItem('Item Class: Rings\nRarity: Rare\nDoom Loop\nGold Ring\n--------\nRequires: Level 40\n--------\nItem Level: 75\n--------\n{ Prefix Modifier "Hale" (Tier: 13) — Life }\n+15(10-19) to maximum Life\n--------\nCorrupted');
-    const ru = PCK.parseItem('Класс предмета: Кольца\nРедкость: Редкий\nDoom Loop\nЗолотое кольцо\n--------\nТребуется: Уровень 40\n--------\nУровень предмета: 75\n--------\n{ Свойство-префикс "' + LANG_GAME.affixes.Hale[0] + '" (Уровень: 13) — Здоровье }\n+15(10-19) к максимуму здоровья\n--------\nОсквернено');
-    for (const k of ['cls', 'rarity', 'base', 'ilvl', 'corrupted']) assert.deepStrictEqual(ru[k], en[k], 'Russian item: ' + k); assert.strictEqual(ru.mods[0].text, en.mods[0].text); assert.strictEqual(ru.mods[0].tier, en.mods[0].tier);
-    const J = require('./journal.js'); assert.deepStrictEqual(J.LEVEL_UP.exec(': Hero_One (Ведьма) достигает 80 уровня').slice(1), ['Hero_One', 'Ведьма', '80']); assert.strictEqual(J.heroClass('Ведьма'), 'Witch'); assert(J.JOINED.test(': Pal присоединился.'));
+    const parts = s => [...new Set(s.replace(/\{(\d+)\|[^}]*\}/g, '{$1}').match(/\{\d+\}|<\/?\d+\/?>/g) || [])], keys = {};
+    for (const l of Object.keys(ITEMS)) {
+      const { LANG_GAME } = require('./lang/' + l + '-game.js'), { LANG_UI } = require('./lang/' + l + '.js'), it = PCK.parseItem(ITEMS[l](LANG_GAME.affixes.Hale[0]));
+      for (const k of ['cls', 'rarity', 'base', 'ilvl', 'req', 'corrupted']) assert.deepStrictEqual(it[k], en[k], l + ' item: ' + k); assert.strictEqual(it.mods[0].text, en.mods[0].text); assert.strictEqual(it.mods[0].tier, en.mods[0].tier);
+      keys[l] = Object.keys(LANG_UI).sort();
+      for (const [k, v] of Object.entries(LANG_UI)) for (const p of parts(v)) assert(k.includes(p), l + ' text asks for ' + p + ', which the English lacks: ' + k);
+      for (const [k, v] of Object.entries(LANG_UI)) for (const [, w] of v.matchAll(/\{\d+\|([^}]*)\}/g)) assert.strictEqual(w.split('|').length, l === 'es' ? 2 : 3, l + ' plural forms: ' + k);
+    }
+    assert.deepStrictEqual(keys.es, keys.ru, 'Spanish and Russian translate the same texts');
+    // one Spanish wording for two English modifiers: the one this base can roll
+    const stun = c => PCK.parseItem('Clase de objeto: ' + c[0] + '\nRareza: Raro\nX\n' + c[1] + '\n--------\nNivel de objeto: 75\n--------\nAcumulación de aturdimiento aumentada un 25%').mods[0].text, name = require('./lang/es-game.js').LANG_GAME.names;
+    assert.strictEqual(stun(['Mazas a una mano', name['Wooden Club']]), 'Causes 25% increased Stun Buildup'); assert.strictEqual(stun(['Joyas', name.Ruby]), '25% increased Stun Buildup');
+    const J = require('./journal.js'), up = l => { const m = J.LEVEL_UP.exec(l); return [m[1], J.heroClass(m), m[3]]; };
+    for (const l of [': Hero_One (Witch) is now level 80', ': Hero_One (Ведьма) достигает 80 уровня', ': Hero_One (Bruja) es ahora nivel 80']) assert.deepStrictEqual(up(l), ['Hero_One', 'Witch', '80']);
+    assert(J.JOINED.test(': Pal присоединился.') && J.JOINED.test(': Pal se unió al área.'));
     const L = require('./lang.js').make({ names: { 'Divine Orb': 'Божественная сфера' }, texts: {}, affixes: {}, shown: [], stats: [] }, { '{0} item{1}': '{0} {0|предмет|предмета|предметов}', 'Copy {0}': 'Копировать: {0}' });
     assert.deepStrictEqual(['1 item', '3 items', '11 items', '21 items', 'Copy Divine Orb', 'Great item', 'Hero_One'].map(x => L.T(x)), ['1 предмет', '3 предмета', '11 предметов', '21 предмет', 'Копировать: Божественная сфера', 'Great item', 'Hero_One']);
-    const parts = s => [...new Set(s.replace(/\{(\d+)\|[^}]*\}/g, '{$1}').match(/\{\d+\}|<\/?\d+\/?>/g) || [])];
-    for (const [k, v] of Object.entries(LANG_UI)) for (const p of parts(v)) assert(k.includes(p), 'Russian text asks for ' + p + ', which the English lacks: ' + k); }
+    const E = require('./lang.js').make({ names: {}, texts: {}, affixes: {}, shown: [], stats: [] }, { '{0} item{1}': '{0} {0|objeto|objetos}', Low: 'Total', Total: 'Suma' }, 'es');
+    assert.deepStrictEqual(['1 item', '21 items', 'Low', 'Total'].map(x => E.T(x)), ['1 objeto', '21 objetos', 'Total', 'Total'], 'a Spanish text is not translated again'); }
   { const page = fs.readFileSync('index.html', 'utf8'), { APP_FILES } = require('./tools/build-web.js'), { FILES } = require('./tools/web-data.js');
     assert.strictEqual(fs.readFileSync('web/index.html', 'utf8').split(require('./tools/build-web.js').EXE_MARK).length - 1, 4, 'every website download button gets the direct installer link');
     assert.equal(Core.forConsole('    CustomAlertSoundOptional "lootsmith_doom_gong.mp3" 300\n    CustomAlertSoundOptional "lootsmith_my_a.wav" 80\n    CustomAlertSoundOptional "lootsmith_doom_gong.mp3" 90\n    PlayAlertSound 6 300'), '    PlayAlertSound 1 300\n    PlayAlertSound 2 80\n    PlayAlertSound 1 90\n    PlayAlertSound 6 300', 'consoles have no sound files');

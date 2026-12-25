@@ -10,8 +10,8 @@ const CLOSED = /^\S+ \S+ \d+ \w+ \[INFO Client \d+\] Closing game gracefully\s*$
 // What a log line says, without its "date time number hash [INFO Client 123] " start. The game's own messages then begin
 // with ": "; chat begins with a channel sign or a name, so nothing another player types can pass for one.
 const said = l => (l.match(/^\S+ \S+ \d+ \w+ \[(?:INFO|DEBUG) Client \d+\] (.*)$/) || [])[1] || '';
-const LEVEL_UP = /^: (\S+) \((.+?)\) (?:is now level|достигает) (\d+)/, JOINED = /^: (\S+) (?:has joined the area|присоединился)/; // the Russian game writes its own messages in Russian
-const heroClass = c => /[а-яё]/i.test(c) ? require('./lang/ru-item.js').hero(c) : c;
+const LEVEL_UP = /^: (\S+) \((.+?)\) (?:is now level|достигает|es ahora nivel) (\d+)/, JOINED = /^: (\S+) (?:has joined the area|присоединился|se unió al área)/; // the game writes its own messages in its language
+const heroClass = m => / is now level /.test(m[0]) ? m[2] : require('./lang/item.js').hero(m[2]); // m: a LEVEL_UP match
 const kindOf = id => /hideout/i.test(id) ? 'hideout'
   : /town|^IncursionHub|_Hub$/i.test(id) ? 'town'
   : /^Map/.test(id) ? 'map'
@@ -62,9 +62,9 @@ function createJournal() {
       m[1] = keep(m[1]); m[2] = keep(m[2]);
       setChar(m[1], t);
       const c = chars[m[1]] = chars[m[1]] || { name: m[1], first: t };
-      Object.assign(c, { cls: heroClass(m[2]), level: +m[3], last: t });
+      Object.assign(c, { cls: heroClass(m), level: +m[3], last: t });
       levels.push({ t, name: m[1], level: +m[3] });
-    } else if ((m = s.match(/^: (\S+) (?:has been slain|был повержен)\.$/))) {
+    } else if ((m = s.match(/^: (\S+) (?:has been slain|был повержен|ha muerto)\.$/))) {
       m[1] = keep(m[1]);
       // Another player's death in your party doesn't count. Before your name is known this session it could be either:
       // it's kept, and summary() counts it once that name turns out to be one of your characters.
@@ -74,9 +74,9 @@ function createJournal() {
         deaths.push({ t, name: m[1], visit });
         if (chars[m[1]]) chars[m[1]].last = t;
       }
-    } else if (/^: (AFK mode is now ON|Режим .отошёл. включён)/.test(s)) { if (!afkStart) afkStart = t; }
-    else if (/^: (AFK mode is now OFF|Режим .отошёл. выключен)/.test(s)) { if (afkStart) { afk.push([afkStart, t]); afkStart = null; } }
-    else if (/^: (Trade accepted|Сделка совершена)/.test(s)) { session.trades++; if (visit) visit.trades++; }
+    } else if (/^: (AFK mode is now ON|Режим .отошёл. включён|El modo Ausente está habilitado)/.test(s)) { if (!afkStart) afkStart = t; }
+    else if (/^: (AFK mode is now OFF|Режим .отошёл. выключен|El modo Ausente está deshabilitado)/.test(s)) { if (afkStart) { afk.push([afkStart, t]); afkStart = null; } }
+    else if (/^: (Trade accepted|Сделка совершена|Intercambio aceptado)/.test(s)) { session.trades++; if (visit) visit.trades++; }
     else if ((m = s.match(/^: (\d+) Items? identified/))) { session.identified += +m[1]; if (visit) visit.identified += +m[1]; }
     else if (s.startsWith('Successfully allocated passive skill')) { session.passives++; if (visit) visit.passives++; }
   }

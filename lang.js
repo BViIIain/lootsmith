@@ -1,16 +1,17 @@
 // Lootsmith in another language. The app itself is written in English; this swaps the words as they reach the screen.
+// ru: Russian, es: Spanish.
 //   lang/ru.js       our own words, { English: Russian }. {0}, {1}… stand for the changing parts, which are translated too;
-//                    {0|предмет|предмета|предметов} picks the word that goes with the number. <1>…</1>, <2/>… are the bold words, links and
+//                    {0|предмет|предмета|предметов} picks the word that goes with the number (Spanish has two: {0|objeto|objetos}). <1>…</1>, <2/>… are the bold words, links and
 //                    pictures inside the sentence, numbered in the English order.
 //   lang/ru-game.js  the game's words, made by tools/make-lang.js
-//   lang/ru-item.js  turns an item copied from a Russian game into the English one the rest of Lootsmith reads
+//   lang/item.js     turns an item copied from a game in another language into the English one the rest of Lootsmith reads
 (root => {
   const NUM = '[+-]?(?:\\d+(?:[.,]\\d+)*(?:\\([+-]?[\\d.]+[-–—][+-]?[\\d.]+\\))?|\\([+-]?[\\d.]+[-–—][+-]?[\\d.]+\\)|#)', NUMS = new RegExp(NUM, 'g');
   const squash = s => s.replace(/\s+/g, ' ').trim(), up = s => s.charAt(0).toUpperCase() + s.slice(1), down = s => s.charAt(0).toLowerCase() + s.slice(1);
   const LATIN = /[A-Za-z]/;
-  // 1 предмет, 2 предмета, 5 предметов
-  const plural = (n, a) => { n = Math.abs(parseFloat(String(n).replace(/[\s,]/g, ''))); if (n % 1) return a[1]; const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a[0] : d >= 2 && d <= 4 && (h < 12 || h > 14) ? a[1] : a[2] ?? a[1]; };
-  const put = (to, args) => to.replace(/\{(\d+)(?:\|([^}]*))?\}/g, (m, i, w) => w ? plural(args[i], w.split('|')) : args[i] ?? '');
+  // 1 предмет, 2 предмета, 5 предметов; 1 objeto, 2 objetos
+  const plural = (n, a, es) => { n = Math.abs(parseFloat(String(n).replace(/[\s,]/g, ''))); if (es) return a[n === 1 ? 0 : 1]; if (n % 1) return a[1]; const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a[0] : d >= 2 && d <= 4 && (h < 12 || h > 14) ? a[1] : a[2] ?? a[1]; };
+  const put = (to, args, es) => to.replace(/\{(\d+)(?:\|([^}]*))?\}/g, (m, i, w) => w ? plural(args[i], w.split('|'), es) : args[i] ?? '');
 
   // One modifier wording as a key with its numbers taken out, and which of them change: "+{0} to Strength" -> "# to Strength", ['{0}']
   function shape(s) { const parts = []; const key = squash(s.replace(/[+-]?\{(\d+)\}|[+-]?\d+(?:[.,]\d+)*/g, (m, i) => { parts.push(i != null ? +i : m.replace(/^\+/, '')); return '#'; })); return { key, parts }; }
@@ -18,15 +19,15 @@
   function lines(pairs, from, to) {
     const m = new Map();
     for (const p of pairs) { const { key, parts } = shape(p[from]); if (!m.has(key)) m.set(key, []); m.get(key).push([parts, bare(p[to])]); }
-    return s => {
-      const found = s.match(NUMS) || [], l = m.get(squash(s.replace(NUMS, '#'))); if (!l) return null;
-      for (const [parts, out] of l) { const args = []; if (parts.length === found.length && parts.every((p, i) => typeof p === 'number' ? (args[p] = found[i], true) : found[i].replace(/^\+/, '') === p || found[i] === '#')) return put(out, args); }
-      return null;
+    return (s, better) => { // better: where one wording stands for several, the one to prefer
+      let first = null; const found = s.match(NUMS) || [], l = m.get(squash(s.replace(NUMS, '#'))); if (!l) return null;
+      for (const [parts, out] of l) { const args = []; if (parts.length === found.length && parts.every((p, i) => typeof p === 'number' ? (args[p] = found[i], true) : found[i].replace(/^\+/, '') === p || found[i] === '#')) { const r = put(out, args); if (!better || better(r)) return r; first ??= r; } }
+      return first;
     };
   }
 
-  function make(game, ui = {}) {
-    const names = new Map(Object.entries(game.names)), tidy = s => squash(s.replace(/["“”]/g, '')), texts = new Map(Object.entries(game.texts).map(([k, v]) => [tidy(k), v])), affixes = game.affixes, line = lines([...game.shown, ...game.stats], 0, 1);
+  function make(game, ui = {}, code = 'ru') {
+    const es = code === 'es', names = new Map(Object.entries(game.names)), tidy = s => squash(s.replace(/["“”]/g, '')), texts = new Map(Object.entries(game.texts).map(([k, v]) => [tidy(k), v])), affixes = game.affixes, line = lines([...game.shown, ...game.stats], 0, 1);
     // placeholders that touch: [index of the first mark, how many]
     const runs = k => { const out = []; let i = 0; for (const m of k.matchAll(/((?:\{\d+\})+)|<\d+\/?>/g)) { const n = m[1] ? m[1].split('}').length - 1 : 1; if (n > 1) out.push([i, n]); i += n; } return out; };
     const own = new Map(), own2 = [], cache = new Map(), missed = new Set();
@@ -53,7 +54,7 @@
       }
       let r = own.get(s) ?? names.get(s) ?? texts.get(tidy(s)) ?? line(s.replace(/ \((?:Local|Jewel|Jewellery)\)$/, '')); if (r != null) return r;
       for (const p of own2) if (s.includes(p.has)) { const m = p.re.exec(s); if (!m) continue; const args = [], raw = share(p, m); let bad = false; p.order.forEach((n, i) => { if (n != null) { args[n] = T(raw[i], deep + 1); bad = bad || lost(raw[i], args[n]); } }); if (bad || [...p.v.matchAll(/\{(\d+)\|/g)].some(x => !/\d/.test(args[x[1]]))) continue; // "Great items" is not "3 items"
-        return put(p.v.replace(/<(\/?)(\d+)(\/?)>/g, (x, a, n, z) => `<${a}${m.groups['t' + n]}${z}>`), args); }
+        return put(p.v.replace(/<(\/?)(\d+)(\/?)>/g, (x, a, n, z) => `<${a}${m.groups['t' + n]}${z}>`), args, es); }
       if (deep > 6) return null;
       const end = /^(.*[^\s.:,…!?])([.:,…!?]+)$/s.exec(s); if (end) { r = look(end[1], deep + 1); if (r != null) return r + end[2]; }
       const mark = /^([✓▾▴▲▼↻↺☆★·•⚡]\s*)(.+)$/s.exec(s); if (mark) { r = look(mark[2], deep + 1); return r == null ? null : mark[1] + r; }
@@ -72,7 +73,7 @@
       if (list) { const l = m.split('\n').map(x => LATIN.test(x) ? look(squash(x), deep + 1) : x); if (l.every(x => x != null)) return a + l.join('\n') + b; }
       const r = look(q, deep); if (r == null && list) return s.split('\n').map(x => T(x, deep)).join('\n');
       const out = r == null ? s : a + r + b; if (r == null && !deep) missed.add(q);
-      if (cache.size > 20000) cache.clear(); cache.set(s, out); return out;
+      if (cache.size > 20000) cache.clear(); cache.set(s, out); if (es && !cache.has(out)) cache.set(out, out); return out; // Spanish is written in Latin letters too: its own words must not be translated again
     }
     const known = s => look(squash(s), 0) != null;
 
@@ -91,6 +92,7 @@
       if (old.length === l.length && l.every((x, i) => typeof x === 'string' ? old[i].nodeType === 3 : old[i] === x)) l.forEach((x, i) => { if (typeof x === 'string' && old[i].data !== x) old[i].data = x; }); else e.replaceChildren(...l); }
   }
   function page(L, doc) {
+    const filled = new WeakMap(); // sentences already put in place
     const T = L.T, attr = (el, a) => { const v = el.getAttribute(a); if (!v || !LATIN.test(v)) return; const w = a === 'data-tip' ? v.split('|').map((x, i) => i ? T(x) : x).join('|') : T(v); if (w !== v) el.setAttribute(a, w); };
     const off = el => SKIP.test(el.tagName) || el.getAttribute('translate') === 'no';
     function walk(el) {
@@ -99,7 +101,7 @@
       if (el.tagName === 'OPTION' && !el.hasAttribute('value')) el.value = el.value; // its text is its value: keep the English one
       let own = false; for (const c of el.childNodes) if (c.nodeType === 3 && LATIN.test(c.data)) own = true;
       if (el.dataset.say) { const r = T(el.dataset.say); if (r !== el.textContent) el.textContent = r; return; } // a word with two meanings says which one it is: <button data-say="Close match">Close</button>
-      if (own && el.firstElementChild) { const els = [], s = flat(el, els), r = T(s); if (r !== s) { fill(el, r, els); own = false; } else L.missed.delete(squash(s)); }
+      if (own && el.firstElementChild) { const els = [], s = flat(el, els), r = filled.get(el) === s ? s : T(s); if (r !== s) { fill(el, r, els); filled.set(el, flat(el, [])); own = false; } else if (filled.has(el)) own = false; else L.missed.delete(squash(s)); }
       for (const c of [...el.childNodes]) if (c.nodeType === 1) walk(c); else if (own && c.nodeType === 3 && LATIN.test(c.data)) { const r = T(c.data); if (r !== c.data) c.data = r; }
     }
     const seen = new MutationObserver(l => {
@@ -113,13 +115,13 @@
   }
   // Called in the page's head once the dictionaries are in: from here on the page speaks that language.
   function start(code) {
-    const L = make(root.LANG_GAME, root.LANG_UI); document.documentElement.lang = code; page(L, document);
+    const L = make(root.LANG_GAME, root.LANG_UI, code); document.documentElement.lang = code; page(L, document);
     const ask = root.confirm.bind(root), Note = root.Notification; root.confirm = m => ask(L.T(m));
     if (Note) root.Notification = class extends Note { constructor(t, o) { super(L.T(t), { ...o, body: L.T(o?.body) }); } };
-    // Dates in that language; numbers as the Russian game writes them: 1 956, but 2.74
+    // Dates in that language; numbers as its game writes them: 1 956 in Russian, 1,956 in Spanish, and 2.74 in both
     for (const [P, f] of [[Date, 'toLocaleString'], [Date, 'toLocaleDateString'], [Date, 'toLocaleTimeString']]) { const was = P.prototype[f]; P.prototype[f] = function (l, o) { return was.call(this, Array.isArray(l) || !l ? code : l, o); }; }
-    const num = Number.prototype.toLocaleString; Number.prototype.toLocaleString = function (l, o) { return num.call(this, 'en-US', o).replace(/,/g, '\u00a0'); };
-    api.T = L.T; api.missed = L.missed; api.both = s => s + ' ' + L.T(s);
+    const num = Number.prototype.toLocaleString; Number.prototype.toLocaleString = function (l, o) { const s = num.call(this, 'en-US', o); return code === 'ru' ? s.replace(/,/g, '\u00a0') : s; };
+    api.T = L.T; api.missed = L.missed; api.both = s => { const t = L.T(s); return s + ' ' + t + ' ' + t.normalize('NFD').replace(/\p{M}/gu, ''); }; // "maná" is found with "mana" too
   }
   // T: a word or sentence in the chosen language; both: that and the English, for search boxes. Without a language they change nothing.
   const api = { make, lines, plural, start, missed: new Set(), T: s => s, both: s => s };

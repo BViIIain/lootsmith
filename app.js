@@ -163,7 +163,7 @@ function onHookKey(e) {
 }
 // Text on the clipboard, or '' (works whether clipboard.readText answers directly or with a promise).
 const readClip = async () => { const t = await clipboard.readText(); return typeof t === 'string' ? t : ''; };
-const isItem = t => /^\uFEFF?\s*(Item Class|Rarity|Класс предмета|Редкость): /.test(t); // a stray BOM or blank line first is fine
+const isItem = t => /^\uFEFF?\s*(Item Class|Rarity|Класс предмета|Редкость|Clase de objeto|Rareza): /.test(t); // a stray BOM or blank line first is fine
 let missed = null; // where the mouse was and when, if the last press copied nothing
 async function priceCheck(how, kind = 'price') {
   if (busy) return; busy = true;
