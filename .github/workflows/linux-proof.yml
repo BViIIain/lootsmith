@@ -54,7 +54,7 @@ jobs:
           chown -R player /home/player /run/user/1000; chmod 700 /run/user/1000
           cat > /home/player/go.sh <<'S'
           export XDG_RUNTIME_DIR=/run/user/1000 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 WINEDEBUG=err+all WINEDLLOVERRIDES=mscoree,mshtml= PROOF_NAME='KDE desktop' PROOF_OUT=/home/player/out PROOF_KDE=1
-          cd ~; mkdir -p out
+          unset GITHUB_STEP_SUMMARY; cd ~; mkdir -p out
           time timeout 150 wine wineboot -i > out/wineboot.txt 2>&1; timeout 30 wineserver -w; ls .wine
           cat > in.sh <<'I'
           for i in $(seq 50); do ls /tmp/.X11-unix/X* > /dev/null 2>&1 && break; sleep 0.2; done; ls /tmp/.X11-unix; export DISPLAY=${DISPLAY:-:0}
