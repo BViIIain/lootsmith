@@ -8,10 +8,9 @@ const x = (...a) => { try { return execFileSync('xdotool', a.map(String), { enco
 const probe = ev => fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map(JSON.parse).filter(e => !ev || e.ev === ev);
 const game = re => fs.readFileSync(GAME, 'utf8').split(/\r?\n/).filter(l => re.test(l));
 const until = async (f, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) { const v = f(); if (v) return v; } return null; };
-// Under KDE's Wayland the X11 screen can't be photographed: its own screenshot program can
-const photo = f => execFileSync(...(process.env.PROOF_KDE ? ['spectacle', ['-b', '-n', '-f', '-o', f]] : ['import', ['-window', 'root', f]]), { timeout: 20000, stdio: 'ignore' });
-const shot = n => { if (process.env.PROOF_KDE && n !== 'panel') return; try { photo(path.join(dir, n + '.png')); } catch {} };
-const colour = (px, py) => { try { return execFileSync(process.env.PROOF_KDE ? 'magick' : 'convert', [path.join(dir, 'panel.png'), '-crop', `1x1+${px}+${py}`, '-depth', '8', 'txt:-'], { encoding: 'utf8', timeout: 15000 }).match(/#[0-9A-F]{6}/)?.[0]; } catch (e) { return 'no picture: ' + e.message.slice(0, 80); } };
+const photo = f => execFileSync('import', ['-window', 'root', f], { timeout: 20000, stdio: 'ignore' });
+const shot = n => { if (process.env.PROOF_KDE) return; try { photo(path.join(dir, n + '.png')); } catch {} };
+const colour = (px, py) => { try { return execFileSync('convert', [path.join(dir, 'panel.png'), '-crop', `1x1+${px}+${py}`, '-depth', '8', 'txt:-'], { encoding: 'utf8', timeout: 15000 }).match(/#[0-9A-F]{6}/)?.[0]; } catch (e) { return 'no picture: ' + e.message.slice(0, 80); } };
 const asks = () => game(/^asked/).length;
 const results = [], say = (name, ok, note = '') => { results.push({ name, ok, note: String(note) }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (note !== '' ? '  (' + note + ')' : '')); };
 const press = async () => { const was = probe('result').length; x('key', 'ctrl+d'); await until(() => probe('result').length > was, 3000); await sleep(250); };
@@ -41,7 +40,8 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
   await press(); say('the next press works after holding', game(/^asked/).length === 22);
 
   say('opening the panel leaves the keyboard with the game', game(/^focus/).pop() === 'focus');
-  const p = probe('panel').pop();
+  const p = probe('panel').pop(), order = execFileSync('xprop', ['-root', '_NET_CLIENT_LIST_STACKING'], { encoding: 'utf8' }).match(/0x[0-9a-f]+/g).map(Number), pid = probe('ready').pop().panelId, gid = +x('search', '--name', '^Path of Exile 2$').split('\n')[0];
+  say('the desktop keeps the panel above the game', order.indexOf(pid) > order.indexOf(gid) && order.includes(gid), `from the bottom: ${order.map(i => i === pid ? 'panel' : i === gid ? 'game' : i).join(', ')}`);
   if (p) {
     const lost = game(/^focus lost/).length;
     const wid = at(); await click(p.x + 120, p.y + 145); shot('clicked');
@@ -67,8 +67,8 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
   await focus('^Path of Exile 2$'); await press(); say('back in the game it works again', probe('result').pop().item); shot('end');
   x('key', 'Escape'); await sleep(500); say('Esc closes the panel', probe('hidden').length);
   say('no crashes', !probe('crash').length && !probe('check failed').length, [...probe('crash'), ...probe('check failed'), ...probe('x11 error')].map(e => e.error).join(' ').slice(0, 300));
-  // last, because a photo can bring the KDE test desktop down
-  await press(); const z = probe('panel').pop(); shot('panel'); const c1 = colour(z.x + 420, z.y + 380); say('the panel is above the game', c1 === '#1C4F8A', c1);
+  // no photo on KDE: taking one crashes a KDE without a graphics card
+  if (!process.env.PROOF_KDE) { await press(); const z = probe('panel').pop(); shot('panel'); const c1 = colour(z.x + 420, z.y + 380); say('a photo shows the panel above the game', c1 === '#1C4F8A', c1); }
 
   const bad = results.filter(r => !r.ok).length, md = [`## ${process.env.PROOF_NAME || 'Linux test'}: ${results.length - bad} of ${results.length} passed`, '', '| | Check | Note |', '|---|---|---|', ...results.map(r => `| ${r.ok ? '✅' : '❌'} | ${r.name} | ${r.note.replace(/\|/g, '/')} |`), ''].join('\n');
   fs.writeFileSync(path.join(dir, 'results.md'), md); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);

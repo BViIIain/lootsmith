@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { name: proof-files, path: p }
-      - run: dnf install -yq --setopt=install_weak_deps=False kwin plasma-workspace plasma-desktop spectacle xorg-x11-server-Xwayland wine xdotool xterm ImageMagick nodejs dbus-daemon fuse3 fuse-libs procps-ng nss atk at-spi2-atk gtk3 alsa-lib cups-libs libXt libXtst libXrandr mesa-dri-drivers mesa-libgbm mesa-libEGL dejavu-sans-fonts util-linux > /dev/null; rpm -q kwin plasma-workspace wine-core xorg-x11-server-Xwayland
+      - run: dnf install -yq --setopt=install_weak_deps=False kwin plasma-workspace plasma-desktop xorg-x11-server-Xwayland wine xdotool xprop xterm ImageMagick nodejs dbus-daemon fuse3 fuse-libs procps-ng nss atk at-spi2-atk gtk3 alsa-lib cups-libs libXt libXtst libXrandr mesa-dri-drivers mesa-libgbm mesa-libEGL dejavu-sans-fonts util-linux > /dev/null; rpm -q kwin plasma-workspace wine-core xorg-x11-server-Xwayland
       - name: Test
         run: |
           useradd -m player; chmod +x p/*.AppImage; cp -r p /home/player/p; mkdir -p /run/user/1000 /home/player/.config /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
@@ -53,7 +53,7 @@ jobs:
           printf '[Xwayland]\nXwaylandEisNoPrompt=true\n[Windows]\nFocusStealingPreventionLevel=0\n' > /home/player/.config/kwinrc
           chown -R player /home/player /run/user/1000; chmod 700 /run/user/1000
           cat > /home/player/go.sh <<'S'
-          export XDG_RUNTIME_DIR=/run/user/1000 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 WINEDEBUG=err+all WINEDLLOVERRIDES=mscoree,mshtml= KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 PROOF_NAME='KDE desktop' PROOF_OUT=/home/player/out PROOF_KDE=1
+          export XDG_RUNTIME_DIR=/run/user/1000 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 WINEDEBUG=err+all WINEDLLOVERRIDES=mscoree,mshtml= PROOF_NAME='KDE desktop' PROOF_OUT=/home/player/out PROOF_KDE=1
           cd ~; mkdir -p out
           time timeout 150 wine wineboot -i > out/wineboot.txt 2>&1; timeout 30 wineserver -w; ls .wine
           cat > in.sh <<'I'

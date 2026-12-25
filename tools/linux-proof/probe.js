@@ -67,16 +67,16 @@ async function check() {
 // Wine holds the mouse while a game fills the only screen: clicks on the panel would land in the game. It lets go when the
 // game loses the keyboard, so the panel has the keyboard while the mouse is over it, and hands it back when the mouse leaves.
 function keyboard(on) {
-  if (on === has) return; has = on; panel.setFocusable(on); // a panel that can't have the keyboard throws its keys away
-  if (on) { X.SetInputFocus(panelId, 1); panel.webContents.focus(); } else if (!front.id || front.id === panelId) activate(gameId); // else the player already went to another window
+  if (on === has) return; has = on;
+  if (on) { activate(panelId); panel.webContents.focus(); } else if (!front.id || front.id === panelId) activate(gameId); // else the player already went to another window
   log('keyboard', { to: on ? 'panel' : 'game' });
 }
-// Wine only takes the keyboard back when the window manager offers it, so the manager is asked, the way a taskbar does it.
+// Wine only gives and takes the keyboard (and the mouse) through the window manager, so the manager is asked, the way a taskbar does it.
 function activate(id) {
   const b = Buffer.alloc(32); b[0] = 33; b[1] = 32; b.writeUInt32LE(id, 4); b.writeUInt32LE(atoms._NET_ACTIVE_WINDOW, 8); b.writeUInt32LE(2, 12);
   X.SendEvent(root, 0, 0x180000, b);
 }
-// Linux can't move this kind of window by itself, so it follows the mouse until the button is let go.
+// The panel follows the mouse until the button is let go: the same on every desktop.
 let drag = null;
 function startDrag() { const p = screen.getCursorScreenPoint(), b = panel.getBounds(); drag = { x: p.x - b.x, y: p.y - b.y, width: b.width, height: b.height }; follow(); }
 function follow() { if (!drag) return; const p = screen.getCursorScreenPoint(); panel.setBounds({ x: p.x - drag.x, y: p.y - drag.y, width: drag.width, height: drag.height }); setTimeout(follow, 16); }
@@ -91,6 +91,8 @@ const PAGE = `<title>Lootsmith test panel</title><body style="margin:0;backgroun
 <input id=i style="width:300px;height:40px;font-size:20px" placeholder="Type a number, then Enter"
  onmousedown="document.title='type'" onkeydown="if(event.key==='Enter')document.title='done'"><script>for(const e of ['mousedown','click','keydown'])addEventListener(e,v=>console.log(e+' '+(v.key||v.target.id)),true)</script>`;
 function show(text) {
+  // The panel belongs to the game's window: the desktop then keeps it above the game, even full screen (68 = WM_TRANSIENT_FOR, 33 = a window)
+  const g = Buffer.alloc(4); g.writeUInt32LE(gameId); X.ChangeProperty(0, panelId, 68, 33, 32, g);
   panel.webContents.executeJavaScript(`document.getElementById('out').textContent=${JSON.stringify(text)}`);
   if (!panel.isVisible()) { const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea; panel.setBounds({ x: a.x + a.width - 464, y: a.y + 200, width: 440, height: 400 }); panel.showInactive(); }
   panel.setAlwaysOnTop(true, 'screen-saver'); panel.moveTop();
@@ -103,7 +105,7 @@ function type(on) {
 }
 
 app.whenReady().then(async () => {
-  panel = new BrowserWindow({ focusable: false, title: 'Lootsmith test panel', width: 440, height: 400, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, show: false, fullscreenable: false, backgroundColor: '#00000000' });
+  panel = new BrowserWindow({ title: 'Lootsmith test panel', width: 440, height: 400, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, show: false, fullscreenable: false, backgroundColor: '#00000000' });
   panel.on('page-title-updated', (e, t) => { if (t === 'type') type(true); if (t === 'drag') { startDrag(); panel.webContents.executeJavaScript(`document.title='x'`); } if (t === 'done') { type(false); panel.webContents.executeJavaScript(`document.title='x';i.value`).then(v => log('typed', { value: v })); } });
   panel.webContents.on('console-message', e => log('page', { said: e.message }));
   await panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(PAGE));
