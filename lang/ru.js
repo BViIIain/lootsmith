@@ -2754,5 +2754,16 @@
   "Empty slots: find items with as many free prefix or suffix slots as yours. P/S counts both kinds together.": "Пустые места: поиск предметов, у которых свободно столько же мест для префиксов или суффиксов, сколько у вашего. P/S считает оба вида вместе.",
   "Craft guide: the best next step for this item. Click any step to see everything it can add; the ones you want come first.": "Подсказки по созданию: лучший следующий шаг для этого предмета. Щёлкните любой шаг, чтобы увидеть всё, что он может добавить; нужные вам свойства идут первыми.",
   "The chance that this step adds at least one modifier you want.": "Шанс, что этот шаг добавит хотя бы одно нужное вам свойство.",
-  "What else you could do. The best step isn’t always the one with the highest chance: it also counts what you can still do afterwards.": "Что ещё можно сделать. Лучший шаг — не всегда тот, у которого самый высокий шанс: учитывается и то, что можно будет сделать потом."
+  "What else you could do. The best step isn’t always the one with the highest chance: it also counts what you can still do afterwards.": "Что ещё можно сделать. Лучший шаг — не всегда тот, у которого самый высокий шанс: учитывается и то, что можно будет сделать потом.",
+  "Linux (testing)": "Linux (тестирование)",
+  "Not ready yet. Volunteers wanted!": "Версия ещё не готова. Нужны добровольцы!",
+  "A small test of the price check key": "Небольшой тест клавиши проверки цены",
+  "For Linux, or Steam Deck in Desktop Mode": "Для Linux или Steam Deck в режиме рабочего стола",
+  "Takes about 10 minutes": "Займёт около 10 минут",
+  "Your feedback helps get it working": "Ваши отзывы помогут всё наладить",
+  "It doesn’t show prices yet": "Цены пока не показывает",
+  "Get the Linux test": "Скачать тест для Linux",
+  "About 120 MB, <1>how to help</1>": "Около 120 МБ, <1>как помочь</1>",
+  "Play on Linux? Help get Lootsmith working": "Играете на Linux? Помогите запустить Lootsmith",
+  "A Linux version is being tested, and volunteers are welcome. <1>Get the small test program</1>, try it in game for 10 minutes, then send what worked and what didn’t to <2>hello@lootsmith.app</2>.": "Версия для Linux сейчас тестируется, и мы будем рады добровольцам. <1>Скачайте небольшую тестовую программу</1>, проверьте её в игре минут 10 и напишите на <2>hello@lootsmith.app</2>, что сработало, а что нет."
 };

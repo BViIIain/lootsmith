@@ -64,11 +64,11 @@
 
   /* three ways to use it: each its own colour, like a drop */
   #browser-or-app { background:var(--slate); padding:64px 0 72px; }
-  .ways { display:grid; grid-template-columns:repeat(3, 1fr); gap:24px; }
+  .ways { display:grid; grid-template-columns:repeat(4, 1fr); gap:18px; }
   .way { --c:#7fe0f4; position:relative; display:flex; flex-direction:column; padding:34px 26px 26px; background:linear-gradient(color-mix(in srgb, var(--c) 15%, #17110d), #17110d 230px); border:1px solid color-mix(in srgb, var(--c) 45%, #ffffff10); border-radius:16px; }
-  .way.w { --c:#ffd23c; } .way.k { --c:#a86bff; }
+  .way.w { --c:#ffd23c; } .way.k { --c:#a86bff; } .way.l { --c:#8fce8a; border-style:dashed; }
   .way h3 { font-family:var(--display); align-self:flex-start; padding:4px 16px; margin:0 0 14px; font-size:24px; border:1px solid; }
-  .way h3 { background:#12505e; color:#fff; border-color:#7fe0f4; } .way.w h3 { background:#ffd23c; color:#000; border-color:#fff3d0; } .way.k h3 { background:#7a1fff; color:#fff; border-color:#fff; }
+  .way h3 { background:#12505e; color:#fff; border-color:#7fe0f4; } .way.w h3 { background:#ffd23c; color:#000; border-color:#fff3d0; } .way.k h3 { background:#7a1fff; color:#fff; border-color:#fff; } .way.l h3 { background:#1f4a2a; color:#fff; border-color:#8fce8a; border-style:dashed; }
   .way > p { margin:0 0 14px; font-size:19px; }
   .way ul { list-style:none; margin:0 0 24px; padding:0; color:#ddd0bf; } .way li { padding:7px 0 7px 26px; position:relative; border-top:1px solid #ffffff14; }
   .way li::before { content:""; position:absolute; left:4px; top:15px; width:9px; height:9px; transform:rotate(45deg); background:var(--c); }
@@ -108,6 +108,9 @@
   #language { background:linear-gradient(100deg, #12343d, #15262b 60%, #17201f); padding:56px 0; } #language p { color:#cfe0e3; margin:0 0 22px; max-width:38em; } #language .btn + p { margin:18px 0 0; }
   footer { background:var(--deep); padding:34px 0 48px; color:var(--mist); font-size:16px; } footer p { margin:0 0 6px; }
 
+  #linux { padding:44px 0; } #linux h2 { font-size:28px; margin-bottom:10px; } #linux p { color:var(--mist); margin:0; max-width:42em; }
+  .green { border-color:#8fce8a; color:#cdeccb; } .green:hover { background:#1f4a2a; }
+  @media (max-width:1240px) { .ways { grid-template-columns:repeat(2, 1fr); } }
   @media (max-width:1000px) { .ways, .pair { grid-template-columns:1fr; } .pair { gap:44px; } .tools { grid-template-columns:repeat(2, 1fr); } .lead, .row, .row.flipped { grid-template-columns:1fr; gap:24px; } .row.flipped .shot { order:0; } }
   @media (max-width:820px) {
     .wrap { padding:0 20px; } .hero { display:block; } .say { width:auto; padding:16px 0 8px; } .ground { position:relative; inset:auto; height:410px; margin:0 -20px; overflow:hidden; } .flip { bottom:14px; left:50%; flex-direction:column; gap:6px; }
@@ -177,6 +180,10 @@
       <p>Build your filter here, play with it on your console.</p>
       <ul><li>The same filter, colours and strictness</li><li>Goes through your Path of Exile account</li><li>You can do it all on your phone</li><li class="no">No price checks in game</li><li class="no">You update it yourself when prices change</li></ul>
       <a class="btn violet" href="app/#console">Build a console filter</a><small><a href="#console">How it works</a></small></div>
+    <div class="way l"><h3>Linux (testing)</h3>
+      <p>Not ready yet. Volunteers wanted!</p>
+      <ul><li>A small test of the price check key</li><li>For Linux, or Steam Deck in Desktop Mode</li><li>Takes about 10 minutes</li><li>Your feedback helps get it working</li><li class="no">It doesn’t show prices yet</li></ul>
+      <a class="btn green" href="https://github.com/BViIIain/lootsmith/releases/tag/linux-test-1">Get the Linux test</a><small>About 120 MB, <a href="#linux">how to help</a></small></div>
   </div>
   <details><summary>Compare everything side by side</summary><div class="scroll"><table>
     <thead><tr><th scope="col">What you can do</th><th scope="col">Browser</th><th scope="col">Windows app</th><th scope="col">Console</th></tr></thead>
@@ -257,6 +264,11 @@
   <p>It speaks English and Russian so far. Vote for the next one, or add yours if it isn’t on the list.</p>
   <a class="btn cyan" href="https://github.com/BViIIain/lootsmith-releases/issues/1">Vote for a language</a>
   <p>Voting is on GitHub and needs a free account. Without one, write to <a href="mailto:hello@lootsmith.app?subject=Lootsmith%20in%20my%20language">hello@lootsmith.app</a>.</p>
+</div></section>
+
+<section id="linux"><div class="wrap">
+  <h2>Play on Linux? Help get Lootsmith working</h2>
+  <p>A Linux version is being tested, and volunteers are welcome. <a href="https://github.com/BViIIain/lootsmith/releases/tag/linux-test-1">Get the small test program</a>, try it in game for 10 minutes, then send what worked and what didn’t to <a href="mailto:hello@lootsmith.app?subject=Lootsmith%20Linux%20test">hello@lootsmith.app</a>.</p>
 </div></section>
 
 <footer><div class="wrap">
