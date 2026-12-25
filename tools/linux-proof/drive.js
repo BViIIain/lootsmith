@@ -17,13 +17,15 @@ const press = async () => { const was = probe('result').length; x('key', 'ctrl+d
 const once = async () => { const a = asks(); await press(); return asks() === a + 1 && !!probe('result').pop().item; }; // one press, one copy, one item
 const at = () => x('getmouselocation', '--shell').replace(/\n/g, ' ');
 const click = async (px, py) => { x('mousemove', px - 5, py); await sleep(80); x('mousemove', px, py); await sleep(150); x('mousedown', 1); await sleep(80); x('mouseup', 1); await sleep(700); };
-const focus = async name => { x('search', '--name', name, 'windowactivate'); await until(() => (probe('front').pop() || {}).title?.match(name), 4000); await sleep(500); };
+const focus = async (name, seen = name) => { x('search', '--name', name, 'windowactivate'); await until(() => (probe('front').pop() || {}).title?.match(seen), 4000); await sleep(500); };
 
 (async () => {
-  const kids = [spawn('wine', [exe, 'Z:' + GAME.replace(/\//g, '\\')], { stdio: ['ignore', 'ignore', fs.openSync(path.join(dir, 'wine.txt'), 'w')] })];
-  say('the pretend game started', await until(() => game(/^ready/).length, 60000)); if (!results[0].ok) { shot('nogame'); fs.writeFileSync(path.join(dir, 'programs.txt'), execFileSync('ps', ['axfww', '-o', 'pid,etime,args'], { encoding: 'utf8' })); process.exit(1); }
+  const kids = [];
   const env = { ...process.env, PROOF_LOG: LOG }, app = spawn(prog, args, { env, stdio: ['ignore', fs.openSync(path.join(dir, 'app.txt'), 'w'), fs.openSync(path.join(dir, 'app-errors.txt'), 'w')] }); kids.push(app);
   say('the test program started', await until(() => probe('ready').length, 40000));
+  await until(() => /Lootsmith/.test(x('search', '--onlyvisible', '--name', '^Lootsmith test panel$', 'getwindowname')), 5000); say('it shows a start message', !!x('search', '--onlyvisible', '--name', '^Lootsmith test panel$'));
+  kids.push(spawn('wine', [exe, 'Z:' + GAME.replace(/\//g, '\\')], { stdio: ['ignore', 'ignore', fs.openSync(path.join(dir, 'wine.txt'), 'w')] }));
+  say('the pretend game started', await until(() => game(/^ready/).length, 60000)); if (!results.at(-1).ok) { shot('nogame'); fs.writeFileSync(path.join(dir, 'programs.txt'), execFileSync('ps', ['axfww', '-o', 'pid,etime,args'], { encoding: 'utf8' })); process.exit(1); }
   const starts = probe('start'); say('it restarted itself once in X11 mode', starts.length === 2 && !starts[0].x11 && starts[1].x11, starts.map(s => s.x11 ? 'x11' : 'default').join(' then '));
   await focus('^Path of Exile 2$');
   say('it sees the game in front', /^Path of Exile 2/.test((probe('front').pop() || {}).title), (probe('front').pop() || {}).title);
@@ -62,13 +64,16 @@ const focus = async name => { x('search', '--name', name, 'windowactivate'); awa
   say('nothing under the mouse: no old item is shown', !e.item, e.text); x('key', 'F9'); await sleep(300);
   x('key', 'F10'); await sleep(300); await press(); e = probe('result').pop(); say('a copy that comes 0.9 seconds late still works', e.item, e.ms + ' ms'); x('key', 'F10'); await sleep(300);
 
-  kids.push(spawn('xterm', ['-T', 'Another window', '-e', 'sleep', '600'], { stdio: 'ignore' })); await sleep(1500); await focus('^Another window$');
+  kids.push(spawn('xterm', ['-T', 'Private name', '-e', 'sleep', '600'], { stdio: 'ignore' })); await sleep(1500); await focus('^Private name$', '^another window$');
   const a = game(/^asked/).length; x('key', 'ctrl+d'); await sleep(1500); say('in another window the key does nothing', game(/^asked/).length === a && !/Path of Exile/.test(probe('front').pop().title), probe('front').pop().title);
   await focus('^Path of Exile 2$'); await press(); say('back in the game it works again', probe('result').pop().item); shot('end');
   x('key', 'Escape'); await sleep(500); say('Esc closes the panel', probe('hidden').length);
   say('no crashes', !probe('crash').length && !probe('check failed').length, [...probe('crash'), ...probe('check failed'), ...probe('x11 error')].map(e => e.error).join(' ').slice(0, 300));
+  say('the log holds no other window\'s name', !/Private name/.test(fs.readFileSync(LOG, 'utf8')));
   // no photo on KDE: taking one crashes a KDE without a graphics card
   if (!process.env.PROOF_KDE) { await press(); const z = probe('panel').pop(); shot('panel'); const c1 = colour(z.x + 420, z.y + 380); say('a photo shows the panel above the game', c1 === '#1C4F8A', c1); }
+
+  await press(); const e2 = probe('panel').pop(); x('mousemove', e2.x + 120, e2.y + 340); await sleep(500); await click(e2.x + 120, e2.y + 360); say('Close the test closes it', await until(() => probe('quit').length, 4000));
 
   const bad = results.filter(r => !r.ok).length, md = [`## ${process.env.PROOF_NAME || 'Linux test'}: ${results.length - bad} of ${results.length} passed`, '', '| | Check | Note |', '|---|---|---|', ...results.map(r => `| ${r.ok ? '✅' : '❌'} | ${r.name} | ${r.note.replace(/\|/g, '/')} |`), ''].join('\n');
   fs.writeFileSync(path.join(dir, 'results.md'), md); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);

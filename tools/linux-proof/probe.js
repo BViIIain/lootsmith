@@ -5,12 +5,15 @@ const { spawn } = require('child_process'), fs = require('fs'), os = require('os
 const LOG = process.env.PROOF_LOG || path.join(os.homedir(), 'lootsmith-linux-test.log');
 const log = (ev, more = {}) => fs.appendFileSync(LOG, JSON.stringify({ t: Date.now(), ev, ...more }) + '\n');
 const X11 = '--ozone-platform=x11';
-log('start', { x11: process.argv.includes(X11), appimage: !!process.env.APPIMAGE, session: process.env.XDG_SESSION_TYPE, desktop: process.env.XDG_CURRENT_DESKTOP });
+let distro = ''; try { distro = /^PRETTY_NAME="?([^"\n]*)/m.exec(fs.readFileSync('/etc/os-release', 'utf8'))[1]; } catch {}
+log('start', { distro, x11: process.argv.includes(X11), appimage: !!process.env.APPIMAGE, session: process.env.XDG_SESSION_TYPE, desktop: process.env.XDG_CURRENT_DESKTOP });
 if (!process.argv.includes(X11)) { // overlays and keys need X11, and Electron only takes this from the command line
   spawn(process.env.APPIMAGE || process.execPath, [...process.argv.slice(1), X11], { detached: true, stdio: 'ignore' }).unref();
   app.exit(0); return;
 }
-process.on('uncaughtException', e => log('crash', { error: String(e && e.stack || e) }));
+const plain = e => String(e && e.stack || e).replaceAll(os.homedir(), '~'); // the home folder holds the player's name
+process.on('uncaughtException', e => log('crash', { error: plain(e) }));
+if (!app.requestSingleInstanceLock()) { app.exit(0); return; } // two of them would copy twice per key press
 
 const { uIOhook, UiohookKey: K } = require('uiohook-napi');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,9 +34,10 @@ const prop = (id, a) => new Promise(r => X.GetProperty(0, id, a, 0, 0, 1024, (e,
 async function watch() {
   const d = await prop(root, atoms._NET_ACTIVE_WINDOW), id = d && d.length >= 4 ? d.readUInt32LE(0) : 0;
   const name = id ? await prop(id, atoms._NET_WM_NAME) : null, title = name ? name.toString('utf8') : '';
-  if (id !== front.id || title !== front.title) log('front', { id, title });
-  front = { id, title };
-  const real = title.startsWith('Path of Exile') && !/ [-—–] /.test(title), game = real || (has && (!id || id === panelId)); if (real) gameId = id; // the panel with the keyboard counts as in the game
+  const real = title.startsWith('Path of Exile') && !/ [-—–] /.test(title), shown = real ? title : id === panelId ? 'the panel' : id ? 'another window' : ''; // never another program's title
+  if (id !== front.id || shown !== front.title) log('front', { id, title: shown });
+  front = { id, title: shown };
+  const game = real || (has && (!id || id === panelId)); if (real && id !== gameId) { if (!gameId) panel.hide(); gameId = id; } // the start message goes away; the panel with the keyboard counts as in the game
   if (game !== globalShortcut.isRegistered('Ctrl+D')) game ? log('key on', { ok: globalShortcut.register('Ctrl+D', check) }) : (globalShortcut.unregister('Ctrl+D'), log('key off'));
 }
 
@@ -60,7 +64,7 @@ async function check() {
     // the start of an item only, never other text
     log('result', { n, item, ms: Date.now() - at, text: item ? text.split(/\r?\n/).slice(0, 3).join(' | ') : `(${text.length} letters, not an item)` });
     show(item ? `Check ${n}: ` + text.split(/\r?\n/).slice(0, 3).join(' | ') : `Check ${n}: no item came back`);
-  } catch (e) { log('check failed', { error: String(e && e.stack || e) }); } finally { busy = false; }
+  } catch (e) { log('check failed', { error: plain(e) }); } finally { busy = false; }
 }
 
 // ---------- the panel ----------
@@ -86,10 +90,10 @@ function hover() {
   if (over && !has && front.id === gameId) keyboard(true); if (!over && has && !typing) keyboard(false);
 }
 const PAGE = `<title>Lootsmith test panel</title><body style="margin:0;background:#1c4f8a;color:#fff;font:16px sans-serif;border-radius:12px;height:100vh;box-sizing:border-box;padding:20px">
-<div id=drag onmousedown="document.title='drag'" style="height:40px;background:#123">Drag me</div><p id=out>Hover an item and press Ctrl+D</p>
+<div id=drag onmousedown="document.title='drag'" style="height:40px;background:#123">Drag me</div><p id=out>Now start Path of Exile 2 (Windowed Fullscreen), hover an item and press Ctrl+D. This message closes when the game is in front.</p>
 <button id=b style="width:200px;height:40px" onclick="this.textContent='clicked '+(window.c=(window.c||0)+1)">Click me</button><br><br>
 <input id=i style="width:300px;height:40px;font-size:20px" placeholder="Type a number, then Enter"
- onmousedown="document.title='type'" onkeydown="if(event.key==='Enter')document.title='done'"><script>for(const e of ['mousedown','click','keydown'])addEventListener(e,v=>console.log(e+' '+(v.key||v.target.id)),true)</script>`;
+ onmousedown="document.title='type'" onkeydown="if(event.key==='Enter')document.title='done'"><button style="position:absolute;left:20px;bottom:20px;width:200px;height:40px" onclick="document.title='quit'">Close the test</button><script>for(const e of ['mousedown','click'])addEventListener(e,v=>console.log(e+' '+v.target.id),true)</script>`;
 function show(text) {
   // The panel belongs to the game's window: the desktop then keeps it above the game, even full screen (68 = WM_TRANSIENT_FOR, 33 = a window)
   const g = Buffer.alloc(4); g.writeUInt32LE(gameId); X.ChangeProperty(0, panelId, 68, 33, 32, g);
@@ -106,15 +110,16 @@ function type(on) {
 
 app.whenReady().then(async () => {
   panel = new BrowserWindow({ title: 'Lootsmith test panel', width: 440, height: 400, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, show: false, fullscreenable: false, backgroundColor: '#00000000' });
-  panel.on('page-title-updated', (e, t) => { if (t === 'type') type(true); if (t === 'drag') { startDrag(); panel.webContents.executeJavaScript(`document.title='x'`); } if (t === 'done') { type(false); panel.webContents.executeJavaScript(`document.title='x';i.value`).then(v => log('typed', { value: v })); } });
+  panel.on('page-title-updated', (e, t) => { if (t === 'quit') return app.quit(); if (t === 'type') type(true); if (t === 'drag') { startDrag(); panel.webContents.executeJavaScript(`document.title='x'`); } if (t === 'done') { type(false); panel.webContents.executeJavaScript(`document.title='x';i.value`).then(v => log('typed', { value: v })); } });
   panel.webContents.on('console-message', e => log('page', { said: e.message }));
   await panel.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(PAGE));
   panelId = panel.getNativeWindowHandle().readUInt32LE(0);
-  uIOhook.on('keyup', e => { if (e.keycode === K.D) { down = false; log('key let go'); } });
+  uIOhook.on('keyup', e => { if (e.keycode === K.D && down) { down = false; log('key let go'); } });
   uIOhook.on('keydown', e => { if (e.keycode === K.Escape && panel.isVisible()) { panel.hide(); log('hidden'); } });
   uIOhook.on('mouseup', () => { drag = null; });
-  uIOhook.on('mousedown', e => log('mouse', { x: e.x, y: e.y }));
-  setInterval(hover, 50); uIOhook.start(); connect(); log('ready', { panelId, platform: process.platform, scale: screen.getPrimaryDisplay().scaleFactor });
+  uIOhook.on('mousedown', e => has && log('mouse', { x: e.x, y: e.y }));
+  const a = screen.getPrimaryDisplay().workArea; panel.setBounds({ x: a.x + a.width - 464, y: a.y + 200, width: 440, height: 400 }); panel.showInactive();
+  setInterval(hover, 50); uIOhook.start(); connect(); log('ready', { panelId, platform: process.platform, screens: screen.getAllDisplays().map(d => `${d.bounds.width}x${d.bounds.height} at ${d.scaleFactor}`) });
 });
 app.on('window-all-closed', () => {});
 app.on('will-quit', () => { globalShortcut.unregisterAll(); uIOhook.stop(); log('quit'); });
