@@ -21,7 +21,7 @@ const actOf = id => { const m = id.match(/^(G|P|C)(\d+)/); return m ? (m[1] === 
 // "MapSpiderWoods" -> "Spider Woods", "MapUberBoss_Monolith" -> "Monolith (boss)"
 const prettyMap = id => id.replace(/^Map(Unique|UberBoss_)?/, '').replace(/_Quest$/, '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim() + (/UberBoss/.test(id) ? ' (boss)' : '');
 
-// A piece cut out of a log line keeps the whole chunk it came from (up to 1 MB) in memory. Stored pieces are copied
+// A piece cut out of a log line keeps the whole chunk it came from in memory. Stored pieces are copied
 // (and repeats shared), so memory stays small however big the game log is.
 const own = (pool, s) => s == null ? s : pool.get(s) ?? (pool.set(s, s = Buffer.from(s, 'utf8').toString('utf8')), s);
 

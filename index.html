@@ -508,9 +508,17 @@
   .guide { display:none; max-width:1240px; margin:0 auto; padding:18px 26px 40px; flex-direction:column; gap:10px; }
   .guide.on { display:flex; }
   .guide h2 { margin:0; font:700 27px/1.1 var(--display); color:#fff3dc; }
-  #guide-chance { --a:var(--verdigris); } #guide-anoint { --a:var(--dusk); } #guide-socket { --a:var(--slate); } #guide-uniques { --a:#b5527f; } #guide-craft { --a:#7fae4a; }
+  #guide-chance { --a:var(--verdigris); } #guide-anoint { --a:var(--dusk); } #guide-socket { --a:var(--slate); } #guide-uniques { --a:#b5527f; } #guide-craft { --a:#7fae4a; } #guide-boss { --a:#c25a48; }
   .guide .gintro { margin:0; max-width:78ch; font-size:13.5px; line-height:1.55; }
   #gBody, #aBody, #sBody, #uBody, #cBody { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap:12px; align-items:stretch; }
+  #bBody .bg { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; } #bBody .bs { margin:0; padding-bottom:14px; text-align:left; } #bBody h3 { margin:26px 0 10px; } #bBody h3:first-child { margin-top:0; }
+  @media (min-width:901px) { .bg .bs:last-child:nth-child(odd) { grid-column:1 / -1; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:14px; } .bg .bs:last-child:nth-child(odd) > :not(.bx:not(.need)) { grid-column:1 / -1; } } @media (max-width:900px) { #bBody .bg { grid-template-columns:minmax(0, 1fr); } }
+  .bs .ah { text-align:left; font:700 16px var(--display); letter-spacing:.03em; color:#e6cf9a; } .bs p { margin:0 0 6px; font-size:14px; line-height:1.45; color:#e6e1dc; } .bs p b { color:var(--bone); font-weight:600; } .ar.bs { background:linear-gradient(color-mix(in srgb, var(--a) 20%, var(--card)), var(--card) 90px); } .bs .bx { margin-top:12px; padding:9px 12px 5px; background:#0000003d; border-radius:8px; } .bs .bx:last-of-type { flex:1 0 auto; } .bs .bx.need { background:#7fe0f412; box-shadow:inset 3px 0 var(--ice); } .bs .bx .sl { margin:0 0 5px; font-size:14px; letter-spacing:0; color:#e6cf9a; } .bs .need .sl { color:var(--ice); } .bs table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:14.5px; font-weight:500; } .bs td { padding:5px 0; border-top:1px solid #ffffff14; vertical-align:middle; }
+  .bs td:first-child { width:34px; } .bs td img { display:block; width:26px; height:26px; object-fit:contain; } .bs td:nth-child(2), .bs td a { color:#f7f2ea; text-decoration:none; } .bs td a:hover { text-decoration:underline; } .bs tr:hover { background:#ffffff0d; } .bs td small { display:block; font-size:11.5px; color:#b9b2ab; } .bs td:nth-child(3) { width:176px; padding:4px 0 4px 8px; white-space:nowrap; } .bs td:last-child { width:84px; text-align:right; white-space:nowrap; color:#f7f2ea; }
+  .bm { margin:14px 0 0; padding:10px 16px; background:var(--card); border-radius:12px; } .bm summary { cursor:pointer; font-weight:600; font-size:15px; color:var(--bone); } .bm summary small { font-weight:400; color:var(--ash); } .bm .hint { margin:6px 0 8px; } .bm > div { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap:0 20px; } .bm div p { margin:0; padding:7px 0; border-top:1px solid #ffffff12; font-size:13px; } .bm p a { display:block; color:var(--bone); text-decoration:none; } .bm p a:hover { text-decoration:underline; } .bm i { margin-left:8px; } .bm p > span, .bm i { color:#b9b2ab; font-style:normal; font-size:12px; } .bm em { display:block; font-style:normal; font-size:12px; color:#8fd694; }
+  @media (max-width:640px) { .bs tr { display:grid; grid-template-columns:34px minmax(0, 1fr) auto; align-items:center; border-top:1px solid #ffffff12; padding:5px 0; } .bs :is(td, td:nth-child(3), td:last-child) { width:auto; padding:0; border:0; } .bs td:first-child { grid-row:span 2; } .bs td:nth-child(3) { grid-area:2 / 2; } .bs td:last-child { grid-area:1 / 3 / 3; } }
+  .bs .r5 { color:#8fd694; } .bs .r4 { color:#cfd8a0; } .bs .r3 { color:#f0c46a; } .bs .r2 { color:#f09a5a; } .bs .r1 { color:#f07a7a; } .bs .r0 { color:#bdb5ae; } .bs .bn { margin:auto 0 0; padding-top:10px; font-size:12.5px; color:#bdb5ae; }
+  #tip.boss { width:440px; } #tip.boss .pic img { width:420px; height:280px; }
   /* The simulator fits the window: each column scrolls by itself */
   #guide-sim h2 { display:none; } #area-guides:has(#guide-sim.on) .toolbar > :is(.hint, .spacer) { display:none; } @media (max-width:1750px) { #area-guides .toolbar > :is(.hint, .spacer) { display:none; } }
   #guide-sim .gintro { max-width:none; } #guide-sim:has(.cs-mid) .gintro { display:none; }
@@ -632,7 +640,7 @@
   #area-market { background:radial-gradient(ellipse 60% 75% at 100% 100%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), radial-gradient(ellipse 50% 60% at 45% 0%, color-mix(in srgb, var(--a) 20%, transparent), transparent 75%), #111115; }
   #area-character { background:radial-gradient(ellipse 60% 70% at 100% 90%, #6f5fd638, transparent 75%), radial-gradient(ellipse 55% 60% at 0% 60%, #00a88826, transparent 75%), #111115; }
   #area-guides { background:radial-gradient(ellipse 60% 70% at 100% 100%, color-mix(in srgb, var(--a) 22%, transparent), transparent 75%), radial-gradient(ellipse 60% 55% at 30% 0%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), #111115; }
-  #area-guides:has(#guide-chance.on) { --a:var(--verdigris); } #area-guides:has(#guide-anoint.on) { --a:var(--dusk); } #area-guides:has(#guide-socket.on) { --a:var(--slate); } #area-guides:has(#guide-uniques.on) { --a:#b5527f; } #area-guides:has(#guide-craft.on) { --a:#7fae4a; } #area-guides:has(#guide-sim.on) { --a:#8a70d6; }
+  #area-guides:has(#guide-chance.on) { --a:var(--verdigris); } #area-guides:has(#guide-anoint.on) { --a:var(--dusk); } #area-guides:has(#guide-socket.on) { --a:var(--slate); } #area-guides:has(#guide-uniques.on) { --a:#b5527f; } #area-guides:has(#guide-craft.on) { --a:#7fae4a; } #area-guides:has(#guide-boss.on) { --a:#c25a48; } #area-guides:has(#guide-sim.on) { --a:#8a70d6; }
   :is(#area-market, #area-guides, #area-character) > .toolbar { background:#0d0d1066; } .mlist th { background:#141418; } #area-guides .gctl { background:#141418f2; }
   #mcats button.on { background:linear-gradient(90deg, color-mix(in srgb, var(--a) 45%, var(--card)), color-mix(in srgb, var(--a) 14%, var(--card))); color:#fff; }
   .mlist tbody tr { --g:#7d7d88; } .mlist tr:has(.spark.up) { --g:var(--a); } .mlist tr:has(.spark.down) { --g:#d8443f; } .mlist td { position:relative; } .mlist td:first-child { overflow:hidden; background:linear-gradient(90deg, color-mix(in srgb, var(--g) 34%, var(--card)), color-mix(in srgb, var(--g) 17%, var(--card))); } .mlist td.pr { background:linear-gradient(90deg, color-mix(in srgb, var(--g) 17%, var(--card)), color-mix(in srgb, var(--g) 9%, var(--card))); } .mlist td.trend { background:linear-gradient(90deg, color-mix(in srgb, var(--g) 9%, var(--card)), var(--card)); }
@@ -836,6 +844,7 @@
 <path d="M12.1 7.2l-.1 9.7M12 7.3l-3.2 3.5M12.1 7.2l3.1 3.4M8.9 13.6l3.1 3.1 3.2-3.2"/><path class="pf" d="M6.3 17.2l2.2-2.3M7.6 19.1l3-3.1"/></g></svg></i><span>Socket finder</span></button>
     <button role="tab" aria-selected="false" data-guide="uniques" aria-controls="guide-uniques" style="--a:#b5527f" title="Uniques by what they do and what they cost"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M12 9.6c3.9-.1 6.6 2.3 6.6 5.3 0 3.1-2.9 5.6-6.6 5.6-3.8.1-6.7-2.4-6.7-5.5 0-2.9 2.6-5.2 6.2-5.4"/><path class="pf" d="M7.4 13.2c.9-1.6 2.6-2.4 4.4-2.5"/>
 <path d="M12 12.2c1.6 0 2.9 1.2 2.9 2.7s-1.3 2.7-2.9 2.7-2.9-1.2-2.9-2.7c0-1.4 1.2-2.6 2.7-2.7"/><path d="M9.4 9.9L8.2 6.6l2.1-2.9h3.4l2.1 2.9-1.2 3.3"/><path class="pf" d="M10.3 3.8L12 6.5l1.7-2.7M8.3 6.6h7.4"/></g></svg></i><span>Budget uniques</span></button>
+    <button role="tab" aria-selected="false" data-guide="boss" aria-controls="guide-boss" style="--a:#c25a48" title="Where each boss is, what it drops and what the drops sell for"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M12 3.600c4.400 0 7.400 2.900 7.400 6.900 0 2.500-1 4-2.700 5.100l-.2 3.200c0 .9-.6 1.500-1.500 1.500H9c-.9 0-1.500-.6-1.500-1.500l-.2-3.200c-1.700-1.100-2.700-2.600-2.700-5.100 0-4 3-6.900 7.400-6.900z"/><path d="M8.200 11.300c.1-1.200 2.600-1.200 2.700.1 0 1.400-2.700 1.500-2.700-.1zM13.100 11.400c.1-1.300 2.600-1.300 2.700-.1 0 1.600-2.700 1.500-2.700.1z"/><path class="pf" d="M12 13.700l-.8 1.500h1.600zM10.300 17.400v2.500M13.700 17.400v2.500M12 17.300v2.700"/></g></svg></i><span>Bosses</span></button>
     <button role="tab" aria-selected="false" data-guide="craft" aria-controls="guide-craft" style="--a:#7fae4a" title="Every crafting currency: what it does and what it costs"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M6.2 4.3l8.6-.1c.6 0 1 .5 1 1.1l-.1 2.6c0 .6-.4 1-1 1l-8.5.1c-.6 0-1-.5-1-1.1V5.3c0-.6.4-1 1-1z"/><path class="pf" d="M6.9 5.3l7.6-.1"/>
 <path d="M10.2 8.9l.1 11.2M12.1 8.8l-.1 11.3M10.3 20.1c.6.4 1.2.4 1.8 0"/><path d="M15.8 5.6l2.6-.6c.8-.1 1.3.3 1.3 1.1v.9c0 .8-.5 1.2-1.3 1.1l-2.6-.5"/><path class="pf" d="M7.2 7.4l1.8-.1M11.3 11.6l.6 0"/></g></svg></i><span>Crafting</span></button>
     <button role="tab" aria-selected="false" data-guide="sim" aria-controls="guide-sim" style="--a:var(--ember, #f0a040)" title="Try a craft before you pay for it"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M10.4 5.2c.6 3.9 2 5.3 6 6-4 .7-5.400 2.100-6 6-.7-3.900-2.100-5.300-6-6 3.900-.7 5.300-2.100 6-6z"/><path d="M17.600 3.200c.3 1.700.9 2.300 2.600 2.600-1.700.3-2.300.9-2.600 2.600-.3-1.700-.9-2.300-2.600-2.600 1.700-.3 2.300-.9 2.600-2.600z"/><path class="pf" d="M17.200 15.800c.2 1.300.7 1.800 2 2-1.300.2-1.800.7-2 2-.2-1.300-.7-1.800-2-2 1.300-.2 1.800-.7 2-2z"/></g></svg></i><span>Crafting simulator</span></button>
@@ -930,6 +939,12 @@
       </div>
     </div>
     <div id="uBody"></div>
+  </div>
+  <div class="guide" id="guide-boss" role="tabpanel" aria-label="Boss guide">
+    <h2>Bosses</h2>
+    <p class="hint gintro">Where each boss is, what it drops, how rare each drop is and what it sells for today. The chances are what players counted, most of them before version 1.0.</p>
+    <div class="gctl"><input type="search" id="bSearch" placeholder="Find a boss, place or drop…" aria-label="Find in the boss guide"></div>
+    <div id="bBody"></div>
   </div>
   <div class="guide" id="guide-craft" role="tabpanel" aria-label="Crafting guide">
     <h2>Crafting</h2>
@@ -1123,6 +1138,7 @@
 <script src="essences.js"></script>
 <script src="core.js"></script>
 <script src="craft.js"></script>
+<script src="boss-data.js"></script>
 <script src="help.js"></script>
 <script src="pc-ui.js"></script>
 <script>if (!document.querySelector('meta[name="lootsmith-token"]') && window.LOOTSMITH_WEB) PC.check = box => { box.innerHTML = '<p class="hint" style="margin:8px 0">Live listings from the trade site need the desktop app. <a href="../#download">Get Lootsmith for Windows</a>, it\'s free.</p>'; };</script>
@@ -1396,6 +1412,12 @@ const FEW = 'Few people traded this in the last 24 hours, so the price is a roug
 const RC = { currency: '#aa9e82', gem: '#1ba29b', unique: '#af6025', normal: '#c8c8c8' };
 async function showTip(c) {
   if (tipPinned) return; // a pinned card stays until it's closed
+  const boss = c.dataset.boss; $('#tip').classList.toggle('boss', !!boss);
+  if (boss) { // a boss's picture; it comes from its site, so without a connection there is simply no card
+    const tip = $('#tip'); tip.style.setProperty('--rc', '#e6cf9a');
+    tip.innerHTML = `<div class="hd">${esc(c.textContent)}</div><div class="pic"><img src="${esc(boss)}" alt="" onerror="closeTip()"></div><div class="ft"><div>Click to open it on poe2db.</div><div>Picture: ${esc(new URL(boss).hostname.replace(/^(www|img)\./, ''))}</div><div class="kwh">Press Shift to keep this card open.</div></div><button class="x" type="button" aria-label="Close this card" title="Close (Esc)">×</button>`;
+    tip.style.display = 'block'; tipOwner = c; placeTip(c); return;
+  }
   // Guide entries (Market > Guides): a unique (data-tipu, with its base and price) or a white base (data-tipb).
   const n = c.dataset.name, gu = c.dataset.tipu, gb = c.dataset.tipb, gm = c.dataset.tipm;
   const it = gm ? { key: 'guide:' + gm, name: gm, base: gm, ex: c.dataset.ex ? +c.dataset.ex : null, icon: c.dataset.icon, guide: true } : gu ? { key: 'guide:' + gu, name: gu, base: c.dataset.base, kind: 'uname', ex: c.dataset.ex ? +c.dataset.ex : null, guide: true }
@@ -1403,7 +1425,7 @@ async function showTip(c) {
   if (!it || it.key.startsWith('r:')) return;
   const base = it.kind === 'uname' ? it.base : it.base || it.name, all = await itemInfo(), inf = all[base];
   if (tipPinned || !c.matches(':hover') || (!it.guide && $('#pop').style.display === 'block')) return;
-  const uq = it.kind === 'uname', u = uq ? uniqueText(it.name) || all.__uniques?.[it.name] || null : null, // the market's copy, else the wiki's
+  const uq = it.kind === 'uname', u = uq ? uniqueCard(uniqueText(it.name), all.__uniques?.[it.name]) : null,
      gem = /Gem/.test((inf?.c || '') + base), rc = uq ? RC.unique : gem ? RC.gem : inf?.stack ? RC.currency : RC.normal;
   const secs = [], tip = $('#tip');
   // A unique's own lines can change its base values (e.g. "increased Energy Shield"), so those base values are left out rather than shown wrong.
@@ -1426,6 +1448,7 @@ async function showTip(c) {
   if (inf?.aug) secs.push(inf.aug.map(([slot, lines, bonded]) => `<div class="aug"><div class="slot">${esc(slot)}</div>${lines.map(t => `<div class="mod">${kwHtml(t)}</div>`).join('')}` +
     bonded.map(t => `<div class="bd">Bonded: ${kwHtml(t)}</div>`).join('') + '</div>').join('') + (inf.limit ? `<div>Limited to: <b>${esc(inf.limit)}</b></div>` : ''));
   if (u?.mods) secs.push(u.mods.map(t => `<div class="mod">${kwHtml(t)}</div>`).join(''));
+  if (u?.pick?.length) secs.push('<div>Possible modifiers</div>' + u.pick.slice(0, 8).map(t => t.split('\n').map(l => `<div class="mod">${kwHtml(l)}</div>`).join('')).join('') + (u.pick.length > 8 ? `<div>and ${u.pick.length - 8} more</div>` : ''));
   if (inf?.desc) secs.push(`<div class="desc">${kwHtml(it.gemLevel ? inf.desc.replace('#', it.gemLevel) : inf.desc.replace(/ or [^.]*#/, ''))}</div>`);
   const fl = u?.flavour || inf?.fl; if (fl) secs.push(`<div class="fl">${esc(fl)}</div>`);
   if (inf?.use) secs.push(`<div class="use">${esc(inf.use)}</div>`);
@@ -1447,6 +1470,8 @@ document.addEventListener('mouseover', () => { if (tipOwner && !tipPinned && !ti
 $('#tip').addEventListener('click', e => { if (e.target.closest('.x')) closeTip(); });
 function placeTip(c) {
   const tip = $('#tip'), r = c.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const over = r.top - h - 8 <= 0 && r.bottom + h + 16 > innerHeight, side = over && (r.right + w + 16 < innerWidth ? r.right + 8 : r.left - w - 8 > 0 ? r.left - w - 8 : 0); // too tall to go above or below: beside it, if there is room
+  if (side) { tip.style.left = side + 'px'; tip.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2)) + 'px'; return; }
   tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
   tip.style.top = (r.top - h - 8 > 0 ? r.top - h - 8 : Math.max(8, Math.min(innerHeight - h - 8, r.bottom + 8))) + 'px';
 }
@@ -1455,6 +1480,11 @@ let UQ = null;
 function uniqueText(name) {
   if (!UQ || UQ.src !== window.LOOT_DB) { UQ = { src: window.LOOT_DB, by: {} }; for (const x of window.LOOT_DB?.uniques || []) if (x.mods && (!UQ.by[x.name] || UQ.by[x.name].corrupted)) UQ.by[x.name] = x; }
   return UQ.by[name] || null;
+}
+// The market's copy, else the wiki's. An item with random lines comes from the market with every line it could have; the wiki says it in one, "<Random skill>", its choices in a table.
+function uniqueCard(m, w) {
+  const pick = [], mods = w?.mods && w.mods.join('\n').replace(/<table[\s\S]*?<th[^>]*>([\s\S]*?)<\/th>[\s\S]*?<td>([\s\S]*?)<\/td>[\s\S]*?<\/table>/g, (x, head, all) => { pick.push(...all.split(/<hr[^>]*>/)); return head; }).replace(/ \(Hidden\)/g, '').replace(/<([^<>]*)>/g, (x, t) => /^\(/.test(t) ? t : `(${t})`).split('\n');
+  return !m ? w ? { ...w, mods, pick } : null : mods && m.mods.length > mods.length + 2 ? { ...m, mods, pick } : m;
 }
 const hideTip = () => { clearTimeout(tipTimer); if (!tipPinned) $('#tip').style.display = 'none'; };
 BOARD.addEventListener('mouseover', e => { const c = e.target.closest('.chip'); if (!c || c.contains(e.relatedTarget)) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 350); });
@@ -1466,6 +1496,8 @@ $('#gBody').addEventListener('mouseout', e => { const c = e.target.closest('[dat
 // Market: hovering an item's picture opens its card.
 $('#mbody').addEventListener('mouseover', e => { const c = e.target.closest('img[data-tipu],img[data-tipm]'); if (!c) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
 $('#mbody').addEventListener('mouseout', e => { if (e.target.closest('img[data-tipu],img[data-tipm]')) hideTip(); });
+$('#bBody').addEventListener('mouseover', e => { const c = e.target.closest('tr[data-tipu],tr[data-tipm],a[data-boss]'); if (!c || c.contains(e.relatedTarget)) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
+$('#bBody').addEventListener('mouseout', e => { const c = e.target.closest('tr[data-tipu],tr[data-tipm],a[data-boss]'); if (c && !c.contains(e.relatedTarget)) hideTip(); });
 BOARD.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { e.stopPropagation(); openPop(c); } });
 BOARD.addEventListener('keydown', e => { if (e.target.closest('button, a')) return; const c = e.target.closest('.chip'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPop(c); } });
 // an added item's menu reopens after a tier is picked, for the rarity choice below it
@@ -1978,6 +2010,27 @@ async function renderCrafting() {
 $('#cView').onclick = e => { const b = e.target.closest('[data-cview]'); if (!b) return; crView = b.dataset.cview; pressOne('#cView', b); renderCrafting(); };
 $('#cSort').onclick = e => { const b = e.target.closest('[data-csort]'); if (!b) return; crSort = b.dataset.csort; pressOne('#cSort', b); renderCrafting(); };
 $('#cSearch').oninput = () => renderCrafting();
+// Bosses: where they are and what only they drop (boss-data.js), with today's prices
+const dropRarity = c => c == null ? ['r0', 'Not known yet'] : c === 100 ? ['r5', 'Always'] : [c >= 20 ? 'r4' : c >= 5 ? 'r3' : c >= 1 ? 'r2' : 'r1', (c >= 20 ? 'Common' : c >= 5 ? 'Uncommon' : c >= 1 ? 'Rare' : 'Very rare') + ' · ' + (c < 0 ? 'under ' + -c : c) + '%'];
+function renderBosses() {
+  if (!KW) itemInfo().then(() => KW && guideTab === 'boss' && renderBosses());
+  const D = window.LOOT_DB, at = {}, term = $('#bSearch').value.trim().toLowerCase();
+  for (const c of marketCats()) for (const i of c.items) at[i.name] = i;
+  for (const u of D.uniques || []) if (!u.corrupted && !(at[u.name]?.ex <= u.ex)) at[u.name] = { ex: u.ex, icon: u.icon, base: u.base || '', u: 1 }; // a unique with several versions: the cheapest
+  for (const u of D.uniqueList || []) at[u.name] = { ex: null, ...at[u.name], icon: at[u.name]?.icon || (u.art && 'https://repoe-fork.github.io/poe2/' + u.art), base: at[u.name]?.base || u.bases?.[0] || '', u: 1 };
+  const px = (n, k = 1) => at[n]?.ex != null ? priceHtml(at[n].ex * k) : '<span title="Too few for sale, or the price depends on its modifiers">—</span>';
+  const link = (n, h) => `<a href="https://www.poe2wiki.net/wiki/${encodeURIComponent(n.replace(/ /g, '_'))}" target="_blank" rel="noopener"${h[0] === '<' ? ' tabindex="-1" aria-hidden="true"' : ''}>${h}</a>`, pic = n => at[n]?.icon ? link(n, `<img src="${esc(at[n].icon)}" alt="" loading="lazy">`) : '', tip = n => 'data-foot="Click to open its wiki page." ' + (at[n]?.u ? `data-tipu="${esc(n)}" data-base="${esc(at[n].base)}"` : `data-tipm="${esc(n)}" data-icon="${esc(at[n]?.icon || '')}"`);
+  const list = (t, l) => l?.length ? `<div class="bx"><div class="sl">${t}</div><table aria-label="${t}">${l.map(([n, c, note]) => { const [cls, say] = dropRarity(c); return `<tr ${tip(n)} data-ex="${at[n]?.ex ?? ''}"><td>${pic(n)}</td><td>${link(n, esc(n))}${note ? `<small>${esc(note)}</small>` : ''}</td><td class="${cls}">${say}</td><td>${px(n)}</td></tr>`; }).join('')}</table></div>` : '';
+  const card = b => `<div class="ar bs"><div class="ah">${/ and |bosses$|^The Simulacrum$/.test(b.name) ? esc(b.name) : b.pic ? dbLink(b.name).replace(/title="[^"]*"/, `data-boss="${esc(b.pic)}"`) : dbLink(b.name)}</div><p><b>Where:</b> <span>${esc(b.where)}</span></p>${b.how ? `<p><b>How:</b> <span>${esc(b.how)}</span></p>` : ''}` +
+    (b.keys.length ? `<div class="bx need"><div class="sl">You need</div><table aria-label="You need">${b.keys.map(([n, k]) => `<tr ${tip(n)} data-ex="${at[n]?.ex ?? ''}"><td>${pic(n)}</td><td>${k > 1 ? `<span>${k} ×</span> ` : ''}${link(n, esc(n))}</td><td></td><td>${px(n, k)}</td></tr>`).join('')}</table></div>` : '') +
+    list('Always drops one of these', b.one) + list('Always drops', b.also?.filter(d => d[1] === 100)) + list('Can also drop', b.also?.filter(d => d[1] !== 100)) + list('Win a run with a relic', b.run) + (b.n ? `<p class="bn">Chances come from ${b.n.toLocaleString('en-US')} kills counted by players${b.hard ? ', on the hardest version' : ''}.</p>` : '') + '</div>';
+  // Two cards share a row, so bosses with lists of about the same length go next to each other.
+  const tall = b => [b.keys, b.one, b.also?.filter(d => d[1] === 100), b.also?.filter(d => d[1] !== 100), b.run].reduce((s, l) => s + (l?.length ? l.length + 1.6 : 0), 0);
+  const all = window.BOSSES, rows = all.filter(b => !term || seek([b.name, b.where, ...[...(b.one || []), ...(b.also || []), ...(b.run || []), ...b.keys].map(d => d[0])]).includes(term));
+  const more = (t, note, keys) => { const l = keys.flatMap(k => window.MORE_BOSSES[k].filter(b => !term || seek(b).includes(term)).map(b => [k, ...b])); return !l.length ? '' : `<details class="bm"${term ? ' open' : ''}><summary>${t} <small>${l.length}</small></summary><p class="hint">${note}</p><div>${l.map(([k, n, w, r]) => `<p>${dbLink(n)}<span>${esc(w)}</span>${keys.length > 1 ? `<i>${esc(k)}</i>` : ''}${r ? `<em>First kill: <span>${esc(r)}</span></em>` : ''}</p>`).join('')}</div></details>`; };
+  $('#bBody').innerHTML = ([...new Set(rows.map(b => b.group))].map(g => { const l = rows.filter(b => b.group === g).sort((a, b) => tall(b) - tall(a)); return `<h3>${esc(g)}<small>${l.length} of ${all.filter(b => b.group === g).length}</small></h3><div class="bg">${l.map(card).join('')}</div>`; }).join('') + more('Campaign bosses', 'These have no drops of their own.', Object.keys(window.MORE_BOSSES).filter(k => k !== 'Maps')) + more('Map bosses', 'These have no drops of their own.', ['Maps'])) || '<p class="hint">Nothing matches. Try another word.</p>';
+}
+$('#bSearch').oninput = () => renderBosses();
 // The crafting simulator (rules in craft.js): a stash of currencies you drag onto the item, what each could do, and what it all cost
 let MODS = null, sim = null, simCur = 'Orb of Transmutation', simTab = 'orbs', simPick = false, simCls = 'Ring', simLvl = 82, simAll = false, simUp = false, simRune = '', simDrag = null, simHeld = null, simAt = -1; // simHeld: the currency you clicked, simAt: the modifier you point at for a Forgemark
 const CLASS_NAMES = { Warstaff: 'Quarterstaff', TrapTool: 'Trap', UtilityFlask: 'Charm', LifeFlask: 'Life Flask', ManaFlask: 'Mana Flask', TowerShield: 'Tower Shield', CrestShield: 'Crest Shield' };
@@ -2429,7 +2482,7 @@ async function takeCraft() {
 }
 addEventListener('storage', e => { if (e.key === 'craftsim.from' && e.newValue) takeCraft(); });
 let guideTab = 'chance';
-const GUIDE_RENDER = { anoint: () => renderAnoints(), socket: () => renderSockets(), uniques: () => renderUniquesGuide(), craft: () => renderCrafting(), sim: () => renderSim() };
+const GUIDE_RENDER = { anoint: () => renderAnoints(), socket: () => renderSockets(), uniques: () => renderUniquesGuide(), craft: () => renderCrafting(), boss: () => renderBosses(), sim: () => renderSim() };
 function renderGuides() { (GUIDE_RENDER[guideTab] || renderGuide)(); }
 $('#area-guides .gtabs').onclick = e => { const b = e.target.closest('[data-guide]'); if (!b || guideTab === b.dataset.guide) return; guideTab = b.dataset.guide;
   $$('#area-guides .gtabs [data-guide]').forEach(x => x.setAttribute('aria-selected', x === b)); $$('.guide').forEach(g => g.classList.toggle('on', g.id === 'guide-' + guideTab));

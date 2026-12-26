@@ -38,7 +38,7 @@
       [798, 529, 'A gold bell means an alert is set. Click it to change or remove the alert.'],
     ] },
     guides: { w: 1400, h: 800, notes: [
-      [14, 12, 'Pick a guide: Orb of Chance, Anoints, Socket finder, Budget uniques, Crafting or Crafting simulator.'],
+      [14, 12, 'Pick a guide: Orb of Chance, Anoints, Socket finder, Budget uniques, Bosses, Crafting or Crafting simulator.'],
       [101, 82, 'The last step and some tips. Scroll up in the app for where to anoint.'],
       [101, 320, 'Every emotion and its price now. Click one to show only the recipes that use it.'],
       [101, 462, 'Find a notable by its name or by what it does, like “cast speed”.'],
@@ -212,6 +212,7 @@
         <li><b>Anoints</b>: every notable you can put on an amulet, with its three liquid emotions in order and what they cost.</li>
         <li><b>Socket finder</b>: every rune, soul core and idol, with what it does in each kind of gear, its limit if it has one, and its price. Search for an effect, like “fire resistance”, and pick Armour, Attack weapons or Caster weapons.</li>
         <li><b>Budget uniques</b>: every priced unique by what it does. Search for an effect, set the most you want to pay and the level you can use it at, then press <b>Cheapest listings</b> to see who sells it.</li>
+        <li><b>Bosses</b>: where each boss is, what it drops, how rare each drop is and what it sells for. Search for a boss, a place or a drop.</li>
         <li><b>Crafting</b>: what every crafting currency does and costs. <b>Orbs &amp; omens</b> lists each orb with the omens that change it, <b>Essences &amp; alloys</b> what they add to each kind of gear, <b>Desecration</b> the bones and their omens, and <b>League &amp; more</b> the Forgemark materials, Bloodvials, fluxes, infusers, catalysts and liquid emotions. A search looks through all four.</li>
         <li><b>Crafting simulator</b>: try a craft before you pay for it. Nothing real is spent. See <b>Crafting simulator</b> below.</li></ul>
       <p><b>Keywords:</b> words the game explains, like <i>Ignite</i> or <i>Presence</i>, are underlined on item cards. Hover one on a guide card to read what it means, and press <b>Shift</b> to keep the explanation open.</p>

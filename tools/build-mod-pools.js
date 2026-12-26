@@ -7,7 +7,7 @@
 // can't hold two modifiers of one group; a family is one modifier's tiers. weights goes with pools, number for number: how often
 // each modifier comes up there next to the others, 0 when poe2db doesn't know.
 const fs = require('fs'), path = require('path');
-const { goodPools } = require('../pricecheck.js'), { gearFits } = require('../craft.js');
+const { goodPools, norm, loose } = require('../pricecheck.js'), { gearFits } = require('../craft.js');
 const SRC = 'https://repoe-fork.github.io/poe2/', UA = { 'user-agent': 'Lootsmith/1.0 (loot filter and price check tool)' };
 // poe2db's modifier pages for each item class
 const each = (p, a) => a.split(' ').map(x => p + '_' + x), ARM = 'dex dex_int int str str_dex str_int';
@@ -56,6 +56,9 @@ function pageWeights(html) {
 // "+(5-8) to [Strength|Strength]" -> "+# to Strength", one entry per line
 const clean = t => String(t || '').replace(/\[([^\]|]*)\|([^\]]*)\]/g, '$2').replace(/\[([^\]]*)\]/g, '$1');
 const lines = t => clean(t).replace(/\(-?[\d.]+--?[\d.]+\)/g, '#').split('\n').map(s => s.trim()).filter(Boolean);
+// What an ordinary rare can also get: the runes that unlock a kind of modifier on one piece of gear, and the Genesis Tree's caster and minion ones
+const UNLOCK = { Helmet: ['berserking'], Gloves: ['marksman', 'decay'], 'Body Armour': ['soul'], Boots: ['chronomancy'], Ring: ['genesis_tree_caster', 'genesis_tree_minion'], Belt: ['genesis_tree_caster', 'genesis_tree_minion'] };
+const unlocks = cls => UNLOCK[cls] || (gearFits('Weapon', cls) ? ['destruction'] : []);
 // gear rolls 'item' mods, jewels 'misc', flasks and charms 'flask'
 const DOMAINS = ['item', 'misc', 'flask'];
 // mods, bases: the export's files. weights: { page: pageWeights() }. was: the last list, whose chances are kept for any item class
@@ -82,7 +85,7 @@ function build(mods, bases, weights, was, extra = {}) {
   const either = (text, can, how) => { if (/^Allocates a random Notable/.test(text)) return notable ? [notable] : []; const m = /^(.*?)Strength, Dexterity or Intelligence$/.exec(text); // the Infinite: one of the three
     return m ? ['Strength', 'Dexterity', 'Intelligence'].flatMap(a => made(m[1] + a, can, how)) : /Mark of the Abyssal Lord/.test(text) ? gear.filter(([id]) => /^EssenceAbyss(Prefix|Suffix)$/.test(id)).map(x => x[1]) : made(text, can, how); };
   const emotion = ([, slot, text], can) => { const l = (byText.get(same(text.replace(LEAD, ''))) || []).map(x => x[1]).filter(m => m.domain === 'misc' && m.generation_type[0].toUpperCase() === slot); return l.find(can) || l[0]; };
-  const late = [], craft = { des: [], other: [], cor: [], made: {}, tags: [], modTags: [] }; // filled in once the normal modifiers have their numbers
+  const late = [], craft = { des: [], other: [], more: [], cor: [], made: {}, tags: [], modTags: [] }; // filled in once the normal modifiers have their numbers
   const leads = { ...Object.fromEntries((was?.mods || []).filter(m => LEAD.test(m[5])).map(m => [leadKey(m[0], m[5]), m[5].match(LEAD)[0]])), ...extra.leads };
   for (const [, slot, text] of Object.values(extra.emotions || {}).flat()) if (LEAD.test(text)) leads[leadKey(slot, text)] = text.match(LEAD)[0];
   // lead: the jewel is a Time-Lost one, whose modifiers work on the passives around it
@@ -91,7 +94,7 @@ function build(mods, bases, weights, was, extra = {}) {
   for (const b of Object.values(bases)) {
     if (!DOMAINS.includes(b.domain) || b.release_state !== 'released' || !b.name || /^\[DNT/.test(b.name) || /^(HiddenItem|FishingRod)$/.test(b.item_class)) continue;
     const lost = /^Time-Lost /.test(b.name), tags = [...b.tags || [], ...((b.implicits || []).includes('ItemCanAlsoRollRingMods') ? ['ring'] : [])]; // Grasping Mail
-    const imp = (b.implicits || []).flatMap(id => lines(mods[id]?.text)), pool = affixes.filter(m => m.domain === b.domain && rolls(m, tags) && clean(m.text));
+    const imp = (b.implicits || []).flatMap(id => { const l = lines(mods[id]?.text); return l.length > 1 ? [...l, l.join('\n')] : l; }), pool = affixes.filter(m => m.domain === b.domain && rolls(m, tags) && clean(m.text));
     if (imp.length) out.implicits[b.item_class] = [...new Set([...(out.implicits[b.item_class] || []), ...imp])].sort();
     if (!imp.length && !pool.length) continue;
     const row = pool.map(m => entry(m, lost)), can = m => m.domain === b.domain && rolls(m, b.tags || []), des = b.domain === 'flask' ? [] : desecrated.filter(([id, m]) => !/^GenesisTree/.test(id) && rolls(m, tags)), cor = corrupted.filter(([, m]) => can(m)), key = JSON.stringify([b.item_class, row, des.map(x => x[0]), cor.map(x => x[0])]);
@@ -104,6 +107,8 @@ function build(mods, bases, weights, was, extra = {}) {
       const alike = m => [m[0], m[3], m[4], m[5]].join('|'), before = new Map(old ? was.pools[old[0]].map((n, i) => [alike(was.mods[n]), was.weights[old[0]][i]]) : []);
       late.push(() => {
         craft.des.push(des.map(x => entry(x[1], lost))); craft.other.push(desecrated.filter(([id, m]) => /^GenesisTree/.test(id) && /^(Amulet|Ring|Belt)$/.test(b.item_class) && rolls(m, [...b.tags || [], 'breach_desecration'])).map(x => entry(x[1])));
+        // more: for the Swap menu, with the "of Blood" suffixes (domain conquerors)
+        craft.more.push(b.domain !== 'item' ? [] : [...new Set(all.filter(([, m]) => ['prefix', 'suffix'].includes(m.generation_type) && clean(m.text) && (m.domain === 'conquerors' ? rolls(m, tags) : m.domain === 'item' && !m.is_essence_only && !pool.includes(m) && unlocks(b.item_class).some(t => m.spawn_weights.some(s => s.tag === t && s.weight > 0) && rolls(m, [...tags, t])))).map(x => entry(x[1])))]);
         craft.cor.push(cor.map(([id, m]) => [clean(m.text), clean(mods[id.replace(/^Corruption/, 'CorruptionUpgrade')]?.text)]));
         const add = (name, how, rows) => { const l = rows.filter(r => gearFits(r[0].replace('Jewellery', 'Ring or Amulet'), b.item_class)).flatMap(r => either(r[1], can, how)); craft.made[name] ||= { how, at: {} }; if (l.length) craft.made[name].at[pools.indexOf(row)] = [...new Set(l)].map(m => entry(m)); };
         for (const [name, what, rows] of extra.essences || []) add(name, /^Upgrades/.test(what) ? 'up' : 'swap', rows);
@@ -114,8 +119,23 @@ function build(mods, bases, weights, was, extra = {}) {
     out.bases[b.name] = [seen.get(key), b.item_class];
   }
   for (const f of late) f();
+  for (const n in craft.made) if (!Object.keys(craft.made[n].at).length) delete craft.made[n]; // in the game's data already, but adds nothing yet
   const kinds = [...index.keys()]; craft.tags = [...new Set(kinds.flatMap(m => m.implicit_tags || []))]; craft.modTags = kinds.map(m => (m.implicit_tags || []).map(t => craft.tags.indexOf(t)));
   out.craft = craft;
+  return out;
+}
+
+// The game's other wordings of each stat the trade site lists ("Always Poison on Hit" for "#% chance to Poison on Hit"), from its stat
+// texts: { wording: [[the stat's numbers on the trade site], what the number is multiplied by, 0: the number that always goes with it] }
+function wordings(stats) {
+  const out = {}, key = t => loose(norm(t.replace(/ \((Local|Global|Charm|Flask|Jewel)\)$/, '').replace(/-#/g, '#')).toLowerCase()), text = v => clean(v.string).replace(/\{\d[^}]*\}/g, '#');
+  for (const s of stats) {
+    const listed = (s.trade_stats || []).filter(t => !t.id.includes('|')), known = new Set(listed.map(t => key(t.text))), nums = [...new Set(listed.map(t => t.id.split('.')[1]))]; if (!nums.length) continue;
+    const minus = v => !!v.index_handlers?.some(h => h.includes('negate')), main = s.English.find(v => known.has(key(text(v)))) || s.English.find(v => !minus(v)), rolled = listed.some(t => t.text.includes('#'));
+    for (const v of s.English) {
+      const k = key(text(v)); if (!k || known.has(k) || known.has(k.replace('reduced', 'increased').replace('less', 'more'))) continue;
+      const c = v.condition?.find(c => c && (c.min ?? c.max) != null) || {}, n = c.min ?? c.max, w = !rolled ? [0, null] : k.includes('#') ? [minus(v) === minus(main) ? 1 : -1] : [0, n == null || c.negated ? null : minus(main) ? -n : n];
+      if (!out[k]) out[k] = [nums, ...w]; else if (JSON.stringify(out[k].slice(1)) === JSON.stringify(w)) out[k][0] = [...new Set([...out[k][0], ...nums])]; } }
   return out;
 }
 
@@ -126,6 +146,7 @@ const SHIPPED = path.join(__dirname, '..', 'mod-pools.json');
 async function download(was, log = console.log, essences = readEssences(path.join(__dirname, '..', 'essences.js'))) {
   const get = async (u, ms) => { const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(r.status + ' for ' + u); return r; };
   const [mods, bases] = await Promise.all(['mods', 'base_items'].map(async f => (await get(SRC + f + '.json', 90000)).json()));
+  let words; try { words = wordings((await Promise.all(['stat', 'tablet_stat', 'map_stat'].map(async f => (await get(`${SRC}stat_translations/${f}_descriptions.json`, 90000)).json()))).flat()); } catch (e) { words = was?.craft?.words; log(`  Wordings: ${e.message}`); }
   const weights = {}, leads = {}, todo = Object.values(PAGES).flat(); let failed = 0;
   // two at a time, to go easy on the site; after five failures it is down, so stop asking
   await Promise.all([1, 2].map(async () => { while (todo.length && failed < 5) { const p = todo.shift(); try { const html = await (await get('https://poe2db.tw/us/' + p, 20000)).text(); weights[p] = pageWeights(html); if (/^Time-Lost/.test(p)) Object.assign(leads, pageLeads(html)); } catch (e) { failed++; log(`  ${p}: ${e.message}`); } } }));
@@ -133,7 +154,7 @@ async function download(was, log = console.log, essences = readEssences(path.joi
   await Promise.all([1, 2].map(async () => { while (list.length && failed < 3) { const n = list.shift(); try { alloys[n] = alloyRows(await (await get('https://poe2db.tw/us/' + n.replace(/'/g, '').replace(/ /g, '_'), 20000)).text()); } catch (e) { failed++; log(`  ${n}: ${e.message}`); } } }));
   for (const n of ALLOYS) if (!alloys[n]?.length && was?.craft?.alloys?.[n]) alloys[n] = was.craft.alloys[n];
   let emotions; try { emotions = emotionRows(await (await get('https://poe2db.tw/us/Liquid_Emotions', 30000)).text()); } catch (e) { emotions = was?.craft?.emotions; log(`  Liquid Emotions: ${e.message}`); }
-  const out = build(mods, bases, weights, was, { essences, alloys, emotions, leads }); Object.assign(out.craft, { alloys, emotions }); return out;
+  const out = build(mods, bases, weights, was, { essences, alloys, emotions, leads }); Object.assign(out.craft, { alloys, emotions, words }); return out;
 }
 // The website's copy: rebuilt once a day, and as soon as the game data export changes (a patch). keep: a folder that lasts between
 // runs. Whatever goes wrong, the last good copy is published, so this never stops the hourly job.
@@ -151,7 +172,7 @@ async function forSite(file, keep, log = console.log) {
   } catch (e) { log(`  Modifiers: kept old (${e.message})`); }
   fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(good));
 }
-module.exports = { build, alloyRows, emotionRows, pageLeads, readEssences, ALLOYS, pageWeights, modKey, forSite };
+module.exports = { build, wordings, alloyRows, emotionRows, pageLeads, readEssences, ALLOYS, pageWeights, modKey, forSite };
 if (require.main === module) download(read(SHIPPED)).then(out => {
   if (!goodPools(out)) throw new Error('the result looks wrong, mod-pools.json is unchanged');
   fs.writeFileSync(SHIPPED, JSON.stringify(out)); console.log(`${Object.keys(out.bases).length} bases, ${out.pools.length} pools, ${out.mods.length} modifiers`);

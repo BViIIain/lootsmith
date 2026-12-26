@@ -16,7 +16,7 @@ const mygear = require('./mygear.js');
 
 const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
 const TOKEN = crypto.randomBytes(16).toString('hex');
-const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/lang.js': 'lang.js', '/lang/ru.js': 'lang/ru.js', '/lang/ru-game.js': 'lang/ru-game.js', '/lang/es.js': 'lang/es.js', '/lang/es-game.js': 'lang/es-game.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/boss-data.js': 'boss-data.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/lang.js': 'lang.js', '/lang/ru.js': 'lang/ru.js', '/lang/ru-game.js': 'lang/ru-game.js', '/lang/es.js': 'lang/es.js', '/lang/es-game.js': 'lang/es-game.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
 const REFRESH_MS = 15 * 60 * 1000; // market refresh; unchanged data costs almost nothing (see update-prices.js)
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -180,7 +180,7 @@ function updateJournal() {
     const size = fs.statSync(f).size;
     if (!journal || f !== jFile || size < jOffset) { journal = createJournal(); jFile = f; jOffset = 0; } // first read, or the log was cleared
     if (size > jOffset) {
-      await new Promise((ok, no) => fs.createReadStream(f, { start: jOffset, end: size - 1, encoding: 'utf8', highWaterMark: 1 << 20 }).on('data', c => journal.feed(c)).on('end', ok).on('error', no));
+      await new Promise((ok, no) => fs.createReadStream(f, { start: jOffset, end: size - 1, encoding: 'utf8' }).on('data', c => journal.feed(c)).on('end', ok).on('error', e => { journal = null; no(e); })); // stopped halfway: read it all again next time, so nothing counts twice
       jOffset = size;
     }
     return journal;
@@ -428,7 +428,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/settings' && req.method === 'GET') return send(res, 200, shownSettings());
     if (url.pathname === '/api/settings' && req.method === 'POST') return send(res, 200, setSettings(JSON.parse(await readBody(req, 10000))));
-    if (url.pathname === '/api/stat-list' && req.method === 'GET') return send(res, 200, await pc.statList(['explicit', 'implicit', 'rune', 'enchant', 'sanctum'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'explicit', str(url.searchParams.get('base'), 100), ['P', 'S'].includes(url.searchParams.get('slot')) ? url.searchParams.get('slot') : undefined));
+    if (url.pathname === '/api/stat-list' && req.method === 'GET') return send(res, 200, await pc.statList(['explicit', 'implicit', 'rune', 'enchant', 'sanctum', 'desecrated', 'skill'].includes(url.searchParams.get('group')) ? url.searchParams.get('group') : 'explicit', str(url.searchParams.get('base'), 100), ['P', 'S'].includes(url.searchParams.get('slot')) ? url.searchParams.get('slot') : undefined, str(url.searchParams.get('name'), 60), str(url.searchParams.get('id'), 60), augments()));
     if (url.pathname === '/api/pclog' && req.method === 'GET') { let t = ''; try { t = fs.readFileSync(path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'pricecheck.log'), 'utf8'); } catch {} return send(res, 200, { lines: t.trim().split('\n').filter(Boolean).slice(-6) }); }
     if (url.pathname === '/api/leagues' && req.method === 'GET') return send(res, 200, await leagues());
     if (url.pathname === '/api/history' && req.method === 'GET') return send(res, 200, { ...readHistory((readOld() || {}).league), ...exchange.history() }); // GGG's own history wins

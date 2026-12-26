@@ -40,9 +40,10 @@ Lootsmith is a fan-made tool and is not affiliated with or endorsed by Grinding 
 
 Item art and pictures of the game shown in Lootsmith and on its website are Grinding Gear Games' artwork. Item art is loaded from
 Grinding Gear Games' image server and from the RePoE community export of game data (https://github.com/repoe-fork/poe2), which also provides item and modifier data.
-Some item descriptions, unique item details and help text come from the Path of Exile 2 Wiki (https://www.poe2wiki.net), and anoint recipes, essences and
+Some item descriptions, unique item details, boss places and drops, and help text come from the Path of Exile 2 Wiki (https://www.poe2wiki.net), and anoint recipes, essences and
 modifier chances from PoE2DB (https://poe2db.tw). Unless they say otherwise, their content is available under CC BY-NC-SA 3.0
 (https://creativecommons.org/licenses/by-nc-sa/3.0/). Lootsmith shortens and rearranges it. That material and the game's own text are not covered by Lootsmith's GPL licence.
+Pictures of bosses are loaded from the Path of Exile 2 Wiki, Game8 (https://game8.co) and Gaming with Daopa (https://gamingwithdaopa.ellatha.com).
 Path of Exile 2 and its artwork are trademarks and copyright of Grinding Gear Games.
 Currency prices come from Grinding Gear Games' public Currency Exchange history API. Unique item prices and other market data are provided by poe.ninja's public economy API.
 

@@ -103,14 +103,23 @@ async function tradeData(kind, maxAge) {
   try { await get; } catch (e) { if (!ref[kind]) throw e; } // offline: fall back to an old copy
   return ref[kind].data;
 }
-const norm = s => s.replace(/[+-]?\d+(?:\.\d+)?/g, '#').replace(/\+#/g, '#').replace(/\s+/g, ' ').trim();
+// (An Undying Hate jewel's modifier ends with a line of its own about desecration, which the copied text can leave out.)
+const norm = s => s.replace(/\s*Desecration makes th(?:is|e) item unstable\.?$/, '').replace(/[+-]?\d+(?:\.\d+)?/g, '#').replace(/\+#/g, '#').replace(/\s+/g, ' ').trim();
+// The trade site has one wording for one and many ("for # second", "# Stack of"): words without their s
+const loose = k => k.replace(/\b(?!this\b)([a-z']+[^s\W\d])s\b/g, '$1').replace(/\bare\b/g, 'is');
+// Lines it words another way than the game's own data does: [the item's words, the site's, what the number is multiplied by, or { is: the number }]. The rest is in wording().
+const REWORD = [[/$/, ''], [/\breduced\b/, 'increased', -1], [/\bless\b/, 'more', -1], [/^grant skill: /, 'grant skill: level # ', { is: null }],
+  [/\bslower\b/, 'faster', -1], [/^(bonded: )#% of /, '$1'], [/^(bonded: .* spirit reservation efficiency) of skill$/, '$1'], // Bonded lines have stats of their own
+  [/^(#% increased gold found in map)$/, '$1 (gold piles)'], [/^forged by the passion of aldur$/, 'transforms all cold and lightning modifiers on the item into equivalent fire modifiers']];
+// The game's other wordings of a stat (mod-pools.json, craft.words): "Always Poison on Hit" -> [[the stat's numbers on the trade site], what the number is multiplied by, 0: the number that always goes with it]
+const wording = k => { const w = modPools().craft?.words; return w && Object.hasOwn(w, k) ? w[k] : null; };
 async function statIndex() {
   const stats = await tradeData('stats');
   if (ref.statIndex) return ref.statIndex;
-  const idx = {}; // "explicit|# to maximum life" -> [entries]
+  const idx = {}; // "explicit|# to maximum life" -> [entries], and "~explicit|…" with every word in the singular
   for (const g of stats) for (const e of g.entries) {
-    const k = `${g.id}|${norm(e.text.replace(/ \((Local|Charm|Flask|Jewel)\)$/, '')).toLowerCase()}`;
-    (idx[k] = idx[k] || []).push(e);
+    const k = norm(e.text.replace(/ \((Local|Global|Charm|Flask|Jewel)\)$/, '').replace(/-#/g, '#')).toLowerCase();
+    idx[e.id] = e; (idx[`${g.id}|${k}`] ||= []).push(e); (idx[`~${g.id}|${loose(k)}`] ||= []).push(e);
   }
   return (ref.statIndex = idx);
 }
@@ -123,6 +132,7 @@ async function leagueFor(preferred) {
 
 // ---------- item text ----------
 const LOCAL_CLASSES = /bows?|crossbows?|claws?|daggers?|wands?|maces?|sceptres?|staves|staff|quarterstaves|spears?|flails?|axes?|swords?|body armours?|helmets?|gloves|boots|shields?|targes?|bucklers?|foci|talismans?|traps?/i;
+const ARMOUR_CLASSES = /body armours?|helmets?|gloves|boots|shields?|targes?|bucklers?|foci/i, DEFENCE = /\b(Armour|Evasion|Energy Shield|Runic Ward)\b/; // a weapon has no armour of its own: there it is yours
 const TAGS = ['implicit', 'rune', 'enchant', 'desecrated', 'fractured', 'crafted', 'sanctum', 'skill'];
 // A build website copies an item without its "Item Class" line: it is worked out from the base.
 const KIND_CLASS = { Gloves: 'Gloves', Boots: 'Boots', Focus: 'Foci', Staff: 'Staves', Warstaff: 'Quarterstaves', TowerShield: 'Shields', CrestShield: 'Shields', Targe: 'Shields', TrapTool: 'Traps', LifeFlask: 'Life Flasks', ManaFlask: 'Mana Flasks', UtilityFlask: 'Charms' };
@@ -132,14 +142,110 @@ function withClass(text) {
   const base = bases[line] ? line : Object.keys(bases).filter(b => line.includes(b)).sort((a, b) => b.length - a.length)[0], kind = base && bases[base][1]; // a magic item's name is around its base
   return kind ? `Item Class: ${KIND_CLASS[kind] || kind + 's'}\n${t}` : text;
 }
+// What each kind of relic (Trial of the Sekhemas) can roll, worded as in the game. The rest of the trade site's list for relics is boons, afflictions and old lines.
+// shortcut: a fixed list from the game's data (Dec 2026), checked against poe2db; look again when a patch changes relics
+const RELIC_MODS = {
+  small: { P: ['#% increased Armour, Evasion and Energy Shield', '#% increased maximum Honour', '#% increased maximum Life', '#% increased Movement Speed', '#% increased Honour restored', 'Gain # Sacred Water at the start of the Trial', 'Traps deal #% reduced Damage'],
+    S: ['#% to Honour Resistance', '# metre to Dodge Roll distance', 'Fountains have #% chance to grant double Sacred Water', 'Monsters have #% chance to drop double Sacred Water', '#% increased quantity of Keys dropped by Monsters', '#% increased quantity of Relics dropped by Monsters', 'Hits against you have #% reduced Critical Damage Bonus', '#% reduced Slowing Potency of Debuffs on You'] },
+  medium: { P: ['#% increased maximum Honour', '#% increased Honour restored', 'Bosses take #% increased Damage', 'Bosses deal #% reduced Damage', 'Rare Monsters take #% increased Damage', 'Rare Monsters deal #% reduced Damage', 'The Merchant has an additional Choice'],
+    S: ['#% to Honour Resistance', 'Restore # Honour on killing a Boss', 'Restore # Honour on venerating a Maraketh Shrine', '#% reduced Merchant Prices', 'An additional Room is revealed on the Trial Map'] },
+  large: { P: ['Monsters take #% increased Damage', 'Monsters deal #% reduced Damage', 'Monsters have #% reduced Attack, Cast and Movement Speed', 'When you gain a Key #% chance to gain another', '#% chance for each of your Keys to upgrade on completing a Floor', '#% chance if you were to lose all your Honour to have 1 Honour instead'],
+    S: ['#% to Maximum Honour Resistance', '#% chance to Avoid gaining an Affliction', 'Gain # Sacred Water when you complete a Room', 'Restore # Honour on room completion', 'Restore # Honour on picking up a Key', 'An additional Room is revealed on the Trial Map'] },
+};
+const RELICS = { 'Urn Relic': 'small', 'Seal Relic': 'small', 'Amphora Relic': 'medium', 'Tapestry Relic': 'medium', 'Vase Relic': 'large', 'Coffer Relic': 'large', 'Incense Relic': 'large' };
+const relicLines = (kind, slot) => (kind ? [RELIC_MODS[kind]] : Object.values(RELIC_MODS)).flatMap(k => slot ? k[slot] : [...k.P, ...k.S]);
+// Uniques with random lines, and what those can be: the numbers of the trade site's stats, one list for each kind of line ("123" stands for all of "123|1", "123|2"…).
+// These lines set the price, so they start switched on, and Swap offers their list only. as: the group the trade site keeps them in. worse: a drawback, the lower the better. extra: what cultivating can add, off at first. only: random when the line is of this kind, the same text of another kind is fixed.
+// shortcut: a fixed list from the game's data and real listings (Dec 2026); look again when a patch adds or changes a unique
+const RANDOM_UNIQUES = Object.fromEntries(Object.entries({
+  'Heroic Tragedy': { lists: ['3418580811|21 3418580811|22 3418580811|23'], seed: true },
+  'Undying Hate': { lists: ['3418580811|24 3418580811|25 3418580811|26 3418580811|27 3418580811|28'], seed: true },
+  'Megalomaniac': { lists: ['2954116742'], as: 'enchant' },
+  'From Nothing': { lists: ['2422708892'] },
+  'Controlled Metamorphosis': { lists: ['3642528642'] },
+  'Prism of Belief': { lists: ['448592698'] },
+  'The Adorned': { lists: ['461663422 3128077011'], extra: '1310194496 3962278098 3291658075 2231156303 736967255 2866361420 2106365538 3489782002 1589917703' },
+  'Voices': { lists: ['3929993388'] },
+  'Split Personality': { lists: ['738592688 1359862146 3116298775 2218479786 1688294122 3359496001'] },
+  'Grand Spectrum': { lists: ['332217711', '1430165758', '242161915'] },
+  "Pale Sovereign's Demand": { lists: ['1867001943', '3850797892', '2541588780'] },
+  'Flesh Crucible': { lists: ['3831171903'], worse: '1633735772 3045154261 1803659985 537850431 2146799605 1274947822' },
+  'Against the Darkness': { lists: ['2948688907 2884937919 3994876825 2264240911 1316656343 1294464552 3474941090 860443350 1627878766 4151994709 1862508014 2217513089 1731760476 1842384813 2717786748 40618390 3991877392 338620903 833138896 852470634 2603051299'], old: '1809641701 1247628870' },
+  'Heart of the Well': { as: 'desecrated', lists: ['3015669065 3398787959 2505884597 3278136794 2639966148 970213192 4101445926 1004011302 2321178454 3377888098 943702197 2479683456 693180608 2705185939 2466011626 1781372024 3509362078 1015576579 1195319608 599320227 1327522346 2830644599 1374654984 1978899297 3274422940 2363593824 3161573445 4121454694 1949851472 3480095574 2715190555 1793740180 314741699 2074866941',
+    '4095671657 3676141501 1011760251 3377888098 44972811 239367161 680068163 2709367754 3292710273 2480498143 1772247089 3544800472 681332047 1004011302 1238227257 538241406 2250533757 924253255 1836676211 3741323227 2891184298 3556824919 737908626 458438597 2023107756 1604736568 1444556985 789117908 3119612865 3091578504 491450213 1423639565 3102607795 3248607513'] }, // prefixes, suffixes
+  // gear
+  'Grip of Kulemak': { lists: ['1153919467 4097102799 4043376133 1679776108 3451259830 1986082444 2934385135 2991563371 3362812763 3015669065 3044685077 3791899485 2866361420 153777645 3650992555 3984865854 734614379 1515657623 3855016469 924253255 3377888098 53386210 806994543 1404134612 2668499289 3134931479 4149923257 3979226081 19819865 2952939159 828179689 587431675 2505884597 458438597 2456226238 1782086450 1282318918 3625518318 2482852589 656461285 1967040409 2748665614 227523295 34174842 2369495153 281990982 2760643568 3963171183 2051332707 3893409915 1726353460 3003542304 3556824919 3278136794 3503117295 3033371881 2694614739 3605616594 1840985759 4139681126 2106365538 3843204146 4078695 983749596 324579579 4081947835 2527686725 3408222535 1104825894 1416406066 2590797182 36954843 624954515 546201303 2614251226 1895238057 4236566306 3067892458 3658708511 3084372306 3429986699'] },
+  "Atziri's Splendour": { lists: ['150590298 3915618954 3773763721 231726304'], extra: '3484657501 53045048 4052037485 263495202 4065505214 809229260 2144192055 3489782002' },
+  'Morior Invictus': { lists: ['3474271079 2593651571 150391334 1036267537 1123023256 332337290 701923421 4163415912 3679769182 933768533'] },
+  'Loreweave': { lists: ['1602191394 2626360934 983582600 279110104 78985352 3972229254 2022332470 1016759424 1221641885 2723294374 3627052716 1195849808 30642521 2996245527 4258251165 1736538865 2777675751 4176970656 2639966148 1375667591 1291285202 2646093132 4081947835 36954843 1404134612 281990982 3408222535 3429986699 3625518318 3503117295 2456226238 53386210 3605616594 3044685077 1282318918 2694614739 4123841473 3398787959 2295988214 3175163625 3119292058 2880019685 1133346493 3753008264 2381897042 4032948616 853326030 1199718219 1517628125 3826125995 2920970371 986616727 2482970488 1367119630 1717295693 2420248029 3868746097 1686824704 2261942307 4224965099 3314057862'] },
+  'The Fallen Formation': { lists: ['1004313259 3868419741 839061788'] },
+  'The Unborn Lich': { lists: ['3962278098 3791899485 4258524206 3291658075 473429811 2991045011 2231156303 2527686725 4033618138 3981240776 1373860425 2158617060 1702195217 3544050945 4097212302 1850249186 2586152168 1914226331 1381474422 3491815140 1136768410 2910761524 736967255 1303248024 1776945532 1772929282 3141070085 2604619892 2768835289 1519615863 53386210 3007552094 2725205297 3473929743 2704225257 3398787959 1484026495 2473828449'], only: 'desecrated' },
+  'The Watcher in the Dark': { lists: ['3850614073 289128254 1250712710 4010677958 153777645 2353576063 4101445926 789117908 770672621 101878827 53386210'], only: 'desecrated' },
+  'Cursecarver': { lists: ['2157870819 3709513762 3948285912 1042153418 3507701584'] },
+  'Mageblood': { lists: ['264262054'] },
+  'Byrnabas': { lists: ['4220027924 1671376347', '283649372 491899612'] }, // a Cold and a Lightning version
+  'Darkness Enthroned': { lists: ['1458343515 2733960806 1087787187 1856590738 2044810874'] },
+  'Rite of Passage': { lists: ['3403424702 1685559578 2839557359 300107724 3463873033 3763491818 3181677174 3685424517 3504441212'] },
+  'The Vertex': { lists: ['2480151124 4245256219'], extra: '4101445926 3143208761 1772247089 805298720 4283407333' },
+  'Hateforge': { lists: [], extra: '681332047 2710292678 3302775221' },
+  'Soul Mantle': { lists: [], extra: '3910614548 2639983772 2357996603 3981240776 4052037485 2704225257 3489782002' },
+  'The Flesh Poppet': { lists: [], extra: '3015669065 518292764 1940865751' },
+  "Apep's Supremacy": { lists: [], extra: '836936635 120969026 2923486259' },
+  "Atziri's Acuity": { lists: [], extra: '2112395885 4052037485 983749596 3166958180 3561837752 4101445926 2856328513 242637938 3489782002' },
+  "Atziri's Contempt": { lists: [], extra: '387439868 518292764 3593401321 2189073790' },
+  "Atziri's Disdain": { lists: [], extra: '983749596 458438597 472520716' },
+  "Atziri's Rule": { lists: [], extra: '782941180 2910761524 310945763 2458962764' },
+  "Atziri's Step": { lists: [], extra: '53045048 1382805233 4266776872 2144192055' },
+  'Belly of the Beast': { lists: [], extra: '4009879772 821241191 1753977518 3484657501 809229260' },
+  'Bloodbarrier': { lists: [], extra: '983749596 680068163 1444556985' },
+  'Constricting Command': { lists: [], extra: '2879725899 3484657501 909236563 2002533190 809229260' },
+  'Cornathaum': { lists: [], extra: '3321629045 3175163625 1138742368' },
+  'Corona of the Red Sun': { lists: [], extra: '3484657501 101878827 2162097452 809229260' },
+  "Coward's Legacy": { lists: [], extra: '3942946753 1836676211 3470876581' },
+  'Demon Stitcher': { lists: [], extra: '2458962764 263495202 3544050945 2103650854' },
+  "Doryani's Prototype": { lists: [], extra: '3484657501 818778753 2890792988 1671376347 809229260' },
+  'Dream Fragments': { lists: [], extra: '458438597 3274422940 1030153674 3190121041 1604736568' },
+  'Drillneck': { lists: [], extra: '3423006863 3759663284 1586136369' },
+  'Glimpse of Chaos': { lists: [], extra: '4052037485 53045048 3962278098 3291658075 2231156303 736967255 2923486259 3489782002 2144192055' },
+  "Greed's Embrace": { lists: [], extra: '101878827 2879725899' },
+  'Idle Hands': { lists: [], extra: '707457662 2748665614 4101445926 173471035' },
+  "Mahuxotl's Machination": { lists: [], extra: '1782086450 3362812763' },
+  'Mask of the Stitched Demon': { lists: [], extra: '4052037485 3299347043 1379411836 3489782002 2897413282' },
+  'Plaguefinger': { lists: [], extra: '67169579 2221570601 2487305362 1864159246' },
+  'Powertread': { lists: [], extra: '23669307 3872306017 3537994888' },
+  "Quatl's Molt": { lists: [], extra: '3471443885 736967255 1755296234' },
+  'Quecholli': { lists: [], extra: '1940865751 734614379 2045949233 3481736410' },
+  'Rathpith Globe': { lists: [], extra: '4245905059 310945763 1661347488 1855381243 1969228249 4239475342 4055634389 3843734793 1367999357' },
+  'Rearguard': { lists: [], extra: '2144192055 681332047 3040571529 909236563' },
+  'Redflare Conduit': { lists: [], extra: '1999113824 346374719 1099200124 3801067695' },
+  'Rise of the Phoenix': { lists: [], extra: '2968503605 599749213 1617268696 302024054' },
+  "Saitha's Spear": { lists: [], extra: '3602667353 2968503605 1509134228 599749213 2558253923 4265906483' },
+  'Seed of Cataclysm': { lists: [], extra: '2931872063 4224832423 1174076861' },
+  "Serpent's Egg": { lists: [], extra: '2839036860 2942439603 504210122' },
+  "Serpent's Lesson": { lists: [], extra: '4052037485 2319832234 3489782002' },
+  'Shackles of the Wretched': { lists: [], extra: '2353576063 1073942215 3791899485 2527686725 828179689 1019020209 1370804479' },
+  'Snakebite': { lists: [], extra: '3841138199 3301100256 2535713562' },
+  'Snakepit': { lists: [], extra: '4101445926 2910761524 3359797958 3024873336 4236566306' },
+  'Soul Tether': { lists: [], extra: '988575597 1661347488 1570501432 632761194' },
+  "Tetzlapokal's Desire": { lists: [], extra: '3299347043 2408276841 2458962764' },
+  'The Covenant': { lists: [], extra: '983749596 836936635 310945763' },
+  "Zalatl's Ire": { lists: [], extra: '1629698196 3278136794 1011772129 1373370443 3602667353' },
+  "Viper's Pledge": { lists: [], extra: '681332047 836936635 3759663284 983749596 3166958180 3299347043 310945763 1940865751 2103621252' },
+  'Collapsing Horizon': { lists: [], extra: '681332047 3166958180' },
+  'Spiteful Floret': { lists: [], extra: '836936635 3166958180' },
+  "Zerphi's Genesis": { lists: [], extra: '3585532255 821241191 185580205 1394184789' },
+  "Zerphi's Serape": { lists: [], extra: '101878827 4052037485 263495202 3489782002 2103621252' },
+}).map(([name, j]) => [name, { ...j, lists: j.lists.map(l => l.split(' ')), old: j.old?.split(' ') || [], worse: j.worse?.split(' ') || [], extra: j.extra?.split(' ') || [] }]));
+const randomOf = item => item.rarity === 'Unique' && Object.hasOwn(RANDOM_UNIQUES, item.name || '') ? RANDOM_UNIQUES[item.name] : null;
+const inList = (list, id) => { const c = String(id).replace(/^\w+\.stat_/, ''); return list.includes(c) || list.includes(c.split('|')[0]); };
 function parseItem(text) {
-  text = withClass(text);
-  if (foreign.isItem(text)) text = foreign.toEnglish(text, n => !!modPools().bases[n], n => { const p = modPools(), b = p.bases[n]; return b ? [...p.pools[b[0]].map(i => p.mods[i][5]), ...(p.implicits[b[1]] || [])] : []; }); // copied from the Russian or Spanish game
+  text = String(withClass(text) ?? '').replace(/(?<=\S)\(\p{Lu}[^()\d\n]*-\p{Lu}[^()\d\n]*\)/gu, ''); // the advanced copy's range of a word: "in tribute to Kurgal(Amanamu-Ulaman)"
+  const translated = foreign.isItem(text); if (translated) text = foreign.toEnglish(text, n => !!(modPools().bases[n] || RELICS[n]), n => { const p = modPools(), b = p.bases[n]; if (RELICS[n]) return relicLines(RELICS[n]); return b ? [...p.pools[b[0]].map(i => p.mods[i][5]), ...(p.implicits[b[1]] || [])] : []; }); // copied from the Russian or Spanish game
   const t = String(text || '').replace(/\r/g, '').trim();
   if (!/^Item Class: /m.test(t) || !/^Rarity: /m.test(t)) throw new Error('That is not item text. In game, hover an item and press Ctrl+C.');
   const sections = t.split(/\n-{8}\n?/).map(s => s.split('\n').map(l => l.trim()).filter(Boolean));
   const head = sections[0];
-  const item = { cls: head[0].replace('Item Class: ', ''), rarity: head[1].replace('Rarity: ', ''), mods: [], quality: 0, props: { pdmg: 0, edmg: 0, cdmg: 0, aug: {} } };
+  const item = { cls: head[0].replace('Item Class: ', ''), rarity: head[1].replace('Rarity: ', ''), mods: [], quality: 0, props: { pdmg: 0, edmg: 0, cdmg: 0, aug: {} }, ...(translated ? { translated } : {}) };
   if (/^You cannot use this item/.test(head[2] || '')) head.splice(2, 1, ...(sections.splice(1, 1)[0] || [])); // the name then comes in the next part
   const waystone = /Waystone/i.test(item.cls); if (waystone) item.area = []; // its bonuses: "Item Rarity: +30% (augmented)"
   const names = head.slice(2); if (!names.length) throw new Error('That is not item text. In game, hover an item and press Ctrl+C.');
@@ -151,7 +257,7 @@ function parseItem(text) {
   const TAG = / \((implicit|rune|enchant|desecrated|fractured|crafted)\)$/, headed = /^\{ /m.test(t);
   for (const sec of sections.slice(1)) {
     // A unique's story text comes in a part of its own after the modifiers, sometimes without quotes: no header there in the advanced copy, no number in the plain one.
-    const story = item.rarity === 'Unique' && !sec.some(l => l.startsWith('{') || TAG.test(l)) && (headed || (item.mods.some(m => m.type === 'explicit') && !sec.some(l => /\d/.test(l))));
+    const story = item.rarity === 'Unique' && !sec.some(l => l.startsWith('{') || TAG.test(l) || /^Grants Skill: /.test(l)) && (headed || ((item.name === 'Heart of the Well' /* maybe nothing revealed yet */ || item.mods.some(m => OWN_TYPE.includes(m.type) || item.name === 'Megalomaniac')) && !sec.some(l => /\d/.test(l))));
     for (const raw of sec) {
     let m;
     if ((m = raw.match(/^Item Level: (\d+)/))) item.ilvl = +m[1];
@@ -191,7 +297,7 @@ function parseItem(text) {
     }
     else if (!story && looksLikeMod(raw, sec, item)) {
       const tag = raw.match(TAG);
-      const line = raw.replace(TAG, '').replace(/(\d+(?:\.\d+)?)\(-?[\d.]+--?[\d.]+\)/g, '$1').replace(/ — Unscalable Value$/, '').replace(/\(\.\.\.\)$/, ''); // "Legacy of Gold(...)"
+      const line = raw.replace(TAG, '').replace(/(\d+(?:\.\d+)?)\(-?[\d.]+(?:--?[\d.]+)?\)/g, '$1').replace(/ — Unscalable Value$/, '').replace(/\(\.\.\.\)$/, ''); // "Legacy of Gold(...)"; "+1 to Maximum Spirit per 25(50) Maximum Life": 50 before the item was changed
       // "+82(70-84) to maximum Life": how good the roll is within its tier, 0..1
       const r = raw.match(/(-?\d+(?:\.\d+)?)\((-?[\d.]+)-(-?[\d.]+)\)/), roll = r && +r[3] > +r[2] ? Math.max(0, Math.min(1, (+r[1] - +r[2]) / (+r[3] - +r[2]))) : null;
       if (affix && !/^(implicit|rune|enchant)$/.test(tag?.[1])) { const a = item.affixes[item.affixes.length - 1]; a.text += (a.text && '\n') + line; }
@@ -204,9 +310,10 @@ function parseItem(text) {
 const avgRanges = s => (s.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+-\d+/g) || []).reduce((a, r) => { const [lo, hi] = r.split('-').map(Number); return a + (lo + hi) / 2; }, 0);
 // Property lines ("Armour: 450", "Requirements:", "Sockets: S S") are not modifiers.
 function looksLikeMod(line, sec, item) {
-  if (/^[A-Z][\w' ]+: /.test(line) && !/^(Adds|Grants|Allocates)/.test(line)) return false;
-  if (/^(Requirements|Note|Requires|Place into|Right click|Can be|This is a|Travel to|Reflecting|Socketed in|Used automatically|Can only hold charges)/.test(line)) return false;
+  if (/^[A-Z][\w' ]+: /.test(line) && !/^(Adds|Grants|Allocates|Bonded:|Left ring slot:|Right ring slot:)/.test(line)) return false;
+  if (/^(Requirements|Note|Requires(?! no )|Place into|Right click|Can be (?!modified)|Desecration makes th|Colóca[a-z]+ en un engarce de joya|This is a|Travel to|Reflecting|Socketed in|Used automatically|Can only hold charges)/.test(line)) return false;
   if (sec.length && /^(Requirements|Sockets)/.test(sec[0])) return false;
+  if (/Relics$/.test(item.cls) && /Relic Altar|алтаре реликвий|Altar de reliquias/i.test(line)) return false; // "Place this item on the Relic Altar…"
   // Flask and charm properties ("Lasts 4 Seconds", "Consumes 20 of 40 Charges", and the buff they give while active,
   // e.g. "+25% to Cold Resistance") describe what the item does when used; they are not modifiers.
   if (sec.some(l => /^(Lasts [\d.]+ Seconds?|Consumes \d+ of \d+ Charges|Currently has \d+ Charges?|Recovers )/.test(l))) return false;
@@ -244,33 +351,49 @@ function rolls(text, label) {
   for (const x of (label || '').match(/\d+(?:\.\d+)?/g) || []) { const i = nums.findLastIndex(n => Math.abs(n) === +x); if (i < 0) fits = false; else nums.splice(i, 1); }
   return { nums, fits };
 }
+const ONE_WORDING = [['stat_791928121', 'stat_239367161'], ['stat_2174054121', 'stat_1519615863'], ['stat_4290456298', 'stat_2942704390'], ['stat_3843734793', 'stat_1027889455']]; // "Causes #% increased Stun Buildup" and "#% increased Stun Buildup", bleeding with and without "on Hit", the limit of Skills and Storm Skills, Spell Damage per 100 Life and Mana: the Russian and Spanish game write them the same
+const sameLine = (a, b) => a.text.replace(/ \(Jewel\)$/, '') === b.text.replace(/ \(Jewel\)$/, '') && a.id.includes('|') === b.id.includes('|');
 async function matchMods(item) {
   item.mods = item.mods.filter(m => !m.pseudo && m.type !== 'item');
-  const idx = await statIndex(), local = LOCAL_CLASSES.test(item.cls);
+  const idx = await statIndex(), local = LOCAL_CLASSES.test(item.cls), armour = ARMOUR_CLASSES.test(item.cls);
   if (item.rarity === 'Gem') item.mods = []; // a gem's text says what it does; the trade site has no modifiers on gems
-  const groupOf = m => /^Grants Skill: /.test(m.text) ? 'skill' : m.type === 'explicit' && /Relics$/.test(item.cls) ? 'sanctum' : m.type; // relics have stats of their own, some with the same text as a normal one
-  // one modifier written on two lines: joined when the trade site lists the two together
-  for (let i = 0; i < item.mods.length - 1; i++) { const [a, b] = item.mods.slice(i, i + 2), text = a.text + '\n' + b.text;
-    if (a.type === b.type && (idx[`${groupOf(a)}|${norm(text).toLowerCase()}`] || idx[`explicit|${norm(text).toLowerCase()}`])) item.mods.splice(i, 2, { ...a, text }); }
+  const groupOf = m => /^Grants Skill: /.test(m.text) && m.type !== 'fractured' ? 'skill' : /Relics$/.test(item.cls) ? 'sanctum' : m.type; // relics have stats of their own, some with the same text as a normal one
+  if (item.rarity === 'Unique' && !item.name && item.base === 'Diamond' && item.mods.some(m => /^Allocates /.test(m.text))) item.name = 'Megalomaniac'; // unidentified: no name yet, but its notables show
+  const jewel = randomOf(item);
+  if (jewel) for (const m of item.mods) if (m.type === 'explicit' && jewel.as) m.type = jewel.as;
+  // The Spanish game words three Moderate and Greater affinities like the Lesser one: the item always has them in this order.
+  if (/^Pale Sovereign/.test(item.name) && jewel) item.mods.filter(m => /^Grants \w+ .*Affinity$/.test(m.text)).forEach((m, i) => { if (i) m.text = m.text.replace(/^Grants Lesser/, i > 1 ? 'Grants Greater' : 'Grants Moderate'); });
+  // one modifier written on two to four lines: joined when the trade site lists them together
+  for (let i = 0; i < item.mods.length - 1; i++) for (const n of [4, 3, 2]) { const l = item.mods.slice(i, i + n), text = l.map(m => m.text).join('\n'), k = loose(norm(text).toLowerCase());
+    if (l.length === n && l.every(m => m.type === l[0].type) && (idx[`~${groupOf(l[0])}|${k}`] || idx[`~explicit|${k}`] || idx[`~explicit|${k.replace('reduced', 'increased')}`] || wording(k))) { item.mods.splice(i, n, { ...l[0], text }); break; } }
   for (const mod of item.mods) {
     let key = norm(mod.text).toLowerCase(), sign = 1;
     const group = groupOf(mod); if (group === 'skill') mod.type = 'skill';
+    if (item.name === 'Prism of Belief') key = key.replace(/^# to level of (?!all )/, '# to level of all '); // Spanish words "of Despair Skills" and "of all Despair Skills" the same
+    if (item.name === 'Flesh Crucible') key = key.replace('trarthan ingenuity', 'trarthan rebellion technique'); // the trade site's older name for it
     let hits = idx[`${group}|${key}`];
     if (!hits && /reduced|less/.test(key)) { hits = idx[`${group}|${key.replace('reduced', 'increased').replace('less', 'more')}`]; sign = -1; }
     if (!hits && group !== 'explicit') hits = idx[`explicit|${key}`];
     // one or several: "Loads 2 additional bolts" is listed as "Loads an additional bolt", "Has 2 Charm Slots" as "Has # Charm Slot"
-    let one = false;
-    if (!hits) for (const k of [key.replace(/# additional (\w+)s\b/, 'an additional $1'), key.replace(/\ban additional (\w+)/, '# additional $1s'), key.replace(/^(has # \w+ slot|.* cooldown use)s$/, '$1')]) if (k !== key && !hits && (hits = idx[`${group}|${k}`] || idx[`explicit|${k}`])) one = /\ban additional/.test(key);
-    if (hits) { const kind = e => / \((Charm|Flask|Jewel)\)$/.exec(e.text)?.[1], mine = hits.filter(e => item.cls.includes(kind(e))); hits = mine.length ? mine : hits.filter(e => !kind(e)); }
+    let one = false, is; const said = !hits && wording(loose(key));
+    if (said) { const of = g => said[0].map(h => idx[`${g}.${h}`]).filter(Boolean), l = of(group); if (l.length || of('explicit').length) { hits = l.length ? l : of('explicit'); if (said[1]) sign = said[1]; else is = said[2]; } }
+    if (!hits) for (const k of [key.replace(/# additional (\w+)s\b( are)?/, (x, w, are) => `an additional ${w}${are ? ' is' : ''}`), key.replace(/\bmetres\b/, 'metre'), key.replace(/\bcharges per\b/, 'charge per'), key.replace(/\ban additional (\w+)/, '# additional $1s'), key.replace(/^(has # \w+ slot|.* cooldown use)s$/, '$1')]) if (k !== key && !hits && (hits = idx[`${group}|${k}`] || idx[`explicit|${k}`])) one = /\ban additional/.test(key);
+    if (!hits) for (const [from, to, times] of REWORD) { const from1 = loose(key); if (!from.test(from1)) continue; const k = loose(from1.replace(from, to)); if ((hits = idx[`~${group}|${k}`] || idx[`~explicit|${k}`])) { sign = typeof times === 'number' ? times : 1; is = times?.is !== undefined ? times.is : hits[0].text.includes('#') ? undefined : null; break; } }
+    // "(Jewel)" is on rings and amulets too, beside the same line without it
+    if (hits) { const kind = e => / \((Charm|Flask|Jewel)\)$/.exec(e.text)?.[1], mine = hits.filter(e => item.cls.includes(kind(e))); hits = mine.length ? mine : hits.filter(e => !/Charm|Flask/.test(kind(e))); }
+    if (jewel && hits) { const all = [...jewel.lists.flat(), ...jewel.old, ...jewel.worse, ...jewel.extra], own = hits.filter(e => inList(all, e.id)); if (own.length) hits = own; } // "Blood Magic" is also a stat of other items
     if (hits?.length > 1 && !(item.props?.ward > 0)) hits = hits.filter(e => !LOCAL_WARD.test(e.id));
+    if (!hits && /forgemark$|^bloodmarked by/.test(key)) hits = ['fractured', 'explicit'].map(g => idx[`${g}|${key} (${armour ? 'armour' : local ? 'weapons' : /Jewels/.test(item.cls) ? 'jewel' : 'jewellery'})`]).find(Boolean); // the trade site has one for each kind of item
     if (!hits?.length) continue;
     { const fit = hits.filter(e => rolls(mod.text, e.text).fits); if (fit.length) hits = fit; } // "fire 2 additional Projectiles" isn't "fire 3"
     hits = sided(hits, item.props?.aps > 0);
-    const pick = hits.find(e => / \(Local\)$/.test(e.text) === local) || hits[0];
+    const pick = hits.find(e => / \(Local\)$/.test(e.text) === (DEFENCE.test(e.text) ? armour : local)) || hits[0];
     mod.id = pick.id; mod.label = pick.text;
-    const { nums } = rolls(mod.text, pick.text);
-    mod.value = nums.length ? sign * nums.reduce((a, b) => a + b, 0) / nums.length : one ? 1 : null; // "Adds 5 to 10" -> 7.5, like the trade site
-    if (sign < 0 && item.rarity !== 'Unique' && mod.type !== 'implicit') mod.low = true; // "35% reduced Attribute Requirements": the lower the better
+    { const alt = hits.filter(e => e !== pick && sameLine(e, pick)).map(e => e.id), one = item.translated && ONE_WORDING.find(l => l.includes(pick.id.split('.')[1])); if (one) alt.push(...one.map(s => pick.id.split('.')[0] + '.' + s).filter(id => id !== pick.id && idx[id])); if (alt.length) mod.alt = alt; } // listed twice: "#% more Spell Damage" is one stat on wands, another on staves and foci, and two notables are called Strike True. Either will do
+    let { nums } = rolls(mod.text, pick.text); if (pick.text.match(/#/g)?.length === 1) nums = nums.slice(0, 1); // "15% reduced Charges per use. -1% to this value when used"
+    mod.value = is !== undefined ? is : /-#/.test(pick.text) && nums.length ? Math.abs(nums[0]) : nums.length ? sign * nums.reduce((a, b) => a + b, 0) / nums.length : one ? 1 : null; // "Adds 5 to 10" -> 7.5, like the trade site
+    if (jewel) { mod.key = (!jewel.only || mod.type === jewel.only) && inList([...jewel.lists.flat(), ...jewel.old], pick.id); if (jewel.seed && mod.key) mod.exact = mod.pin = mod.seed = true; if (inList(jewel.worse, pick.id)) mod.low = true; } // a timeless jewel's number decides what it does: no other will do
+    if (sign < 0 && (item.rarity !== 'Unique' || jewel?.as === 'desecrated') && mod.type !== 'implicit' && !/Effect of (Small|Notable) Passive Skills in Radius/i.test(pick.text)) mod.low = true; // "35% reduced Attribute Requirements": the lower the better
   }
   addPseudo(item);
   addProps(item);
@@ -383,7 +506,7 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   // (it puts every "1 Chaos" listing before "1 Exalted", though chaos is worth more), so the cheapest were missed.
   set('trade_filters', 'price', { option: 'exalted_divine' });
   if (LISTED.includes(trade.listed)) set('trade_filters', 'indexed', { option: trade.listed });
-  if (item.rarity === 'Unique' && item.name && !item.unid) { q.query.name = item.name; q.query.type = item.base; }
+  if (item.rarity === 'Unique' && item.name) { q.query.name = item.name; q.query.type = item.base; }
   else if (item.rarity === 'Unique') { q.query.type = item.base; set('type_filters', 'rarity', { option: 'unique' }); } // unidentified: any unique on this base
   else if (/Waystone/.test(item.base) && item.tier) {
     const m = item.mods.find(m => m.wayTier), min = m ? minFor(item, m, factor, mins, maxes) : item.tier, max = m ? maxFor(item, m, factor, maxes, mins) : item.tier;
@@ -397,18 +520,19 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   const on = picked || autoPick(item), mods = item.mods.filter((m, i) => m.id && on.includes(i) && !m.wayTier), own = [];
   const asked = m => { const i = item.mods.indexOf(m); return m.swapped || Number.isFinite(mins[i]) || Number.isFinite(maxes[i]); }; // swapped in, or a number set by hand: always required
   // One stat from two modifiers (124% and 28% increased Physical Damage): the trade site has a single number for it, 152%, fractured and desecrated ones included (checked Dec 2026; runes aren't). So lines with the same stat are asked for as their sum, once.
-  const code = m => OWN_TYPE.includes(m.type) && !m.filter && m.id.replace(/^\w+\./, ''), alike = m => m.id.startsWith('explicit.') && code(m) ? mods.filter(x => code(x) === code(m)) : [m];
+  const code = m => OWN_TYPE.includes(m.type) && !m.filter && m.id.replace(/^\w+\./, ''), alike = m => m.id.startsWith('explicit.') && code(m) ? mods.filter(x => code(x) === code(m)) : code(m) ? mods.filter(x => x.id === m.id) : [m];
   const sum = l => l.some(v => v != null) ? +l.reduce((a, v) => a + (v ?? 0), 0).toFixed(2) : null, done = new Set();
-  for (const m of mods) {
+  let ownLines = 0; for (const m of mods) {
     if (done.has(m.id)) continue;
     const all = alike(m), tops = all.map(x => maxFor(item, x, factor, maxes, mins)); if (all.length > 1) done.add(m.id);
-    const min = sum(all.map(x => minFor(item, x, factor, mins))), max = sum(tops.some(v => v != null) ? tops.map((v, i) => v ?? all[i].value) : tops), range = { ...(min != null ? { min } : {}), ...(max != null ? { max } : {}) };
+    const min = sum(all.map(x => minFor(item, x, factor, mins))), max = sum(tops.some(v => v != null) ? tops.map((v, i) => v ?? all[i].value) : tops), [lo, hi] = m.flip && !(min < 0 || max < 0) ? [max && -max, min && -min] : [min, max] /* "8% reduced or better" is -8 or less there; a number typed with its minus is kept */, range = { ...(lo != null ? { min: lo } : {}), ...(hi != null ? { max: hi } : {}) };
     if (m.option) set(...m.filter, { option: m.option });
     else if (m.filter) set(...m.filter, range);
-    else (spare && (OWN(m) || m.inTotal) && !all.some(asked) ? own : q.query.stats[0].filters).push({ id: m.id, ...(Object.keys(range).length ? { value: range } : {}) });
+    else { const lines = [{ id: m.id, ...(Object.keys(range).length ? { value: range } : {}) }, ...(m.alt || []).map(id => ({ id, ...(Object.keys(range).length ? { value: range } : {}) }))];
+      if (spare && (OWN(m) || m.inTotal) && !all.some(asked)) { own.push(...lines); ownLines++; } else if (m.alt) q.query.stats.push({ type: 'count', value: { min: 1 }, filters: lines }); else q.query.stats[0].filters.push(...lines); }
   }
   // Broad: items may miss `spare` of your own modifiers (a trade "count" group); totals, item filters and lines you asked for still apply.
-  if (own.length) q.query.stats.push({ type: 'count', value: { min: Math.max(1, own.length - spare) }, filters: own });
+  if (own.length) q.query.stats.push({ type: 'count', value: { min: Math.max(1, ownLines - spare) }, filters: own });
   const searched = mods.filter(m => !m.flag && !m.level); // levels alone don't make it a search by modifiers: then it's the base type
   if (!searched.length && !q.query.type && !f.map_filters?.filters.map_tier) q.query.type = item.base, delete f.type_filters.filters.category;
   if (!searched.length && !on.some(i => item.mods[i]?.id === 'type.ilvl') && item.ilvl && item.rarity !== 'Unique' && !item.area && !item.areaLevel && /Rare|Magic|Normal/.test(item.rarity)) set('type_filters', 'ilvl', { min: item.ilvl });
@@ -417,21 +541,21 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
 // The minimum searched for a line: yours if you set one, the exact value for counts (item level, empty slots),
 // otherwise rolls at least ~90% as good as yours (Close) or ~80% (Broad), like EE2's stat range.
 const minFor = (item, m, factor, mins = {}, maxes = {}) => { const i = item.mods.indexOf(m), dps = m.id === 'equipment.pdps' ? mins[item.mods.findIndex(x => x.id === 'equipment.dps')] : null; // a lower DPS set by hand lowers Physical DPS too
-  return Number.isFinite(mins[i]) ? mins[i] : m.wayTier && maxes[i] < m.value ? maxes[i] /* a lower tier asked for */ : Number.isFinite(dps) ? Math.min(dps, rollMin(m.value, factor)) : m.atMost || m.low ? null : m.span ? m.value - m.span : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
-const maxFor = (item, m, factor, maxes = {}, mins = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.wayTier && mins[i] > m.value ? null : m.span ? m.value + m.span : m.atMost || m.pin ? Math.max(m.value, mins[i] ?? m.value) : /* a higher minimum set by hand lifts it */ m.low ? Math.ceil(m.value * factor) : null; };
+  return Number.isFinite(mins[i]) ? mins[i] : m.seed && (factor < 0.9 || Number.isFinite(maxes[i])) ? null /* Broad: the same name with any number */ : m.wayTier && maxes[i] < m.value ? maxes[i] /* a lower tier asked for */ : Number.isFinite(dps) ? Math.min(dps, rollMin(m.value, factor)) : m.atMost || m.low ? null : m.span ? m.value - m.span : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
+const maxFor = (item, m, factor, maxes = {}, mins = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.seed && (factor < 0.9 || Number.isFinite(mins[i])) || m.wayTier && mins[i] > m.value ? null : m.span ? m.value + m.span : m.atMost || m.pin ? Math.max(m.value, mins[i] ?? m.value) : /* a higher minimum set by hand lifts it */ m.low ? Math.ceil((m.value * (m.value > 0 ? 2 - factor : factor)).toFixed(4)) : null; };
 // Same idea as Exiled Exchange 2: search for rolls at least ~90% as good as yours.
 const rollMin = (v, f = 0.9) => v < 0 ? Math.round(v * (2 - f)) : v >= 10 ? Math.floor(v * f) : Math.round(v * f * 10) / 10;
 // What a search ticks by default (PoE Overlay II's model): every searchable modifier of the item's own, with
 // resistances and life as totals and local defence/damage lines as the item's armour, energy shield or DPS. Item level
 // and empty slots start off. Too few matches? Switch lines off or use Broad.
 const OWN_TYPE = ['explicit', 'fractured', 'desecrated', 'crafted'];
-const OWN = m => OWN_TYPE.includes(m.type) && !m.inPseudo && !m.inProp;
+const OWN = m => (OWN_TYPE.includes(m.type) || m.key) && !m.inPseudo && !m.inProp;
 function autoPick(item) {
   const idx = f => item.mods.map((m, i) => i).filter(i => item.mods[i].id && f(item.mods[i]));
   // Required level starts ticked, and item level too except on rares: a finished rare is bought for its modifiers, and
   // asking for item level 82+ compared it only with pricier crafting-grade items (a rare bow came out ~5x too high).
   const flags = idx(m => m.flag), levels = idx(m => m.level && !m.optional && !(m.id === 'type.ilvl' && item.rarity === 'Rare'));
-  if (item.rarity === 'Unique' || item.area) return [...levels, ...flags]; // waystones sell by tier, not by their modifiers
+  if (item.rarity === 'Unique' || item.area) return [...idx(m => m.key), ...levels, ...flags]; // waystones sell by tier, not by their modifiers; a unique jewel by its random lines
   return [...idx(m => !m.flag && !m.level && !m.optional && (m.pseudo || m.prop || OWN(m))), ...levels, ...flags];
 }
 
@@ -439,8 +563,8 @@ const cache = new Map(); // query -> { at, value }, 5 minutes, like EE2
 // Magic items carry affix words in the name ("Hale Plate Belt of the Whelpling"): find the real base inside it.
 async function resolveBase(item) {
   if (item.rarity !== 'Magic' && item.rarity !== 'Normal') return;
-  const types = new Set((await tradeData('items')).flatMap(g => g.entries.map(e => e.type)));
-  if (types.has(item.base)) return;
+  const types = new Set((await tradeData('items')).filter(g => g.id !== 'gem').flatMap(g => g.entries.map(e => e.type)));
+  if (types.has(item.base)) return; // no gems: "Seal Relic of Unyielding" is not the gem Unyielding
   const found = [...types].filter(t => (' ' + item.base + ' ').includes(' ' + t + ' ')).sort((x, y) => y.length - x.length)[0];
   if (found) item.base = found;
 }
@@ -538,8 +662,9 @@ async function check({ text, item, picked, near, auto = true, sameBase, broad, m
     picked.push(i); if (m.value == null) continue; const nums = rolls(m.text, m.label).nums.map(Math.abs);
     const v = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : Math.abs(m.value); if (m.value < 0) { mins[i] = -9999; maxes[i] = -v; } else mins[i] = v; } }
   const league = await leagueFor(wanted);
-  const used = picked || autoPick(item), own = item.mods.filter((m, i) => m.id && OWN_TYPE.includes(m.type) && (m.inTotal || (used.includes(i) && OWN(m)))).length; // lines inside a total still count as yours
-  const mode = b => [b ? 0.8 : 0.9, b && own >= 3 ? 1 : 0];
+  const used = picked || autoPick(item), own = item.mods.filter((m, i) => m.id && (OWN_TYPE.includes(m.type) || m.key) && (m.inTotal || (used.includes(i) && OWN(m)))).length; // lines inside a total still count as yours
+  // Two unique jewels are seldom the same: Broad takes one with half of the lines or so, down to a single one.
+  const mode = b => [b ? 0.8 : 0.9, !b ? 0 : randomOf(item) ? Math.max(0, Math.min(2, own - 1)) : own >= 3 ? 1 : 0];
   let value = await search(league, buildQuery(item, used, sameBase, ...mode(broad).slice(0, 1), mins, mode(broad)[1], maxes, trade), rates, quick), autoBroad = false;
   // Nothing at all with your rolls: one Broad search straight away (only on the first look, never in a loop).
   // One of your own lines may be missing. With just one left outside the totals, that means not asking for it.
@@ -611,7 +736,7 @@ function card(it) {
     const was = of.length === 1 && seen.get(of[0]); if (was) was.text += '\n' + m.text; else if (of.length === 1) seen.set(of[0], m); return !was; });
   // Prefixes, then suffixes, each with its free slots: the site puts a fractured or desecrated one first, whatever it is. No free slots where nothing can be added, or a modifier doesn't say its side.
   if (/^(Magic|Rare)$/.test(it.rarity)) {
-    const own = mods.explicit || [], side = m => /^[PS]/.exec(m.tier || '')?.[0], base = clean(it.baseType || it.typeLine), cls = modPools().bases[base]?.[1] || (/Tablet$|^Waystone/.test(base) ? base : '');
+    const own = mods.explicit || [], side = m => /^[PS]/.exec(m.tier || '')?.[0], base = clean(it.baseType || it.typeLine), cls = modPools().bases[base]?.[1] || (/(Tablet|Relic)$|^Waystone/.test(base) ? base : '');
     const open = cls && it.identified !== false && !it.corrupted && !it.mirrored && !it.duplicated && !it.sanctified && own.every(side);
     const free = (s, word) => { const n = (it.rarity === 'Magic' ? 1 : (/Jewel|Tablet/.test(cls) ? 2 : 3) + allowed({ mods: Object.values(mods).flat() }, word[0].toUpperCase() + word.slice(1))) - slots[s].size; return open && n > 0 ? [{ text: `${n} empty ${word} slot${n > 1 ? 's' : ''}`, kind: 'free', tier: s }] : []; };
     mods.explicit = [...own.filter(m => side(m) === 'P'), ...free('P', 'prefix'), ...own.filter(m => side(m) === 'S'), ...free('S', 'suffix'), ...own.filter(m => !side(m))];
@@ -631,10 +756,10 @@ const lineOf = (kind, text) => kindOf(kind) + '|' + norm(text).toLowerCase().rep
 function scored(item, used) {
   const out = new Map(), dps = used.some(i => item.mods[i]?.id === 'equipment.dps');
   for (const i of used) {
-    const m = item.mods[i]; if (!m?.id || !(m.value > 0) || dps && /^equipment\.[pe]dps$/.test(m.id)) continue; // those are part of the DPS
+    const m = item.mods[i]; if (!m?.id || !(m.value > 0 || m.key) || dps && /^equipment\.[pe]dps$/.test(m.id)) continue; // those are part of the DPS
     const stat = /^equipment\.(dps|pdps|edps|ar|ev|es|ward)$/.exec(m.id)?.[1], total = PSEUDO.find(p => p[0] === m.id)?.[2]; if (!stat && !total && m.type === 'item') continue;
     const line = lineOf(m.type, m.text), k = stat || (total ? m.id : line), was = out.get(k);
-    if (was) { was.value += m.value; was.at.push(i); } else out.set(k, { stat, total, line, label: m.label, value: m.value, at: [i] }); // the same line twice counts as one, as on the trade site
+    if (was) { was.value += m.value; was.at.push(i); } else out.set(k, { stat, total, line, label: m.label, value: m.value, at: [i], ...(m.key && (m.seed || !(m.value > 0)) ? { named: true } : {}) }); // the same line twice counts as one, as on the trade site
   }
   return [...out.values()];
 }
@@ -642,7 +767,8 @@ function scored(item, used) {
 function parts(l, want) {
   const have = [...(l.card?.groups || []).flat(), ...(l.card?.props || []).filter(p => p[0] === 'Grants Skill').map(p => ({ text: p.join(': '), kind: 'skill' }))].filter(m => m.kind !== 'free').flatMap(m => [...new Set([m.text, ...m.text.split('\n')])].map(text => ({ text, line: lineOf(m.kind, text) })));
   const num = (text, label) => { const n = rolls(text, label).nums.map(Math.abs); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : /\ban additional/i.test(text) ? 1 : 0; };
-  return want.map(w => Math.min(1, (w.stat ? l.stats?.[w.stat] || 0 : have.reduce((sum, h) => sum + (w.total ? w.total(h.line.replace(/^\w+\|/, '')) * num(h.text) : h.line === w.line ? num(h.text, w.label) : 0), 0)) / w.value));
+  // a line without a number to compare: there or not. A timeless jewel of the same name with another number: half.
+  return want.map(w => w.named ? Math.max(0, ...have.filter(h => h.line === w.line).map(h => w.value > 0 && num(h.text, w.label) !== w.value ? 0.5 : 1)) : Math.min(1, (w.stat ? l.stats?.[w.stat] || 0 : have.reduce((sum, h) => sum + (w.total ? w.total(h.line.replace(/^\w+\|/, '')) * num(h.text) : h.line === w.line ? num(h.text, w.label) : 0), 0)) / w.value));
 }
 // The line that most of the cheapest ones lack
 const lacking = (listings, want) => { const all = listings.map(l => parts(l, want)), n = want.map((w, i) => all.filter(p => p[i] < 0.5).length), top = Math.max(...n, 0); return top >= 3 && top >= listings.length * 0.6 ? want[n.indexOf(top)] : null; };
@@ -664,7 +790,7 @@ function estimate(listings, total = listings.length) {
 }
 
 // Swap modifiers: the user replaced line i with another trade stat (picked from statList). Only ids the trade site lists are used.
-const swapGroup = (m, item) => ['implicit', 'rune', 'enchant'].includes(m.type) ? m.type : /Relics$/.test(item.cls) ? 'sanctum' : 'explicit';
+const swapGroup = (m, item) => /Relics$/.test(item.cls) ? 'sanctum' : m.key && m.type === 'desecrated' ? 'desecrated' : ['implicit', 'rune', 'enchant'].includes(m.type) ? m.type : 'explicit';
 // base (+ slot P/S) narrows the list to what can roll on that base, from mod-pools.json (tools/build-mod-pools.js); unknown bases get the full list
 // The website rebuilds that list daily and after a patch; update-prices.js downloads it to MODS_FILE. The newer of that and the shipped copy is used.
 const MODS_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'mod-pools.json');
@@ -672,7 +798,7 @@ const goodPools = p => !!(p && p.format === 1 && !isNaN(Date.parse(p.built)) && 
   && Array.isArray(p.pools) && Array.isArray(p.weights) && p.weights.length === p.pools.length && p.pools.every((l, i) => Array.isArray(l) && Array.isArray(p.weights[i]) && p.weights[i].length === l.length && l.every(n => p.mods[n]) && p.weights[i].every(w => w >= 0))
   && p.bases && Object.keys(p.bases).length > 1000 && Object.values(p.bases).every(b => Array.isArray(b) && p.pools[b[0]] && typeof b[1] === 'string') && p.implicits && Object.values(p.implicits).every(Array.isArray)
   // what the crafting simulator needs: a list made before it had this is passed over for the shipped one
-  && p.craft && ['des', 'other', 'cor'].every(k => p.craft[k]?.length === p.pools.length) && ['des', 'other'].every(k => p.craft[k].every(l => l.every(n => p.mods[n]))) && Object.keys(p.craft.made || {}).length > 60
+  && p.craft && ['des', 'other', 'more', 'cor'].every(k => p.craft[k]?.length === p.pools.length) && ['des', 'other', 'more'].every(k => p.craft[k].every(l => l.every(n => p.mods[n]))) && Object.keys(p.craft.made || {}).length > 60
   && Object.values(p.craft.made).every(m => /^(up|swap)$/.test(m.how) && Object.values(m.at).every(l => l.every(n => p.mods[n]))) && p.craft.modTags?.length === p.mods.length && Array.isArray(p.craft.tags));
 let pools, poolsAt; const modPools = () => {
   let at = 0; try { at = fs.statSync(MODS_FILE).mtimeMs; } catch {}
@@ -682,15 +808,35 @@ let pools, poolsAt; const modPools = () => {
   }
   return pools; };
 const NONLOCAL = ['Ring', 'Amulet', 'Belt', 'Quiver', 'Jewel'], WEAPONS = /^(One|Two) Hand|^(Spear|Claw|Dagger|Warstaff|Flail|Bow|Crossbow|TrapTool|Talisman)$/;
-async function statList(group, base, slot) {
-  const all = ((await tradeData('stats')).find(g => g.id === group)?.entries || []).map(e => ({ id: e.id, text: e.text }));
-  const b = base && modPools().bases[base]; if (!b || !['explicit', 'implicit'].includes(group)) return all;
-  const [i, cls] = b, lines = group === 'implicit' ? pools.implicits[cls] || [] : pools.pools[i].map(n => pools.mods[n]).filter(m => !slot || m[0] === slot).flatMap(m => m[5].replace(/\(-?[\d.]+--?[\d.]+\)/g, '#').split('\n'));
-  const key = t => norm(t.replace(/ \(Local\)$/, '')).toLowerCase(), want = new Set(lines.flatMap(l => [key(l), key(l.replace(/\breduced\b/, 'increased'))])); // the trade site lists "15% reduced X" as "#% increased X"
-  const hit = sided(all.filter(e => want.has(key(e.text))), WEAPONS.test(cls)), local = new Set(hit.filter(e => / \(Local\)$/.test(e.text)).map(e => key(e.text)));
+// name, id: a unique's name and the stat of the line to swap
+// augs: what each rune, soul core and idol does per kind of gear: { name: [[gear, lines, Bonded lines], …] }
+async function statList(group, base, slot, name, id, augs) {
+  const kind = { UtilityFlask: 'Charm', LifeFlask: 'Flask', ManaFlask: 'Flask' }[modPools().bases[base]?.[1]];
+  const all = ((await tradeData('stats')).find(g => g.id === group)?.entries || []).filter(e => !modPools().bases[base] || (/ \((Charm|Flask)\)$/.exec(e.text)?.[1] ?? kind) === kind).map(e => ({ id: e.id, text: e.text }));
+  if (group === 'sanctum') return relicLines(RELICS[base], slot).flatMap((t, i, l) => { const e = l.indexOf(t) === i && all.find(e => e.text === t || e.text === t.replace('reduced', 'increased')); return e ? [{ id: e.id, text: t, ...(e.text === t ? {} : { flip: true }) }] : []; }); // flip: the trade site has it as "increased"
+  if (group === 'skill') return []; // a base's own skill is always the same
+  const jewel = base && randomOf({ rarity: 'Unique', name });
+  if (jewel?.only && group !== jewel.only && ['explicit', 'desecrated'].includes(group)) return [];
+  if (jewel && ['explicit', 'desecrated', jewel.as].includes(group) && !(group === 'enchant' && !inList(jewel.lists.flat(), id))) {
+    let lists = jewel.as === 'desecrated' ? slot ? [jewel.lists['PS'.indexOf(slot)]] : jewel.lists : [...jewel.lists, jewel.worse, jewel.extra].filter(l => inList(l, id) || inList(jewel.old, id)), out = new Map(); const real = jewel.as === 'enchant' && new Set((await tradeData('stats')).find(g => g.id === 'explicit')?.entries.map(e => e.id.split('.')[1])); // the enchants hold notables from anointing only as well
+    if (!lists.length) lists = [jewel.extra]; // what cultivating can turn a line into
+    for (const e of all) if (lists.some(l => inList(l, e.id)) && !(real && !real.has(e.id.split('.')[1]))) out.has(e.text) ? (out.get(e.text).alt ||= []).push(e.id) : out.set(e.text, e);
+    return out.size > 1 ? [...out.values()] : []; // one: a line that is always the same
+  }
+  const b = base && modPools().bases[base === 'Timeless Jewel' ? 'Diamond' : base], gem = b?.[1] === 'Jewel'; if (!b || !['explicit', 'implicit', 'enchant', 'rune'].includes(group) || group === 'rune' && !Object.keys(augs || {}).length) return all;
+  if (name && group === 'explicit') return []; // any other unique always has the same lines
+  const [i, cls] = b, { craft } = pools, added = [...craft.des[i], ...craft.other[i], ...craft.more[i], ...Object.values(craft.made).flatMap(m => m.at[i] || [])]; // what desecrating, essences, alloys, Liquid Emotions and the like add too
+  const lines = group === 'enchant' ? craft.cor[i].flat().filter(Boolean).map(l => l.replace(RANGE, '#')) : group === 'rune' ? Object.values(augs).flat().filter(([gear]) => Craft.gearFits(gear, cls)).flatMap(([, own, bonded]) => [...own, own.join('\n'), ...(bonded || []).flatMap((t, n, l) => ['Bonded: ' + t, 'Bonded: ' + l.join('\n')])]) : group === 'implicit' ? pools.implicits[cls] || [] : [...pools.pools[i], ...added].map(n => pools.mods[n]).filter(m => !slot || m[0] === slot).flatMap(m => { const t = m[5].replace(/\(-?[\d.]+--?[\d.]+\)/g, '#'); return [t, ...t.split('\n')]; }); // two lines can be one stat
+  const key = t => loose(norm(t.replace(/ \((Local|Global|Jewel|Charm|Flask)\)$/, '').replace(/-#/g, '#')).toLowerCase()), known = new Set(all.map(e => key(e.text))), want = new Set(), said = new Set(lines.map(key));
+  for (const l of lines) { const k = key(l); { const w = wording(k); if (w) for (const e of all) if (w[0].includes(e.id.split('.')[1])) want.add(key(e.text)); }
+    for (const [from, to] of REWORD) if (from.test(k) && known.has(loose(k.replace(from, to)))) { want.add(loose(k.replace(from, to))); break; } } // the trade site lists "15% reduced X" as "#% increased X"
+  const also = group === 'enchant' && cls === 'Amulet' ? /^Allocates / : group === 'explicit' && cls === 'Belt' && slot !== 'P' ? /^Legacy of / : null; // an amulet's anointment, and Mageblood's lines as an "of Blood" suffix
+  const twins = new Set(gem ? all.filter(e => / \(Jewel\)$/.test(e.text)).map(e => key(e.text)) : []); // a jewel's own "Mana on Kill", not the other one
+  const hit = sided(all.filter(e => (want.has(key(e.text)) || also?.test(e.text) || group === 'implicit' && /\n/.test(e.text) && e.text.split('\n').every(t => said.has(key(t)))) && !(twins.has(key(e.text)) && !/ \(Jewel\)$/.test(e.text))), WEAPONS.test(cls)), local = new Set(hit.filter(e => / \(Local\)$/.test(e.text)).map(e => key(e.text)));
   // the same text as a local and a global stat: armour and weapons roll the local one, jewellery the global one
-  const seen = new Set(); // the trade site lists a few texts twice: show each once
-  return hit.filter(e => (/ \(Local\)$/.test(e.text) ? !NONLOCAL.includes(cls) : NONLOCAL.includes(cls) || !local.has(key(e.text))) && !LOCAL_WARD.test(e.id) && !seen.has(e.text) && seen.add(e.text));
+  const out = []; // the trade site lists a few texts twice: show each once, either will do
+  for (const e of hit) if (/ \(Local\)$/.test(e.text) ? !NONLOCAL.includes(cls) : NONLOCAL.includes(cls) || !local.has(key(e.text))) { const same = out.find(o => sameLine(o, e)); if (same) (same.alt ||= []).push(e.id); else out.push(e); }
+  return out;
 }
 // One name per modifier, whatever its roll or tier: the slot and the text without its numbers.
 const RANGE = /\(-?[\d.]+--?[\d.]+\)/g, wantKey = (s, t) => s + '|' + norm(t.replace(RANGE, '#')).toLowerCase().replace(/\d+(\.\d+)?/g, '#');
@@ -780,8 +926,8 @@ function craftItem(text) {
 async function swapMods(item, swaps) {
   for (const [k, id] of Object.entries(swaps || {})) {
     const m = item.mods[+k]; if (!m || m.type === 'item' || m.pseudo || m.prop) continue;
-    const e = (await statList(swapGroup(m, item))).find(e => e.id === id);
-    if (e) item.mods[+k] = { text: e.text, type: swapGroup(m, item), id: e.id, swapped: true, own: m.text, ...(m.affix ? { affix: m.affix } : {}) };
+    const e = (await statList(swapGroup(m, item), undefined, undefined, item.name, m.id)).find(e => e.id === id);
+    if (e) item.mods[+k] = { text: e.text, type: swapGroup(m, item), id: e.id, swapped: true, own: m.text, ...(m.key ? { key: true } : {}), ...(e.alt ? { alt: e.alt } : {}), ...(e.flip ? { flip: true } : {}), ...(m.affix ? { affix: m.affix } : {}) };
   }
   if (!item.mods.some(m => m.swapped)) return;
   // Totals no longer count a line that was swapped away. A total with nothing left keeps its place in the list, without
@@ -792,4 +938,4 @@ async function swapMods(item, swaps) {
   }
 }
 
-module.exports = { scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftGuide, craftItem, modPools, statList, swapMods, _addProps: addProps, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin, realQueries, listingStats, asAsked };
+module.exports = { scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftGuide, craftItem, modPools, norm, loose, statList, swapMods, _addProps: addProps, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin, realQueries, listingStats, asAsked };

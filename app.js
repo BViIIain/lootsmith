@@ -128,7 +128,7 @@ async function watchGame() { // checks twice a second which window is in front
 // stays hidden until you next go AFK. Settings can turn it off.
 let afkPolled = 0, afkShownFor = null, afkMouse = null, afkInput = 0;
 const afkUp = () => afkWin && !afkWin.isDestroyed() && afkWin.isVisible();
-const hideAfk = () => { afkInput++; if (afkUp()) { afkWin.hide(); afkWin.webContents.executeJavaScript('window.lsAfkStop()').catch(() => {}); } afkMouse = null; };
+const hideAfk = () => { afkInput++; if (afkWin && !afkWin.isDestroyed()) afkWin.destroy(); afkWin = afkMouse = null; };
 async function checkAfk() {
   if (afkUp() && !gameInFront) return hideAfk(); // you switched to another program
   if (afkUp()) { afkWin.setAlwaysOnTop(true, 'screen-saver'); afkWin.moveTop(); }
@@ -136,14 +136,16 @@ async function checkAfk() {
   afkPolled = Date.now();
   const since = server.settings().afkScreen ? await server.afkSince().catch(() => null) : null;
   if (!since) { afkShownFor = null; return hideAfk(); }
-  if (since === afkShownFor || !gameInFront || !afkWin) return; // already shown (or closed) for this AFK spell
+  if (since === afkShownFor || !gameInFront) return; // already shown (or closed) for this AFK spell
   afkShownFor = since;
+  hideAfk(); afkMouse = screen.getCursorScreenPoint(); // one from an earlier spell goes first; moving the mouse counts from here on
+  const input = afkInput, stop = () => input !== afkInput || (!gameInFront || afkWin.isDestroyed()) && (hideAfk(), true); // you came back, left the game or quit while it was loading
+  await openAfk(); if (stop()) return;
   const pt = screen.getCursorScreenPoint(), area = screen.getDisplayNearestPoint(pt).workArea, z = server.settings().zoom || 1;
   const w = Math.min(Math.round(780 * z), area.width - 40), h = Math.min(Math.round(600 * z), area.height - 40);
   afkWin.setBounds({ x: area.x + Math.round((area.width - w) / 2), y: area.y + Math.round((area.height - h) / 2), width: w, height: h });
-  const input = afkInput; await afkWin.webContents.executeJavaScript('window.lsAfk()').catch(() => {});
-  if (input !== afkInput) return; // you came back while it was loading
-  afkMouse = screen.getCursorScreenPoint();
+  await afkWin.webContents.executeJavaScript('window.lsAfk()').catch(() => {});
+  if (stop()) return;
   afkWin.showInactive(); afkWin.setAlwaysOnTop(true, 'screen-saver'); afkWin.moveTop();
   plog('AFK screen shown');
 }
@@ -286,9 +288,17 @@ function startHook() {
 }
 
 // ---------- windows ----------
+const pre = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false };
+// Made when you go AFK and thrown away when you're back: kept hidden, it only took memory.
+async function openAfk() {
+  const w = afkWin = new BrowserWindow({ width: 780, height: 600, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false,
+    show: false, fullscreenable: false, backgroundColor: '#00000000', webPreferences: pre });
+  guard(w); w.setIgnoreMouseEvents(true); // it only shows things: clicks go through to the game
+  await w.loadURL(server.APP_URL + 'afk.html').catch(() => {});
+  if (!w.isDestroyed()) w.webContents.setZoomFactor(server.settings().zoom || 1);
+}
 function createWindows() {
   const icon = path.join(__dirname, 'build', 'icon.ico');
-  const pre = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false };
   main = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#141110', title: 'Lootsmith', autoHideMenuBar: true, show: false, icon, webPreferences: pre });
   guard(main); watchCards(main);
   main.once('ready-to-show', () => main.show());
@@ -302,7 +312,7 @@ function createWindows() {
   const tip = () => tray.setToolTip(server.say(`Lootsmith: hover an item in game and press ${keyName()}`));
   const menu = () => tray.setContextMenu(Menu.buildFromTemplate([{ label: server.say('Open Lootsmith'), click: showMain }, { type: 'separator' }, { label: server.say('Quit Lootsmith'), click: () => { quitting = true; app.quit(); } }]));
   tip(); menu(); server.onSettings(tip);
-  let langWas = server.settings().lang; server.onSettings(() => { const l = server.settings().lang; if (l === langWas) return; langWas = l; menu(); overlay.reload(); afkWin.reload(); }); // the main window reloads itself
+  let langWas = server.settings().lang; server.onSettings(() => { const l = server.settings().lang; if (l === langWas) return; langWas = l; menu(); overlay.reload(); }); // the main window reloads itself
   tray.on('click', showMain);
   main.loadURL(server.APP_URL);
 
@@ -314,11 +324,6 @@ function createWindows() {
   overlay.on('close', e => { if (!quitting) { e.preventDefault(); hideOverlay(); } }); // Alt+F4 while typing in a box only hides it
   overlay.on('moved', () => { const { x, y } = overlay.getBounds(); try { server.setSettings({ panelAt: { x, y } }); } catch (e) { plog('place not saved: ' + e.message); } }); // only when you drag it, not when Lootsmith places it
   overlay.loadURL(server.APP_URL + 'overlay.html');
-  afkWin = new BrowserWindow({ width: 780, height: 600, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false,
-    show: false, fullscreenable: false, backgroundColor: '#00000000', webPreferences: pre });
-  guard(afkWin); afkWin.setIgnoreMouseEvents(true); // it only shows things: clicks go through to the game
-  afkWin.loadURL(server.APP_URL + 'afk.html');
-  afkWin.webContents.on('did-finish-load', () => afkWin.webContents.setZoomFactor(server.settings().zoom || 1));
   let zoomWas; const applyZoom = () => { const z = server.settings().zoom || 1; if (z !== zoomWas) { zoomWas = z; closeCards(main); closeCards(overlay); } // their windows were sized for the old one
     for (const w of [main, overlay, afkWin]) if (w && !w.isDestroyed()) w.webContents.setZoomFactor(z); };
   main.webContents.on('did-finish-load', applyZoom); overlay.webContents.on('did-finish-load', applyZoom);

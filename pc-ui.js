@@ -830,17 +830,18 @@
     // the picker: a search box over the trade site's list for this kind of line; picking one searches again with it
     function openPick(rw, i, m) {
       const open = el.querySelector('.pc-pick'); open?.remove(); if (open && open._i === i) return freeKeys();
-      const group = ['implicit', 'rune', 'enchant'].includes(m.type) ? m.type : /Relics$/.test(it.cls) ? 'sanctum' : 'explicit';
+      const relic = /Relics$/.test(it.cls), group = relic ? 'sanctum' : m.key && m.type === 'desecrated' ? 'desecrated' : ['implicit', 'rune', 'enchant', 'skill'].includes(m.type) ? m.type : 'explicit';
       const p = document.createElement('div'); p.className = 'pc-pick'; p._i = i;
-      p.innerHTML = '<input placeholder="Search ' + (group === 'explicit' && m.affix ? (m.affix === 'P' ? 'prefixes' : 'suffixes') + ' for ' + esc(it.base || 'this item') : group + ' modifiers') + '…" spellcheck="false" maxlength="60"><ul><p>Loading…</p></ul>';
+      p.innerHTML = '<input placeholder="Search ' + ((relic || group === 'explicit') && m.affix ? (m.affix === 'P' ? 'prefixes' : 'suffixes') + ' for ' + esc(it.base || 'this item') : (relic ? 'relic' : group) + ' modifiers') + '…" spellcheck="false" maxlength="60"><ul><p>Loading…</p></ul>';
       rw.after(p); const q = p.querySelector('input'), ul = p.querySelector('ul'); takeKeys(q);
       q.addEventListener('mousedown', e => { if (document.activeElement !== q && e.button === 0) { e.preventDefault(); takeKeys(q); } }); q.addEventListener('blur', freeKeys);
       ul.addEventListener('mousedown', e => { if (e.target.closest('li')) e.preventDefault(); }); // the search box keeps the keyboard until a line is picked
       const go = id => { if (id) { if (!swaps[i] && !on.has(i)) wasOff[i] = true; swaps[i] = id; on.add(i); } else { delete swaps[i]; if (wasOff[i]) on.delete(i); else on.add(i); delete wasOff[i]; } delete mins[i]; delete maxes[i]; changed();
         check(el, { ...body, picked: [...on], mins, maxes, broad, status, listed, rarity, sameBase, swaps, wasOff }, { ...opts }); };
-      const lk = [group, it.base || '', m.affix || ''].join('|'), list = statLists[lk] = statLists[lk] || fetch('/api/stat-list?' + new URLSearchParams({ group, base: it.base || '', slot: m.affix || '' }), { headers: { 'x-lootsmith-token': TOKEN } }).then(x => { if (!x.ok) throw new Error('refused'); return x.json(); });
+      const who = it.rarity === 'Unique' ? { name: it.name || '', id: m.id || '' } : {}, lk = [group, it.base || '', m.affix || '', who.name, who.id].join('|'), list = statLists[lk] = statLists[lk] || fetch('/api/stat-list?' + new URLSearchParams({ group, base: it.base || '', slot: m.affix || '', ...who }), { headers: { 'x-lootsmith-token': TOKEN } }).then(x => { if (!x.ok) throw new Error('refused'); return x.json(); });
       list.catch(() => { delete statLists[lk]; }); // a failed answer isn't kept: opening the list again asks again
       const show = async () => { let all; try { all = await list; } catch { ul.innerHTML = '<p>The list could not be loaded. Click the line twice to try again.</p>'; return; }
+        if (!all.length) { ul.innerHTML = '<p>Nothing to swap: this item always has this line.</p>'; return; }
         const w = q.value.toLowerCase().split(/\s+/).filter(Boolean);
         const hit = all.filter(e => w.every(x => (window.Lang ? Lang.both(e.text) : e.text).toLowerCase().includes(x))).slice(0, 80);
         ul.innerHTML = (swaps[i] ? '<li class="back" data-back>↶ Back to this item’s own line</li>' : '') + (hit.length ? hit.map(e => `<li data-id="${esc(e.id)}">${esc(e.text)}</li>`).join('') : '<p>No modifier matches.</p>'); };

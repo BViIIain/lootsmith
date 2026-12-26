@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'web-dist'), APP = path.join(OUT, 'app');
 // The app page and what it loads. test.js checks every <script src> in index.html is here or made by web-data.js.
-const APP_FILES = ['lang.js', 'lang/ru.js', 'lang/ru-game.js', 'lang/es.js', 'lang/es-game.js', 'core.js', 'craft.js', 'pc-ui.js', 'help.js', 'help/filter.jpg', 'help/looks.jpg', 'help/market.jpg', 'help/guides.jpg', 'help/pricecheck.jpg', 'help/gearcheck.jpg', 'help/mygear.jpg', 'help/waystone.jpg', 'help/sim.jpg', 'help/guideme.jpg', 'help/chances.jpg'];
+const APP_FILES = ['lang.js', 'lang/ru.js', 'lang/ru-game.js', 'lang/es.js', 'lang/es-game.js', 'core.js', 'craft.js', 'boss-data.js', 'pc-ui.js', 'help.js', 'help/filter.jpg', 'help/looks.jpg', 'help/market.jpg', 'help/guides.jpg', 'help/pricecheck.jpg', 'help/gearcheck.jpg', 'help/mygear.jpg', 'help/waystone.jpg', 'help/sim.jpg', 'help/guideme.jpg', 'help/chances.jpg'];
 
 const RELEASES = 'BViIIain/lootsmith-releases', EXE_MARK = `href="https://github.com/${RELEASES}/releases/latest" data-exe`;
 // The newest installer's direct link. Its name has the version in it, so it is looked up on every build (hourly).

@@ -28,6 +28,7 @@ A copy run this way doesn't update itself. Close the installed Lootsmith first: 
 | `pricecheck.js` | Reads copied items and searches the trade site |
 | `exchange.js`, `update-prices.js` | Market prices and item lists |
 | `mygear.js`, `craft.js`, `journal.js` | My gear, the crafting simulator, the character page |
+| `boss-data.js` | The Bosses guide: where each boss is and what it drops |
 | `test.js` | The checks |
 | `web/`, `tools/build-web.js` | The website and the browser version |
 

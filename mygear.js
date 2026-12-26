@@ -84,7 +84,7 @@ const fits = (kind, cls) => kind.split(/, | or /).some(k => k === 'All Equipment
 const add = (sum, lines) => { for (const t of lines) { const k = t.toLowerCase().replace(/[+-]?\d+(?:\.\d+)?/g, '#'), n = (t.match(/[+-]?\d+(?:\.\d+)?/g) || []).map(Number); sum[k] = sum[k] ? sum[k].map((x, i) => r1(x + n[i])) : n; } return sum; };
 // shortcut: bonded lines aren't tried, so an item using one shows plain rune sockets
 function runesIn(item, augs) { // { names, sure } or null
-  const want = add({}, item.mods.filter(m => m.type === 'rune').map(m => m.text)), keys = Object.keys(want); if (!keys.length || !item.sockets) return null;
+  const want = add({}, item.mods.filter(m => m.type === 'rune' && !/^Bonded:/.test(m.text)).map(m => m.text)), keys = Object.keys(want); if (!keys.length || !item.sockets) return null;
   const pool = Object.entries(augs).map(([name, a]) => ({ name, lines: a.filter(([k]) => fits(k, item.cls)).flatMap(([, l]) => l) })).filter(p => p.lines.length && Object.keys(add({}, p.lines)).every(k => want[k]));
   const found = [], over = s => keys.some(k => s[k] && s[k].some((x, i) => want[k][i] > 0 && x > want[k][i])); let tries = 0;
   const go = (from, names, sum) => { if (names.length && keys.every(k => String(sum[k]) === String(want[k]))) found.push(names);

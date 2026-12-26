@@ -20,7 +20,7 @@ const LANGS = {
     extra: / высокого качества$|^(Образцов|Исключительн)(ый|ая|ое|ые) /gi, // Superior, Exceptional
     tier: 'Уровень', rank: 'Ранг', kinds: [[/раскол/, 'Fractured '], [/очерн/, 'Desecrated '], [/ремесл/, 'Crafted ']],
     what: [[/префикс/, 'Prefix Modifier'], [/суффикс/, 'Suffix Modifier'], [/собственн/, 'Implicit Modifier'], [/уникальн/, 'Unique Modifier'], [/осквернен/, 'Corruption Enhancement'], [/улучшен|зачаров/, 'Enhancement']],
-    more: /^(.*)% увеличение$/, unknown: /^Неопознано(?: \(Ранг (\d+)\))?$/, qualityOf: /^Качество \((.+?)\): (.*)$/, grants: 'Дарует умение', requires: /^Требуется:? (.*\d.*)$/, charges: /заряд/i, split: /^Для разделения/, comma: true // 1,5 for 1.5
+    more: /^(.*)% увеличение$/, unknown: /^Неопознано(?: \(Ранг (\d+)\))?$/, qualityOf: /^Качество \((.+?)\): (.*)$/, grants: 'Дарует умение', notable: 'Значимые пассивные умения в радиусе также дают: ', requires: /^Требуется:? (.*\d.*)$/, easier: /требовани\S* к (характеристикам|силе)/i, charges: /заряд/i, split: /^Для разделения/, comma: true // 1,5 for 1.5
   },
   es: {
     first: ['Clase de objeto', 'Rareza'], cannot: /^No puedes usar este objeto/,
@@ -38,7 +38,7 @@ const LANGS = {
     extra: / (superior|excepcional)(es)?$/gi,
     tier: 'Grado', rank: 'Rango', kinds: [[/fracturado/, 'Fractured '], [/profanado/, 'Desecrated '], [/de fabricación/, 'Crafted ']],
     what: [[/prefijo/, 'Prefix Modifier'], [/sufijo/, 'Suffix Modifier'], [/implícito/, 'Implicit Modifier'], [/único/, 'Unique Modifier'], [/corrupción/, 'Corruption Enhancement'], [/mejor/, 'Enhancement']],
-    more: /^Aumentado un (.*)%$/i, unknown: /^Sin identificar(?: \(Grado (\d+)\))?$/, qualityOf: /^Calidad \((.+?)\): (.*)$/, grants: 'Otorga la habilidad', requires: /^Requiere:? (.*\d.*)$/, charges: /cargas?/i, split: /^(Mayús|Shift)/
+    more: /^Aumentado un (.*)%$/i, unknown: /^Sin identificar(?: \(Grado (\d+)\))?$/, qualityOf: /^Calidad \((.+?)\): (.*)$/, grants: 'Otorga la habilidad', notable: 'Las habilidades pasivas notables dentro del radio también otorgan ', requires: /^Requiere:? (?!\d+ enemigos)(.*\d.*)$/, easier: /requisitos? de (atributos|fuerza)/i, charges: /cargas?/i, split: /^(Mayús|Shift)/
   }
 };
 const TAG = / \((?:implicit|rune|enchant|desecrated|fractured|crafted)\)$/;
@@ -50,13 +50,22 @@ function words(code) {
   const g = require(`./${code}-game.js`).LANG_GAME, byName = new Map(), byAffix = new Map();
   for (const [e, r] of Object.entries(g.names)) if (!byName.has(r)) byName.set(r, e);
   for (const [e, l] of Object.entries(g.affixes)) for (const r of l) for (const k of [/^of /.test(e) ? 'S' : 'P', '']) if (!byAffix.has(k + r)) byAffix.set(k + r, e); // one word can be a prefix and a suffix
-  return W[code] = { byName, byAffix, classes: g.classes, heroes: g.heroes, line: lines([...g.stats, ...g.shown], 1, 0) };
+  return W[code] = { names: Object.entries(g.names), byName, byAffix, classes: g.classes, heroes: g.heroes, twins: Object.values(g.twins || {}), line: lines([...g.stats, ...g.shown], 1, 0) };
 }
 // A base name, also inside a Magic item's name ("Здравое золотое кольцо силача"): the longest one that fits
 function baseOf(W, name, known) {
-  const { byName } = W, clean = name.replace(L.extra, ''), hit = byName.get(clean) || byName.get(name); if (hit) return hit;
+  const { byName } = W, clean = name.replace(L.extra, ''), hit = byName.get(clean) || byName.get(name); if (hit && (!known || known(hit))) return hit;
+  const other = W.names.find(([e, r]) => r === clean && known?.(e)); if (other || hit) return other ? other[0] : hit; // one Russian name for a kind of shield and for a shield
   const low = clean.toLowerCase(), find = ok => { let best = null; for (const [r, e] of byName) if (r.length > 3 && (!best || r.length > best[0].length) && ok(e) && low.includes(r.toLowerCase())) best = [r, e]; return best && best[1]; };
   return known && find(known) || find(e => / /.test(e)) || name; // waystones and relics are no gear bases: any name then
+}
+// Two bases with one name in that language: the requirements tell which it is. A modifier can raise the level, and lower the rest.
+function twin(W, base, secs) {
+  const l = W.twins.find(t => t.some(b => b[0] === base)); if (!l) return base;
+  const said = secs.flat(), asks = said.map(x => other(W, x) || '').filter(x => /^(Requires|Level|Str|Dex|Int|Runic Ward)\b/.test(x)).join('\n'), n = k => +(asks.match(new RegExp(`(\\d+)(?: \\([^)]*\\))? ${k}|${k}: (\\d+)`)) || []).slice(1).find(Boolean) || 0;
+  const level = +(asks.match(/Level:? (\d+)/)?.[1] || 0), ward = +/^Runic Ward:/m.test(asks), easier = said.some(x => L.easier.test(x));
+  const off = b => (b[1] > level ? 1000 : 0) + (b[5] !== ward ? 500 : 0) + (easier ? 0 : Math.abs(b[2] - n('Str')) + Math.abs(b[3] - n('Dex')) + Math.abs(b[4] - n('Int'))) - b[1] / 100;
+  return [...l].sort((a, b) => off(a) - off(b))[0][0];
 }
 function head(W, l) {
   const [first, ...rest] = l.replace(/^\{\s*|\s*\}$/g, '').split(' — '), h = first.toLowerCase().replace(/"[^"]*"/, ''), name = first.match(/"([^"]*)"/)?.[1].trim(), num = w => first.match(new RegExp('\\(' + w + ': (\\d+)\\)'))?.[1], tier = num(L.tier), rank = num(L.rank);
@@ -69,7 +78,9 @@ function modifier(W, l, own) {
   let s = l.trim(), end = ''; for (const [re, en] of L.mark) s = s.replace(re, en);
   if (s.endsWith(L.fixed)) { s = s.slice(0, -L.fixed.length); end = ' — Unscalable Value'; }
   const tag = s.match(TAG)?.[0] || ''; s = dot(s.replace(TAG, ''));
-  const e = W.line(s, x => own.has(shapeOf(x))); return e == null ? null : e.split('\n').map(x => x + tag + end).join('\n');
+  let e = W.line(s, x => own.has(shapeOf(x)));
+  if (e == null && s.startsWith(L.notable) && (e = W.line(s.slice(L.notable.length), () => false)) != null) e = 'Notable Passive Skills in Radius also grant ' + e; // a Time-Lost jewel's: the word list has only its second half
+  return e == null ? null : e.split('\n').map(x => x + tag + end).join('\n');
 }
 function other(W, l) {
   const s = l.trim(); let m;
@@ -102,8 +113,8 @@ function toEnglish(text, known, rolls) {
       return out.push(done);
     }
     if (n === 1 && /^You cannot use/.test(out[0][out[0].length - 1])) return out.push(named(sec)); // the name then comes in the next part
-    // what a flask or charm does when used is not a modifier
-    if (/^(Life|Mana) Flasks|^Charms/.test(cls) && !sec.some(l => l.startsWith('{')) && sec.some(l => L.charges.test(l))) return out.push(['Currently has 0 Charges']);
+    // what a flask or charm does when used is not a modifier; a modifier comes after the item level
+    if (/^(Life|Mana) Flasks|^Charms/.test(cls) && !sec.some(l => l.startsWith('{')) && sec.some(l => L.charges.test(l)) && !(out.some(s => /^Item Level/.test(s[0])) && sec.some(l => modifier(W, l, own) != null))) return out.push(['Currently has 0 Charges']);
     const headed = sec.some(l => l.startsWith('{'));
     for (let i = 0; i < sec.length; i++) {
       if (sec[i].startsWith('{')) { done.push(head(W, sec[i])); continue; }
@@ -117,9 +128,9 @@ function toEnglish(text, known, rolls) {
   return out.map(s => s.join('\n')).join('\n--------\n');
 
   function named(names) {
-    if (rarity === 'Unique' && names.length > 1) return [W.byName.get(names[0].replace(/^"|"$/g, '')) || names[0], baseOf(W, names[1], known)];
-    if (rarity === 'Rare' && names.length > 1) return [names[0], baseOf(W, names[1], known)];
-    return [baseOf(W, names[names.length - 1], known)];
+    if (rarity === 'Unique' && names.length > 1) return [W.byName.get(names[0].replace(/^"|"$/g, '')) || names[0], twin(W, baseOf(W, names[1], known), secs)];
+    if (rarity === 'Rare' && names.length > 1) return [names[0], twin(W, baseOf(W, names[1], known), secs)];
+    return [twin(W, baseOf(W, names[names.length - 1], known), secs)];
   }
 }
 const hero = c => { for (const l in LANGS) { const h = words(l).heroes[c]; if (h) return h; } return c; }; // "Ведьма", "Bruja" -> "Witch"
