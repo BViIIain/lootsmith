@@ -26,6 +26,8 @@ const ubase = db.all.find(i => i.kind === 'unique' && i.members && i.members.len
 const best = m => m.map(x => x.auto).sort((x, y) => C.TIERS.indexOf(x) - C.TIERS.indexOf(y))[0];
 const p0 = C.normalizeProfile(null, db);
 assert.strictEqual(C.tierOf(p0, ubase), best(ubase.members), 'base takes its best unique tier');
+assert.deepStrictEqual(C.chanceList({ A: { b: 'Belt', ch: 1 }, B: { b: 'Belt', ch: 1, dl: 65 }, Boss: { b: 'Belt' } }, [{ name: 'A', base: 'Belt', ex: 2 }, { name: 'B', base: 'Belt', ex: 9 }, { name: 'B', base: 'Runeforged Belt', ex: 99 }, { name: 'A', base: 'Belt', ex: 50, corrupted: true }]),
+  { Belt: [{ n: 'B', dl: 65, ex: 9 }, { n: 'A', dl: undefined, ex: 2 }] }, 'chance results: dearest first, no boss uniques, only the plain base\'s uncorrupted price');
 const p1 = { ...p0, assign: Object.fromEntries(ubase.members.map(m => [m.key, 'H'])) };
 assert.strictEqual(C.tierOf(p1, ubase), 'H', 'hiding every unique on a base hides the base');
 assert(db.all.filter(i => i.kind === 'uname').every(i => i.icon), 'every unique has a picture');
@@ -317,6 +319,27 @@ for (const d of [db, dbOld]) {
   assert(q.perChar && q.char === 'Beta' && q.strictness === 5 && q.chars.Alpha.strictness === 2 && !q.chars.Alpha.chars, 'kept through a save and load');
   assert.strictEqual(C.switchChar(p, 'Alpha'), p, 'same character: nothing changes');
   assert(!C.normalizeProfile({}).perChar, 'off by default');
+  // one of your characters dying later in the same session: you switched to it. A party member's death changes nothing.
+  const j = require('./journal.js').createJournal(), L = (t, s) => `2026/12/12 10:0${t}:00 1 a [INFO Client 1] : ${s}\n`;
+  j.feed(L(0, 'Beta (Monk) is now level 90') + L(1, 'Alpha (Witch) is now level 5')); assert.strictEqual(j.characters()[0].name, 'Alpha');
+  j.feed(L(2, 'Friend has been slain.')); assert.strictEqual(j.characters()[0].name, 'Alpha'); j.feed(L(3, 'Beta has been slain.')); assert.deepStrictEqual([j.characters()[0].name, j.summary('Beta').deaths], ['Beta', 1]);
+  // Steam and standalone both installed: the log written to last is yours
+  const path = require('path'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'lootsmith-log-')), [a, b] = ['a', 'b'].map(n => path.join(dir, n)); fs.writeFileSync(a, ''); fs.writeFileSync(b, ''); fs.utimesSync(a, 1e9, 1e9);
+  assert.strictEqual(require('./server.js').newestLog([a, b, path.join(dir, 'none')]), b); fs.rmSync(dir, { recursive: true });
+}
+// In English the page has no Lang: every use of it checks first (without, the Character page stayed on "Reading your game log…")
+for (const f of ['index.html', 'pc-ui.js', 'help.js', 'mygear.js']) for (const [, before] of fs.readFileSync(f, 'utf8').matchAll(/(.{0,40})\bLang\.\w+/g)) assert(/window\.Lang (\?|&&)[^;]*$/.test(before), f + ': Lang without a check: ' + before);
+// Hiding: what you hide is hidden everywhere, or the app says why it still shows. Checked against the filter itself.
+{
+  const prof = (assign, more) => C.normalizeProfile({ strictness: 0, assign, ...more }, db), blocks = p => C.generate(p, db).split('\n\n');
+  const shown = (p, base) => /^Show$/m.test(blocks(p).find(b => b.includes('Rarity Unique') && b.includes(`"${base}"`)) || 'Show');
+  const un = db.all.filter(i => i.kind === 'uname'), pick = [...un.filter(i => i.baseItems.some(b => b.members.length > 1)).slice(0, 25), ...un.filter(i => i.baseItems.every(b => b.members.length === 1)).slice(0, 10)]; let warned = 0;
+  for (const i of pick) { const p = prof({ [i.key]: 'H' }), s = C.stillShows(p, i); assert.strictEqual(i.bases.some(b => shown(p, b)), !!s, i.name); if (s) { warned++; assert(s.name && s.name !== i.name && s.tier !== 'H', i.name); } }
+  assert(warned && warned < pick.length, 'some share a base with a better unique, some do not');
+  const r = db.all.find(i => i.kind === 'rare'), p = prof({ [r.key]: 'H' }, { salvage: { sockets: true, quality: 10 } }), first = blocks(p).find(b => /^(Show|Hide)$/m.test(b) && b.includes('Rarity Rare') || /Gear with sockets/.test(b));
+  assert(/^Hide$/m.test(first) && first.includes(`"${r.base}"`) && !/Level|Sockets|Quality/.test(first), 'a rare base you hide is hidden in the campaign too, and with sockets or quality'); assert.strictEqual(C.stillShows(p, r), null);
+  const row = db.all.find(i => i.key === 'r:nmmap'); assert.strictEqual(C.stillShows(prof({ [row.key]: 'H' }, { salvage: { sockets: true } }), row).why, 'salvage'); assert.strictEqual(C.stillShows(prof({ [row.key]: 'H' }), row), null);
+  assert.deepStrictEqual(C.stillShows(prof({ [r.key]: 'H' }, { own: { [r.base]: 'P' } }), r), { why: 'own', name: r.base, tier: 'P' });
 }
 // Personal tier: items you're hunting come first, in any rarity, and never hide; unknown names are dropped.
 {
@@ -1185,6 +1208,15 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     for (const code of ['ru', 'es']) { const w = {}; for (const f of [`lang/${code}-game.js`, `lang/${code}.js`]) new Function('window', 'module', fs.readFileSync(f, 'utf8'))(w); const [game, ui] = Object.values(w), L = require('./lang.js').make(game, ui, code);
       const said = [...BOSSES.flatMap(b => [b.group, b.name, b.where, b.how, ...[...b.keys, ...b.one || [], ...b.also || [], ...b.run || []].flatMap(d => [d[0], d[2]])]), ...Object.values(MORE_BOSSES).flat(2)].filter(x => typeof x === 'string' && x);
       assert.deepStrictEqual([...new Set(said)].filter(x => !L.known(x) && x !== "The Master's Reach"), [], code + ': boss guide translated'); assert.strictEqual(L.T('Rare · 3.5%'), { ru: 'Редко · 3.5%', es: 'Raro · 3.5%' }[code]); } }
+  // Map content guide: every item is one the game has, the button finds a boss, and every line is translated
+  { const { MAP_CONTENT } = require('./map-data.js'), { BOSSES } = require('./boss-data.js'), W = {}; new Function('window', fs.readFileSync('data.js', 'utf8'))(W); const D = W.LOOT_DB, game = new Set([...D.gameNames || [], ...D.uniqueList.map(u => u.name), ...D.uniques.map(u => u.name), ...D.categories.flatMap(c => c.items.map(i => i.name))]);
+    assert.strictEqual(new Set(MAP_CONTENT.map(m => m.id)).size, MAP_CONTENT.length, 'each kind of map content once');
+    for (const m of MAP_CONTENT) { assert(m.what && m.facts.length && (m.steps || m.parts), 'map content page is whole: ' + m.name);
+      for (const n of [m.icon, ...[...m.keys || [], ...m.get || []].map(d => d[0])]) assert(game.has(n), m.name + ' names something the game does not know: ' + n);
+      if (m.boss) assert(BOSSES.some(b => [b.name, b.where].join(' ').toLowerCase().includes(m.boss.toLowerCase())), m.name + ': its button finds no boss'); }
+    const lines = []; JSON.stringify(MAP_CONTENT.map(({ id, icon, boss, ...m }) => m), (k, v) => { if (typeof v === 'string') lines.push(v); return v; });
+    for (const code of ['ru', 'es']) { const w = {}; for (const f of [`lang/${code}-game.js`, `lang/${code}.js`]) new Function('window', 'module', fs.readFileSync(f, 'utf8'))(w); const [game, ui] = Object.values(w), L = require('./lang.js').make(game, ui, code);
+      assert.deepStrictEqual([...new Set(lines)].filter(x => !L.known(x) || (!(x in ui) && / [a-z]{2,}/.test(x.replace(/ (of|the|with) /g, '')))), [], code + ': map content guide translated, sentences word for word'); } }
   // Anoint guide data: every recipe has a name, three known emotions, stat lines, and no two share a combination.
   { global.window = global.window || {}; require('./anoints.js'); const A = window.ANOINTS;
     assert(A.rows.length > 800 && A.emotions.length >= 10, 'anoint recipes load');
@@ -1257,11 +1289,15 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     assert.deepStrictEqual(['1 item', '3 items', '11 items', '21 items', 'Copy Divine Orb', 'Great item', 'Hero_One'].map(x => L.T(x)), ['1 предмет', '3 предмета', '11 предметов', '21 предмет', 'Копировать: Божественная сфера', 'Great item', 'Hero_One']);
     const E = require('./lang.js').make({ names: {}, texts: {}, affixes: {}, shown: [], stats: [] }, { '{0} item{1}': '{0} {0|objeto|objetos}', Low: 'Total', Total: 'Suma' }, 'es');
     assert.deepStrictEqual(['1 item', '21 items', 'Low', 'Total'].map(x => E.T(x)), ['1 objeto', '21 objetos', 'Total', 'Total'], 'a Spanish text is not translated again'); }
+  { const s = fs.readFileSync('index.html', 'utf8').match(/<dialog id="dlgSettings"[\s\S]*?<\/dialog>/)[0], sw = s.split('<section id="set-onoff"')[1].split('</section>')[0], n = (x, r) => (x.match(r) || []).length;
+    assert(n(s, /class="sw"/g) === n(sw, /class="sw"/g) && n(sw, /<i>On<\/i>/g) === n(sw, /class="sw"/g) && n(sw, /<i>Off<\/i>/g) === n(sw, /class="sw"/g), 'Settings: every switch is on the On and off page and says what both do'); }
   { const page = fs.readFileSync('index.html', 'utf8'), { APP_FILES } = require('./tools/build-web.js'), { FILES } = require('./tools/web-data.js');
     assert.strictEqual(fs.readFileSync('web/index.html', 'utf8').split(require('./tools/build-web.js').EXE_MARK).length - 1, 4, 'every website download button gets the direct installer link');
     assert.equal(Core.forConsole('    CustomAlertSoundOptional "lootsmith_doom_gong.mp3" 300\n    CustomAlertSoundOptional "lootsmith_my_a.wav" 80\n    CustomAlertSoundOptional "lootsmith_doom_gong.mp3" 90\n    PlayAlertSound 6 300'), '    PlayAlertSound 1 300\n    PlayAlertSound 2 80\n    PlayAlertSound 1 90\n    PlayAlertSound 6 300', 'consoles have no sound files');
     assert(page.includes('<!--TOKEN-->'), 'index.html keeps the marker the app and the website both fill in');
     for (const src of [...page.matchAll(/<script src="([^"]+)"/g)].map(m => m[1])) assert(APP_FILES.includes(src) || FILES[src], 'website ships ' + src);
+    { const h = fs.readFileSync('help.js', 'utf8'), ids = new Set([...h.matchAll(/^    \['(\w+)', '/gm)].map(m => m[1])), to = [...h.matchAll(/\bgo\('(\w+)'/g)].map(m => m[1]);
+      assert(ids.size === 13 && to.length && to.every(x => ids.has(x)), 'guide: every link leads to a chapter'); }
     // every picture the guide shows is served by the app and shipped to the website
     for (const [, n] of fs.readFileSync('help.js', 'utf8').matchAll(/fig\('(\w+)'\)/g)) { const f = `help/${n}.jpg`; assert(fs.existsSync(f) && APP_FILES.includes(f) && fs.readFileSync('server.js', 'utf8').includes(`'/${f}': '${f}'`), 'guide picture ' + f); }
     const web = JSON.parse(/const WEB_FILES = (\{[^}]+\})/.exec(page)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"'));

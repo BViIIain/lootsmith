@@ -29,6 +29,7 @@ A copy run this way doesn't update itself. Close the installed Lootsmith first: 
 | `exchange.js`, `update-prices.js` | Market prices and item lists |
 | `mygear.js`, `craft.js`, `journal.js` | My gear, the crafting simulator, the character page |
 | `boss-data.js` | The Bosses guide: where each boss is and what it drops |
+| `map-data.js` | The Map content guide: how to play each kind of map content and what it gives |
 | `test.js` | The checks |
 | `web/`, `tools/build-web.js` | The website and the browser version |
 

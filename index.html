@@ -40,7 +40,8 @@
   /* Header: one row on every page, tall enough for the embers to show. */
   header { position:relative; display:flex; flex-wrap:wrap; /* never lets Settings run off the edge, whatever the display size */ align-items:center; gap:4px 10px; padding:0 22px; border-bottom:1px solid var(--line); overflow:hidden; isolation:isolate;
            background:none; }
-  #embers { position:absolute; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none; }
+  /* Behind every page: over its background (.area::before), under everything on it */
+  #embers { position:fixed; inset:0; width:100%; height:100%; z-index:-1; pointer-events:none; }
   .brand { display:flex; align-items:center; gap:9px; margin-right:14px; }
   .brand img { flex:none; width:28px; height:28px; }
   header h1 { margin:0; font:700 23px/1 var(--display); color:var(--gold-hi); letter-spacing:.02em; }
@@ -102,6 +103,7 @@
   .finder .chips:empty { display:none; }
   .chip.own { padding-right:3px; }
   .chip .rm { padding:0 6px; margin-left:2px; font-size:12px; line-height:18px; background:#00000055; border-color:#ffffff33; color:inherit; clip-path:none; }
+  .chip .sl { font:600 11.5px var(--text); padding:0 6px; border-radius:6px; background:#e0b04a26; color:#f0c76a; }
   .chip .tl { font:700 11px var(--text); padding:0 5px; margin-left:2px; border:1px solid currentColor; opacity:.8; }
 
   /* The two steps of the filter maker, beside its Save button */
@@ -117,7 +119,8 @@
   nav.areas button[aria-selected=true] { color:#fff6e6; border-bottom-color:#e0843f; }
   nav.areas button[aria-selected=true] svg { opacity:1; stroke:#e9985a; }
   .area { flex:1; min-height:0; display:none; flex-direction:column; }
-  .area.on { display:flex; }
+  .area.on { display:flex; position:relative; }
+  .area::before { content:''; position:absolute; inset:0; z-index:-2; background:var(--bg); }
   .toolbar { display:flex; align-items:center; gap:8px 14px; padding:9px 22px; flex-wrap:wrap; }
   #area-market .toolbar { border-bottom:1px solid var(--bronze-dim); }
   .mview { flex:1; min-height:0; display:flex; }
@@ -176,24 +179,26 @@
   .tcount { font-size:13.5px; color:#e98a63; }
 
   /* Style your loot */
-  #looks { overflow:auto; padding:16px 22px 40px; flex-direction:column; gap:14px; }
+  #looks { overflow:auto; padding:16px 22px 40px; flex-direction:column; }
   .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(440px, 1fr)); gap:14px; }
-  .card { overflow:hidden; background:var(--card); border-radius:14px; }
+  .card { --tc:#5a5a60; overflow:hidden; border-radius:14px; background:linear-gradient(160deg, color-mix(in srgb, var(--tc) 20%, var(--card)), color-mix(in srgb, var(--tc) 6%, var(--card)) 45%, var(--card) 75%); }
   .stage { position:relative; height:132px; display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; overflow:hidden;
            background:radial-gradient(ellipse 58% 62% at 50% 84%, #2e6170 0%, transparent 78%), radial-gradient(ellipse 80% 70% at 50% 88%, #3a332a 0%, #1d1a18 60%, #0c0a08 100%); }
   .stage::before { content:""; position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 45%, #0009); pointer-events:none; }
   .beam { position:absolute; bottom:62px; left:50%; width:12px; height:150px; transform:translateX(-50%); filter:blur(4px); opacity:.85; }
   .label { position:relative; font-family:Fontin, var(--display); padding:2px 10px; border:1px solid transparent; white-space:nowrap; }
   .mini { position:absolute; right:12px; top:12px; width:50px; height:50px; border-radius:50%; background:#0008; border:1px solid var(--bronze); box-shadow:inset 0 0 10px #000; display:flex; align-items:center; justify-content:center; }
-  .tag { position:absolute; left:12px; top:9px; font:700 17px var(--display); color:var(--gold-hi); text-shadow:0 1px 2px #000; z-index:1; }
-  .tag span { color:var(--ash); font-weight:500; margin-left:6px; }
-  .ctrls { padding:12px 14px; display:grid; grid-template-columns:92px 1fr; gap:8px 12px; align-items:center; }
-  .ctrls > span { color:var(--ash); }
+  .tag { position:absolute; left:12px; top:12px; display:flex; align-items:center; gap:9px; font:700 16px var(--text); color:#fff; text-shadow:0 1px 2px #000; z-index:1; }
+  .tag .tletter { padding:2px 8px; text-shadow:none; } .tag small { color:#d0c6b8; font-weight:500; font-size:14px; }
+  .ctrls { padding:8px 16px 12px; display:grid; grid-template-columns:92px minmax(0, 1fr); align-items:center; }
+  .ctrls > * { align-self:stretch; min-height:46px; padding:6px 0; border-top:1px solid #ffffff12; } .ctrls > :is(:first-child, :nth-child(2)) { border-top:0; }
+  .ctrls > span { display:flex; align-items:center; gap:4px; color:#fff; font-weight:600; }
+  .ctrls select { min-width:96px; } .line:has([data-play]) { flex-wrap:nowrap; } .line:has([data-play]) select { flex:1 1 0; min-width:0; } .line:has([data-play]) input { width:100px; }
   .ctrls [data-uqreset] { padding:0 6px; margin:-4px 0; min-height:0; background:none; border:0; font-size:17px; line-height:1.4; color:var(--gold-hi); }
   .line { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   input[type=color] { width:36px; height:28px; padding:3px; border:0; border-radius:8px; background:#ffffff1c; cursor:pointer; } input[type=color]::-webkit-color-swatch-wrapper { padding:0; } input[type=color]::-webkit-color-swatch { border:0; border-radius:5px; }
   input[type=range] { width:130px; }
-  label.ck { display:inline-flex; gap:7px; align-items:center; color:var(--ash); }
+  label.ck { display:inline-flex; gap:7px; align-items:center; color:var(--ash); } label.ck[hidden] { display:none; }
 
   #pop { position:fixed; z-index:20; background:var(--pop); border:1px solid #ffffff1f; border-radius:14px; padding:14px; display:none; box-shadow:0 10px 32px #000c; }
   #pop .t { font:700 16px var(--display); color:var(--gold-hi); margin-bottom:8px; max-width:280px; }
@@ -207,23 +212,23 @@
   #pop .lk a { padding:2px 9px; font:500 12px var(--text); color:var(--ash); text-decoration:none; border-radius:7px; background:#ffffff0f; }
   #pop .lk a:hover, #pop .lk a:focus-visible { color:#fff3dc; background:#ffffff21; }
   /* Hover card: laid out like the game's own item tooltip */
-  #tip { position:fixed; z-index:30; width:350px; pointer-events:none; display:none; text-align:center; font:14px/1.42 var(--text); color:#8a8a8a;
-    background:#0b0b0cf5; border:1px solid var(--rc, #c8c8c8); box-shadow:0 10px 30px #000d; text-wrap:balance; }
-  #tip .hd { padding:8px 14px 7px; color:var(--rc, #c8c8c8); font:600 17px/1.25 var(--display); background:linear-gradient(#ffffff12, #ffffff04); border-bottom:1px solid color-mix(in srgb, var(--rc, #c8c8c8) 45%, transparent); }
-  #tip .hd small { display:block; margin-top:1px; font-size:15px; }
-  #tip .pic { display:grid; place-items:center; padding:10px 0 4px; background:radial-gradient(closest-side, color-mix(in srgb, var(--rc, #c8c8c8) 14%, transparent), transparent); }
-  #tip .pic img { display:block; object-fit:contain; filter:drop-shadow(0 4px 8px #000a); }
-  #tip .sec { padding:8px 18px; display:grid; gap:2px; }
-  #tip .sec + .sec { border-top:1px solid color-mix(in srgb, var(--rc, #c8c8c8) 28%, transparent); }
-  #tip b { color:#e8e8e8; font-weight:500; }
-  #tip .mod { color:#8888ff; }
-  #tip .desc { color:#d2d2d2; white-space:pre-line; }
-  #tip .use { font-style:italic; font-size:13px; color:#8a8a8a; }
-  #tip .tg { color:#c8c8c8; }
-  #tip .aug + .aug { margin-top:6px; }
-  #tip .slot { font-size:12.5px; color:#8a8a8a; }
-  #tip .bd { font-size:12.5px; color:#8a8a8a; }
-  #tip .fl { color:#af6025; font-style:italic; white-space:pre-line; }
+  :is(#tip, #subtip) { position:fixed; z-index:30; width:350px; pointer-events:none; display:none; text-align:center; font:14px/1.42 var(--text); color:#8a8a8a;
+    background:#0b0b0c; border:1px solid var(--rc, #c8c8c8); box-shadow:0 10px 30px #000d; text-wrap:balance; }
+  :is(#tip, #subtip) .hd { padding:8px 14px 7px; color:var(--rc, #c8c8c8); font:600 17px/1.25 var(--display); background:linear-gradient(#ffffff12, #ffffff04); border-bottom:1px solid color-mix(in srgb, var(--rc, #c8c8c8) 45%, transparent); }
+  :is(#tip, #subtip) .hd small { display:block; margin-top:1px; font-size:15px; }
+  :is(#tip, #subtip) .pic { display:grid; place-items:center; padding:10px 0 4px; background:radial-gradient(closest-side, color-mix(in srgb, var(--rc, #c8c8c8) 14%, transparent), transparent); }
+  :is(#tip, #subtip) .pic img { display:block; object-fit:contain; filter:drop-shadow(0 4px 8px #000a); }
+  :is(#tip, #subtip) .sec { padding:8px 18px; display:grid; gap:2px; }
+  :is(#tip, #subtip) .sec + .sec { border-top:1px solid color-mix(in srgb, var(--rc, #c8c8c8) 28%, transparent); }
+  :is(#tip, #subtip) b { color:#e8e8e8; font-weight:500; }
+  :is(#tip, #subtip) .mod { color:#8888ff; }
+  :is(#tip, #subtip) .desc { color:#d2d2d2; white-space:pre-line; }
+  :is(#tip, #subtip) .use { font-style:italic; font-size:13px; color:#8a8a8a; }
+  :is(#tip, #subtip) .tg { color:#c8c8c8; }
+  :is(#tip, #subtip) .aug + .aug { margin-top:6px; }
+  :is(#tip, #subtip) .slot { font-size:12.5px; color:#8a8a8a; }
+  :is(#tip, #subtip) .bd { font-size:12.5px; color:#8a8a8a; }
+  :is(#tip, #subtip) .fl { color:#af6025; font-style:italic; white-space:pre-line; }
   /* Game keywords (Ignite, Presence...): hover one on a card on the page, or on a pinned item card, for the game's explanation. Shift pins that box too. */
   .kw { text-decoration:underline dotted #ffffff59; text-underline-offset:3px; cursor:help; }
   #kwtip { position:fixed; z-index:40; display:none; box-sizing:border-box; width:max-content; max-width:min(420px, calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow:auto; padding:10px 38px 10px 13px; text-align:left; white-space:pre-line; pointer-events:none;
@@ -233,11 +238,22 @@
   #kwtip b { display:block; margin-bottom:3px; font:600 14px var(--display); color:var(--gold-hi); }
   /* Shift pins the open card: it stays put, the mouse can go over it (keywords explain themselves), × or Esc closes it. */
   #tip.pinned { pointer-events:auto; max-height:calc(100vh - 16px); overflow:auto; box-shadow:0 0 0 1px #000, 0 10px 30px #000d, 0 0 14px color-mix(in srgb, var(--rc, #c8c8c8) 30%, transparent); }
-  #tip .x, #kwtip .x { display:none; position:absolute; top:5px; right:6px; width:26px; height:26px; padding:0; font:20px/1 var(--text); color:var(--ash); background:none; border:1px solid transparent; cursor:pointer; }
-  #tip .x:hover, #tip .x:focus-visible, #kwtip .x:hover, #kwtip .x:focus-visible { color:var(--bone); border-color:#6b5636; }
+  :is(#tip, #subtip) .x, #kwtip .x { display:none; position:absolute; top:5px; right:6px; width:26px; height:26px; padding:0; font:20px/1 var(--text); color:var(--ash); background:none; border:1px solid transparent; cursor:pointer; }
+  :is(#tip, #subtip) .x:hover, :is(#tip, #subtip) .x:focus-visible, #kwtip .x:hover, #kwtip .x:focus-visible { color:var(--bone); border-color:#6b5636; }
   #tip.pinned .x, #kwtip.pinned .x { display:block; } #tip.pinned .kwh { display:none; }
-  #tip .ft { padding:7px 14px 8px; font-size:12px; color:var(--ash); background:#ffffff06; border-top:1px solid #ffffff10; display:grid; gap:2px; }
-  #tip .ft .p { color:var(--gold-hi); font-size:13px; font-weight:600; }
+  /* Under the item itself: its price, then what Lootsmith has to say in boxes of their own, then the keys in a quiet strip at the very bottom */
+  :is(#tip, #subtip) .pr { padding:8px 14px; border-top:1px solid color-mix(in srgb, var(--rc, #c8c8c8) 28%, transparent); color:#c9c4bc; font-size:12.5px; } :is(#tip, #subtip) .pr b { color:var(--gold-hi); font-size:16px; font-weight:700; }
+  :is(#tip, #subtip) .bx { margin:0 10px 8px; padding:8px 11px; text-align:left; text-wrap:pretty; font-size:13.5px; line-height:1.4; color:#e6e3dd; border-radius:8px; background:#c9a86a1f; box-shadow:inset 3px 0 0 #c9a86a; }
+  #subtip { z-index:31; max-height:calc(100vh - 16px); overflow:hidden; box-shadow:0 0 0 1px #000, 0 10px 30px #000; }
+  /* The base: a unique's most needed fact, so it comes first */
+  :is(#tip, #subtip) .base { display:flex; align-items:center; gap:10px; margin:8px 10px 4px; } :is(#tip, #subtip) .base > b { margin:0; } :is(#tip, #subtip) .base > div { flex:1; } :is(#tip, #subtip) .base [data-sub] { display:block; color:#fff; font-size:16px; font-weight:700; } :is(#tip, #subtip) .base img { width:34px; height:34px; object-fit:contain; }
+  #tip.pinned [data-sub] { text-decoration:underline dotted 1px; text-underline-offset:4px; cursor:help; } #tip.pinned [data-sub]:is(:hover, :focus-visible) { color:var(--gold-hi); }
+  :is(#tip, #subtip) .sec + .bx { margin-top:8px; }
+  :is(#tip, #subtip) .bx > b { display:block; margin-bottom:3px; color:var(--gold-hi); font-weight:700; }
+  :is(#tip, #subtip) .bx.warn { background:#e0603033; box-shadow:inset 3px 0 0 #ee6c3c; }
+  :is(#tip, #subtip) .bx .why { margin-top:5px; padding-top:5px; border-top:1px solid #ffffff1a; font-size:12.5px; color:#d0c6b8; }
+  :is(#tip, #subtip) .ur { display:flex; align-items:center; gap:8px; padding:2px 0; } :is(#tip, #subtip) .ur > span:first-child { color:#e08a4c; font-weight:600; } :is(#tip, #subtip) .ur i { font-style:normal; font-size:12px; color:#c4bbad; white-space:nowrap; } :is(#tip, #subtip) .ur .px { margin-left:auto; color:#fff; font-weight:600; white-space:nowrap; } :is(#tip, #subtip) .ur .px img { width:18px; height:18px; vertical-align:-4px; }
+  :is(#tip, #subtip) .ft { padding:7px 14px 8px; font-size:12px; color:#aaa49c; background:#000; border-top:1px solid #ffffff1f; display:grid; gap:1px; }
   #pop .rar .row { margin-top:5px; }
   /* rarity toggles in the game's own colours: off = outlined, on = filled with a solid marker */
   #pop .rar button { display:inline-flex; align-items:center; gap:7px; padding:4px 11px 4px 9px; font-weight:600; color:var(--rc); clip-path:none;
@@ -261,16 +277,18 @@
   #recName { background:#0a090c; color:inherit; border:1px solid var(--line); border-radius:6px; padding:5px 8px; font:inherit; margin-left:6px; }
   #dlgRec button:disabled { opacity:.4; cursor:default; }
   /* Style your loot: section titles */
-  .sect { margin:34px 0 14px; }
-  .sect.first { margin-top:4px; }
+  .sect { display:flex; flex-wrap:wrap; align-items:center; gap:14px 32px; margin:30px 0 14px; padding:16px 20px; border-radius:14px; background:linear-gradient(100deg, color-mix(in srgb, var(--a) 30%, var(--card)), color-mix(in srgb, var(--a) 8%, var(--card)) 70%); }
+  .sect.first { margin-top:0; }
+  .sect > div:first-child { flex:1 1 420px; }
   .sect h2 { margin:0; font:700 27px/1.1 var(--display); color:#fff3dc; }
-  .sect p { margin:6px 0 0; max-width:75ch; color:var(--ash); }
-  .sect .themes { display:flex; gap:8px; margin-top:12px; }
+  .sect p { margin:6px 0 0; max-width:75ch; color:#d0c6b8; }
+  #themes { display:flex; flex-wrap:wrap; gap:10px; } #themes button { display:grid; gap:7px; justify-items:center; padding:9px 14px 11px; font-weight:600; background:#0000004d; } #themes button:hover { background:#00000080; }
+  #themes i { display:flex; gap:4px; } #themes i b { width:22px; padding:0; font:700 13px/20px var(--display) !important; text-align:center; border:1px solid; border-radius:4px; }
   /* Sockets and quality: two option tiles */
   .salv { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:14px; margin:0 0 14px; }
   .opt { display:flex; align-items:center; gap:14px; padding:14px 16px; cursor:pointer; border-radius:12px; background:var(--card); transition:background .15s; }
   .opt:hover { background:#241d18; }
-  .opt:has(.sw:checked) { background:linear-gradient(90deg, #c98a3f2e, var(--card) 75%); }
+  .opt:has(.sw:checked) { background:linear-gradient(90deg, color-mix(in srgb, var(--a) 40%, var(--card)), var(--card) 75%); }
   .opt small { display:block; margin-top:2px; color:var(--ash); font-size:14px; }
   .opt input[type=number] { width:56px; padding:2px 6px; margin:0 2px; }
   dialog { background:#1d1714; color:var(--bone); border:1px solid #ffffff1f; border-radius:16px; max-width:720px; width:92%; padding:22px 24px; box-shadow:0 20px 60px #000; }
@@ -308,7 +326,6 @@
   #updLight { display:flex; align-items:center; justify-content:center; gap:7px; padding:2px 8px; font-size:12px; line-height:1.3; white-space:nowrap;
     color:var(--ash); background:none; border:1px solid transparent; box-shadow:none; }
   html.web [data-desk] { display:none !important; }
-  .dbody .hint a { color:var(--gold); }
   /* website: a slim bar back to the homepage, "App" badges on what only the desktop app does, and the Character teaser */
   .constep { padding-left:22px; margin:14px 0; } .constep li { margin-bottom:12px; } .constep p { margin:4px 0 0; } .constep a { color:var(--gold); } @media (max-width:640px) { .webbar:not(.beta) span { flex:1 1 0; min-width:0; height:0; overflow:hidden; visibility:hidden; } .webbar a { white-space:nowrap; } } #conDone { margin-left:8px; color:#8fd18a; }
   .webbar { display:flex; align-items:center; gap:16px; padding:6px 22px; background:#0f0b09; border-bottom:1px solid var(--line); font-size:14px; }
@@ -339,66 +356,99 @@
   #updating h2 { margin:0 0 10px; font:700 22px var(--display); color:var(--gold-hi); }
   #updating .bar { height:8px; margin:14px 0; border:1px solid var(--bronze); background:#0d0c10; }
   #updating .bar b { display:block; height:100%; width:0; background:linear-gradient(90deg, #a5824b, #e2c385); transition:width .3s; }
-  #dlgSettings { max-width:640px; }
   #apply.pending::after { content:''; display:inline-block; width:9px; height:9px; margin-left:9px; border-radius:50%; background:#e2463f; box-shadow:0 0 0 2px #1118, 0 0 8px #e2463f; vertical-align:1px; }
-  /* help guide */
-  #dlgHelp { max-width:none; max-height:none; width:min(1500px, 96%); height:92%; padding:0; display:flex; flex-direction:column; }
-  #dlgHelp:not([open]) { display:none; }
-  #dlgHelp .hhead { display:flex; align-items:center; padding:14px 20px; border-bottom:1px solid #ffffff14; }
-  #dlgHelp .hhead h3 { margin:0; flex:1; color:var(--gold); font-family:var(--display); letter-spacing:.04em; }
-  #dlgHelp .hbody { flex:1; display:flex; min-height:0; }
-  #dlgHelp .hnav { flex:none; width:190px; padding:14px 10px; border-right:1px solid #ffffff10; display:flex; flex-direction:column; gap:4px; }
-  #dlgHelp .hnav button { text-align:left; background:none; border:1px solid transparent; }
-  #dlgHelp .hnav button[aria-current] { border-color:var(--gold); color:var(--gold-hi); background:#ffffff08; }
-  #dlgHelp .hmain { flex:1; overflow:auto; padding:6px 28px 30px; }
-  @media (max-width:640px) { #dlgHelp .hbody { flex-direction:column; } #dlgHelp .hnav { width:auto; flex-direction:row; overflow-x:auto; border-right:0; border-bottom:1px solid #ffffff10; } #dlgHelp .hnav button { flex:none; } #dlgHelp .hmain { padding:6px 16px 24px; } }
-  #dlgHelp section { max-width:1300px; }
-  #dlgHelp h2 { font-family:var(--display); color:var(--gold-hi); margin:26px 0 8px; }
-  #dlgHelp p, #dlgHelp li { max-width:78ch; line-height:1.55; }
-  .hfig { display:flex; flex-wrap:wrap; align-items:flex-start; gap:18px 28px; margin:18px 0 28px; }
+  /* help guide: one chapter at a time, dressed like Settings (.dhead, .dx and .snav are its own) */
+  #dlgHelp { --bone:#eef1f4; --ash:#aeb7c0; --on:#7fe0f4; max-width:none; max-height:none; width:min(1500px, 96%); height:92%; padding:0; border-color:#ffffff1c; flex-direction:column; overflow:hidden; background:#171b20; }
+  #dlgHelp[open] { display:flex; }
+  #dlgHelp [hidden] { display:none; }
+  #dlgHelp b { color:#fff; } #dlgHelp a { color:var(--on); }
+  #dlgHelp .hbody { flex:1; display:flex; min-height:0; border-top:1px solid #ffffff14; }
+  #dlgHelp .snav { width:220px; overflow:auto; gap:2px; } #dlgHelp .snav button { flex:none; padding:8px 14px; }
+  #dlgHelp .snav span { margin:16px 14px 4px; font-size:14px; color:#8b949d; } #dlgHelp .snav span:first-child { margin-top:2px; }
+  .hmain { flex:1; min-width:0; overflow:auto; outline:0; }
+  .hmain section { padding:0 36px 32px; } .hfig, .hmain footer { max-width:1200px; }
+  .hmain header { display:block; margin:0 -36px 28px; padding:28px 36px 24px; border-bottom:1px solid #7fe0f433; background:linear-gradient(#7fe0f41f, #7fe0f40a); }
+  .hmain h2 { margin:0 0 8px; font:700 34px/1.15 var(--display); color:#fff; }
+  .hmain header p { font-size:18px; color:var(--bone); }
+  .hmain h3 { margin:44px 0 6px; padding-top:26px; border-top:1px solid #ffffff1c; font-size:23px; color:#fff !important; }
+  .hmain header + h3 { margin-top:0; padding-top:0; border-top:0; }
+  .hmain p { margin:0; max-width:78ch; font-size:16px; line-height:1.5; }
+  .htips, .hsteps { margin:22px 0; padding:0; list-style:none; max-width:1000px; }
+  .htips li { display:grid; grid-template-columns:210px 1fr; gap:4px 24px; padding:12px 0; border-bottom:1px solid #ffffff12; font-size:16px; line-height:1.5; }
+  .htips li:last-child { border-bottom:0; }
+  .hsteps { counter-reset:s; display:grid; gap:14px; }
+  .hsteps li { counter-increment:s; display:flex; gap:14px; font-size:16px; line-height:1.5; }
+  .hsteps li::before { content:counter(s); flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--on); color:#0b1a1f; font-weight:700; }
+  .hsteps li > span { padding-top:2px; max-width:78ch; }
+  .hmore { max-width:1000px; margin:10px 0 0; border-radius:10px; background:#ffffff0a; }
+  .hmore summary { padding:13px 18px; cursor:pointer; font-size:16.5px; font-weight:700; color:#fff; border-radius:10px; } .hmore summary:hover { background:#ffffff0d; }
+  .hmore .htips { margin:0; padding:0 18px 8px; } .hmore .htips li { border:0; border-top:1px solid #ffffff12; }
+  .hmain footer { display:flex; justify-content:space-between; gap:14px; margin-top:44px; padding-top:22px; border-top:1px solid #ffffff1c; }
+  .hmain footer button { display:grid; gap:2px; padding:12px 20px; text-align:left; } .hmain footer button:last-child:not(:first-child) { text-align:right; }
+  .hmain footer span { font-size:14px; color:var(--ash); } .hmain footer b { font-size:17px; }
+  @media (max-width:900px) { .htips li { grid-template-columns:1fr; } }
+  @media (max-width:700px) { #dlgHelp .hbody { flex-direction:column; } #dlgHelp .snav { width:auto; overflow:auto hidden; } #dlgHelp .snav span { display:none; }
+    .hmain section { padding:0 18px 24px; } .hmain header { margin:0 -18px 20px; padding:20px 18px 18px; } .hmain h2 { font-size:28px; } .hmain header p { font-size:16.5px; } .hmain footer button { padding:10px 14px; } }
+  .hfig { display:flex; flex-wrap:wrap; align-items:flex-start; gap:20px 32px; margin:18px 0 30px; }
   .himg { position:relative; flex:0 1 auto; max-width:100%; }
   .himg img { display:block; max-width:100%; height:auto; border:1px solid #ffffff24; border-radius:8px; box-shadow:0 8px 24px #000a; }
   .hpin { position:absolute; transform:translate(-50%, -50%); display:grid; place-items:center; width:22px; height:22px; border-radius:50%;
     background:var(--ink); color:#111; font:700 12px/1 var(--text); border:2px solid #111; box-shadow:0 2px 6px #000c; }
   .hlist { flex:1 1 300px; margin:0; padding:0; list-style:none; display:grid; gap:9px; align-content:start; }
-  .hfig.wide .hlist { grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); }
-  .hlist li { display:flex; gap:10px; align-items:flex-start; font-size:13.5px; line-height:1.45; color:var(--bone); max-width:none; }
+  .hfig.wide .hlist { grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px 28px; }
+  .hlist li { display:flex; gap:10px; align-items:flex-start; font-size:15px; line-height:1.45; color:var(--bone); max-width:none; }
   .hnum { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--ink); color:#111; font:700 12px/1 var(--text); }
-  /* Settings: a panel on the right, grouped rows (name and one line on the left, the control on the right) */
-  dialog.drawer { margin:0 0 0 auto; height:100vh; max-height:100vh; width:min(520px, 94vw); max-width:none; padding:0; border:0; border-radius:0;
-    display:flex; flex-direction:column; background:#1d1714; box-shadow:-24px 0 60px #000c; }
-  dialog.drawer:not([open]) { display:none; }
-  @media (prefers-reduced-motion:no-preference) { dialog.drawer[open] { animation:drawer .22s ease-out; } }
-  @keyframes drawer { from { transform:translateX(40px); opacity:0; } }
-  .dhead { display:flex; align-items:center; padding:18px 22px 16px; border-bottom:1px solid #ffffff12; background:linear-gradient(#ffffff06, transparent); }
-  .dhead h3 { margin:0; flex:1; }
-  .dx { width:34px; height:34px; padding:0; font-size:15px; line-height:1; color:var(--ash); background:none; border-color:transparent; box-shadow:none; }
-  .dx:hover { color:var(--gold-hi); border-color:var(--bronze); background:#ffffff08; }
-  .dbody { flex:1; overflow:auto; padding:4px 22px 28px; }
-  .grp { margin:26px 0 2px; font:600 14px var(--text); color:var(--gold); }
-  .srow { display:flex; align-items:center; gap:18px; padding:12px 0; border-bottom:1px solid #ffffff0a; cursor:default; }
+  /* Settings: short pages with a list on the left. Neutral greys here; blue means on, picked, or a key you press */
+  #dlgSettings { --bone:#eef1f4; --ash:#aeb7c0; --well:#0d1013; --on:#7fe0f4; width:min(960px, 94vw); max-width:none; height:min(800px, 92vh); max-height:none; padding:0; border:1px solid #ffffff1c; border-radius:16px;
+    flex-direction:column; overflow:hidden; color:var(--bone); background:#171b20; box-shadow:0 24px 80px #000c; }
+  #dlgSettings[open] { display:flex; }
+  #dlgSettings [hidden] { display:none; }
+  #dlgSettings b { color:var(--bone); } #dlgSettings a { color:var(--on); }
+  .dhead { flex:none; display:flex; align-items:center; padding:14px 18px 12px 26px; }
+  .dhead h3 { margin:0; flex:1; color:#fff !important; }
+  .dx { width:34px; height:34px; padding:0; font-size:15px; line-height:1; color:var(--ash); background:none; }
+  .shelp { flex:none; display:flex; align-items:center; gap:18px; margin:0 18px 16px; padding:12px 14px 12px 18px; border-radius:12px; background:#7fe0f41c; }
+  .shelp > div { flex:1; min-width:0; }
+  #dlgSettings :is(#openHelp, .go) { background:var(--on); color:#0b1a1f; font-weight:700; }
+  #dlgSettings :is(#openHelp, .go):hover { background:#b0eefa; }
+  .sbody { flex:1; min-height:0; display:flex; border-top:1px solid #ffffff14; }
+  .snav { flex:none; width:200px; padding:14px 12px; display:flex; flex-direction:column; gap:4px; background:#12151a; }
+  .snav button { text-align:left; padding:10px 14px; font-size:16px; color:var(--ash); background:none; }
+  .snav button:hover { color:var(--bone); background:#ffffff0d; }
+  .snav button[aria-current] { color:#fff; font-weight:700; background:#7fe0f426; }
+  .smain { flex:1; min-width:0; overflow:auto; padding:8px 26px 24px; }
+  .sintro { margin:12px 0 4px; font-size:16.5px; color:var(--bone); }
+  .srow { display:flex; align-items:center; gap:10px; padding:15px 0; border-bottom:1px solid #ffffff12; }
+  .srow:last-child { border-bottom:0; }
   label.srow { cursor:pointer; }
-  .srow:has(+ .sacts) { border-bottom:0; padding-bottom:4px; }
-  .srow > div:first-child { flex:1; min-width:0; }
-  .srow.col { flex-direction:column; align-items:stretch; gap:10px; }
-  .sl { display:block; color:var(--bone); font-weight:600; font-size:15.5px; }
-  .srow p a { color:var(--gold); }
-  .srow p { margin:2px 0 0; color:var(--ash); font-size:13.5px; line-height:1.4; }
-  .srow input[type=text], .srow select { width:190px; flex:none; }
-  .srow kbd { flex:none; min-width:96px; text-align:center; }
-  .sacts { display:flex; gap:8px; align-items:center; justify-content:flex-end; padding:2px 0 10px; }
-  .sacts .hint { margin-right:auto; }
-  .smsg:empty { display:none; } .smsg { margin:0 0 8px; }
-  #pcLogBox { padding:4px 0 8px; } #pcLogBox summary { cursor:pointer; color:var(--ash); font-size:13.5px; }
+  .srow > div:first-child { flex:1; min-width:0; margin-right:14px; }
+  .srow.col { flex-direction:column; align-items:stretch; }
+  #dlgSettings .sl { display:block; color:#fff; font-weight:700; font-size:16.5px; }
+  :is(.srow, .shelp) p { margin:2px 0 0; color:var(--ash); font-size:14.5px; line-height:1.4; }
+  .srow input[type=text], .srow select { width:270px; flex:none; }
+  .srow button { flex:none; } .srow button.quiet { padding:7px 10px; color:var(--ash); background:none; } .srow button.quiet:hover { color:var(--bone); background:#ffffff14; }
+  .srow button:disabled { opacity:.45; }
+  /* What a switch does on and off: the one that counts now is bright */
+  .oo { display:flex; gap:10px; margin-top:3px; font-size:14.5px; line-height:1.4; color:#8b949d; }
+  .oo i { flex:none; min-width:30px; font-style:normal; font-weight:700; } .oo i:lang(es) { min-width:84px; } .oo i:lang(ru) { min-width:42px; }
+  .srow:has(.sw:checked) .oo:not(.off), .srow:has(.sw:not(:checked)) .oo.off { color:#dfe4e9; }
+  .srow:has(.sw:checked) .oo:not(.off) i { color:var(--on); }
+  .smsg { margin:10px 0 0; color:var(--on); } .smsg:empty { display:none; }
+  #dlgSettings details { padding:13px 0; border-bottom:1px solid #ffffff12; color:var(--ash); font-size:14.5px; } #dlgSettings summary { cursor:pointer; color:#fff; font-weight:700; font-size:16.5px; }
+  #pcLog { white-space:pre-wrap; margin:8px 0 0; font:13px/1.5 var(--text); }
+  .sfine { margin:18px 0 0; color:var(--ash); font-size:13.5px; }
   /* On/off switch (a styled checkbox) */
   input.sw { appearance:none; flex:none; position:relative; width:40px; height:22px; margin:0; border-radius:11px; cursor:pointer;
     background:#ffffff24; border:0; transition:background .15s; }
   input.sw::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#d8cdbd; transition:transform .15s, background .15s; }
   input.sw:checked { background:#c98a3f; }
   input.sw:checked::after { transform:translateX(18px); background:#fff; }
-  :is(#setHotkey, #setGearHotkey, #setMineHotkey) { display:inline-block; min-width:120px; text-align:center; padding:6px 12px; border:1px solid var(--gold); border-radius:6px; background:#0e0d11; font:600 15px var(--text); color:var(--gold-hi); }
-  :is(#setHotkey, #setGearHotkey, #setMineHotkey).listening { border-style:dashed; color:var(--ash); }
-  #setZoom { flex-wrap:wrap; } #setZoom button { min-width:0; padding:5px 10px; }
+  #dlgSettings input.sw:checked { background:#2f9fbb; } #dlgSettings input.sw::after { background:#eef1f4; }
+  .srow kbd { flex:none; min-width:112px; text-align:center; padding:7px 12px; border:1px solid #7fe0f480; border-radius:8px; background:var(--well); font:700 16px var(--text); color:var(--on); }
+  .srow kbd.listening { border-style:dashed; color:var(--bone); }
+  #setZoom { flex-wrap:wrap; align-self:flex-start; } #setZoom button { min-width:0; padding:6px 12px; } #dlgSettings .seg button { color:var(--ash); } #dlgSettings .seg button[aria-pressed=true] { background:var(--on); color:#0b1a1f; }
+  @media (max-width:700px) { #dlgSettings { height:92vh; } .sbody { flex-direction:column; } .snav { width:auto; flex-direction:row; overflow-x:auto; padding:8px 12px; } .snav button { flex:none; padding:8px 12px; }
+    .smain { padding:4px 18px 24px; } .srow:has(kbd, select, input[type=text]) { flex-wrap:wrap; } .srow:has(kbd, select, input[type=text]) > div:first-child { flex-basis:100%; } }
   /* Market */
   #mcats { width:230px; flex:none; border-right:1px solid var(--bronze-dim); background:none; overflow:auto; padding:12px 10px; }
   #mcats input { width:100%; margin-bottom:10px; }
@@ -508,7 +558,7 @@
   .guide { display:none; max-width:1240px; margin:0 auto; padding:18px 26px 40px; flex-direction:column; gap:10px; }
   .guide.on { display:flex; }
   .guide h2 { margin:0; font:700 27px/1.1 var(--display); color:#fff3dc; }
-  #guide-chance { --a:var(--verdigris); } #guide-anoint { --a:var(--dusk); } #guide-socket { --a:var(--slate); } #guide-uniques { --a:#b5527f; } #guide-craft { --a:#7fae4a; } #guide-boss { --a:#c25a48; }
+  #guide-chance { --a:var(--verdigris); } #guide-anoint { --a:var(--dusk); } #guide-socket { --a:var(--slate); } #guide-uniques { --a:#b5527f; } #guide-craft { --a:#7fae4a; } #guide-boss { --a:#c25a48; } #guide-maps { --a:#4d9ad6; }
   .guide .gintro { margin:0; max-width:78ch; font-size:13.5px; line-height:1.55; }
   #gBody, #aBody, #sBody, #uBody, #cBody { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap:12px; align-items:stretch; }
   #bBody .bg { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; } #bBody .bs { margin:0; padding-bottom:14px; text-align:left; } #bBody h3 { margin:26px 0 10px; } #bBody h3:first-child { margin-top:0; }
@@ -518,6 +568,21 @@
   .bm { margin:14px 0 0; padding:10px 16px; background:var(--card); border-radius:12px; } .bm summary { cursor:pointer; font-weight:600; font-size:15px; color:var(--bone); } .bm summary small { font-weight:400; color:var(--ash); } .bm .hint { margin:6px 0 8px; } .bm > div { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap:0 20px; } .bm div p { margin:0; padding:7px 0; border-top:1px solid #ffffff12; font-size:13px; } .bm p a { display:block; color:var(--bone); text-decoration:none; } .bm p a:hover { text-decoration:underline; } .bm i { margin-left:8px; } .bm p > span, .bm i { color:#b9b2ab; font-style:normal; font-size:12px; } .bm em { display:block; font-style:normal; font-size:12px; color:#8fd694; }
   @media (max-width:640px) { .bs tr { display:grid; grid-template-columns:34px minmax(0, 1fr) auto; align-items:center; border-top:1px solid #ffffff12; padding:5px 0; } .bs :is(td, td:nth-child(3), td:last-child) { width:auto; padding:0; border:0; } .bs td:first-child { grid-row:span 2; } .bs td:nth-child(3) { grid-area:2 / 2; } .bs td:last-child { grid-area:1 / 3 / 3; } }
   .bs .r5 { color:#8fd694; } .bs .r4 { color:#cfd8a0; } .bs .r3 { color:#f0c46a; } .bs .r2 { color:#f09a5a; } .bs .r1 { color:#f07a7a; } .bs .r0 { color:#bdb5ae; } .bs .bn { margin:auto 0 0; padding-top:10px; font-size:12.5px; color:#bdb5ae; }
+  /* Map content: a list on the left, one kind of content at a time on the right */
+  .mc { display:grid; grid-template-columns:216px minmax(0, 1fr); gap:22px; align-items:start; }
+  .mnav { position:sticky; top:12px; display:flex; flex-direction:column; gap:2px; } .mnav small { padding:14px 12px 4px; font-size:12.5px; color:#b9b2ab; } .mnav small:first-child { padding-top:0; }
+  .mnav button { display:flex; align-items:center; gap:10px; min-height:42px; padding:6px 12px; border-color:transparent; background:none; color:#d8d2cb; font:600 15px/1.2 var(--text); text-align:left; } .mnav button:hover { background:#ffffff0d; color:#fff; } .mnav button[aria-current] { background:color-mix(in srgb, var(--a) 30%, #17171b); color:#fff; } .mnav img { flex:none; width:26px; height:26px; object-fit:contain; }
+  .mpage { display:flex; flex-direction:column; gap:14px; min-width:0; } #mBody h3 { margin:0; font:700 22px/1.2 var(--display); color:#fff3dc; } .mpage .mw { margin:6px 0 0; max-width:72ch; font-size:15.5px; line-height:1.5; color:#e6e1dc; }
+  .mfacts { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:14px 24px; margin:0; padding:14px 18px; background:var(--card); border-radius:12px; } .mfacts dt { font-size:12.5px; color:#b9b2ab; } .mfacts dd { margin:2px 0 0; font-size:14.5px; line-height:1.4; color:#f7f2ea; }
+  .mcols { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; } .mcols > div { display:flex; flex-direction:column; gap:14px; min-width:0; } .mcols > div > :last-child { flex:1; }
+  .mbox { margin:0; padding:14px 18px 16px; background:var(--card); border-radius:12px; } .mbox h4 { margin:0 0 10px; font:700 16px/1.25 var(--display); letter-spacing:.02em; color:#e6cf9a; } .mbox p { margin:0; font-size:14.5px; line-height:1.5; color:#e6e1dc; } .mbox p + p { margin-top:6px; }
+  .mbox ol { margin:0; padding:0; list-style:none; counter-reset:m; } .mbox ol li { position:relative; padding-left:34px; font-size:14.5px; line-height:1.5; color:#e6e1dc; counter-increment:m; } .mbox li + li { margin-top:10px; } .mbox ol li::before { content:counter(m); position:absolute; left:0; top:0; width:22px; height:22px; border-radius:50%; background:color-mix(in srgb, var(--a) 34%, #17171b); color:#fff; font:700 12.5px/22px var(--text); text-align:center; }
+  .mbox .mq + .mq { margin-top:14px; padding-top:14px; border-top:1px solid #ffffff14; } .mbox .mq b { display:block; margin-bottom:3px; font-size:15px; color:#fff; } .mbox .mq em { display:block; margin-top:4px; font-style:normal; color:#c9c2bb; }
+  .mbox ul { margin:10px 0 0; padding:0; list-style:none; } .mbox ul li { font-size:14px; line-height:1.45; color:#d8d2cb; } .mbox ul b { display:block; color:#fff; font-size:14.5px; }
+  .mbox.key { background:color-mix(in srgb, #7fe0f4 9%, var(--card)); box-shadow:inset 3px 0 var(--ice); } .mbox.key h4 { color:var(--ice); } .mbox.bs table { font-size:14.5px; } .mbox.bs tr:first-child td { border-top:0; } .mbox.bs td { padding:7px 0; } .mbox.bs td:nth-child(2) { padding-right:12px; } .mbox.bs td:nth-child(3) { width:84px; padding:7px 0; text-align:right; color:#f7f2ea; } .mbox.bs td small { font-size:13px; line-height:1.4; color:#c9c2bb; }
+  .mgo { margin-top:12px; } .mparts { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; } .mparts .mbox p b { color:#fff; }
+  @media (max-width:1100px) { .mcols, .mparts { grid-template-columns:minmax(0, 1fr); } } @media (max-width:800px) { .mc { grid-template-columns:minmax(0, 1fr); gap:14px; } .mnav { position:static; flex-direction:row; flex-wrap:wrap; gap:6px; } .mnav small { display:none; } .mnav button { min-height:44px; background:#ffffff0d; } }
+  @media (max-width:640px) { .mbox.bs tr { grid-template-columns:34px minmax(0, 1fr) auto; } .mbox.bs :is(td, td:nth-child(3)) { width:auto; padding:0; } .mbox.bs td:nth-child(3) { grid-area:1 / 3 / 3; } }
   #tip.boss { width:440px; } #tip.boss .pic img { width:420px; height:280px; }
   /* The simulator fits the window: each column scrolls by itself */
   #guide-sim h2 { display:none; } #area-guides:has(#guide-sim.on) .toolbar > :is(.hint, .spacer) { display:none; } @media (max-width:1750px) { #area-guides .toolbar > :is(.hint, .spacer) { display:none; } }
@@ -637,10 +702,16 @@
   .gb.tiered { border-color:var(--tc); border-left:3px solid var(--tc); }
   /* Colour: Market, Guides and Character sit on charcoal, each page has one colour of its own (--a). Colour never comes from an item's picture: in the Market a row is green when its price is rising and red when it is falling */
   #area-market, #area-guides, #area-character { --card:#1b1b20; --a:#4fb39a; }
-  #area-market { background:radial-gradient(ellipse 60% 75% at 100% 100%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), radial-gradient(ellipse 50% 60% at 45% 0%, color-mix(in srgb, var(--a) 20%, transparent), transparent 75%), #111115; }
-  #area-character { background:radial-gradient(ellipse 60% 70% at 100% 90%, #6f5fd638, transparent 75%), radial-gradient(ellipse 55% 60% at 0% 60%, #00a88826, transparent 75%), #111115; }
-  #area-guides { background:radial-gradient(ellipse 60% 70% at 100% 100%, color-mix(in srgb, var(--a) 22%, transparent), transparent 75%), radial-gradient(ellipse 60% 55% at 30% 0%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), #111115; }
-  #area-guides:has(#guide-chance.on) { --a:var(--verdigris); } #area-guides:has(#guide-anoint.on) { --a:var(--dusk); } #area-guides:has(#guide-socket.on) { --a:var(--slate); } #area-guides:has(#guide-uniques.on) { --a:#b5527f; } #area-guides:has(#guide-craft.on) { --a:#7fae4a; } #area-guides:has(#guide-boss.on) { --a:#c25a48; } #area-guides:has(#guide-sim.on) { --a:#8a70d6; }
+  #area-market { --bg:radial-gradient(ellipse 60% 75% at 100% 100%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), radial-gradient(ellipse 50% 60% at 45% 0%, color-mix(in srgb, var(--a) 20%, transparent), transparent 75%), #111115; }
+  #area-character { --bg:radial-gradient(ellipse 60% 70% at 100% 90%, #6f5fd638, transparent 75%), radial-gradient(ellipse 55% 60% at 0% 60%, #00a88826, transparent 75%), #111115; }
+  #area-guides { --bg:radial-gradient(ellipse 60% 70% at 100% 100%, color-mix(in srgb, var(--a) 22%, transparent), transparent 75%), radial-gradient(ellipse 60% 55% at 30% 0%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), #111115; }
+  #area-guides:has(#guide-chance.on) { --a:var(--verdigris); } #area-guides:has(#guide-anoint.on) { --a:var(--dusk); } #area-guides:has(#guide-socket.on) { --a:var(--slate); } #area-guides:has(#guide-uniques.on) { --a:#b5527f; } #area-guides:has(#guide-craft.on) { --a:#7fae4a; } #area-guides:has(#guide-boss.on) { --a:#c25a48; } #area-guides:has(#guide-maps.on) { --a:#4d9ad6; } #area-guides:has(#guide-sim.on) { --a:#8a70d6; }
+  /* Loot filter: warm brown. Its one blue is the item that is open in the list on the left */
+  #area-filter { --a:#8a5a30; }
+  #area-filter #cats button.on { color:#fff; font-weight:600; background:linear-gradient(90deg, color-mix(in srgb, #3f8fa6 52%, var(--card)), color-mix(in srgb, #3f8fa6 16%, var(--card))); box-shadow:inset 3px 0 0 #7fe0f4; }
+  #area-filter #cats button.on small { color:#cfe6ee; }
+  .cathead { margin:0 0 14px; padding:14px 16px 2px; border-radius:14px; background:linear-gradient(100deg, color-mix(in srgb, var(--a) 30%, var(--card)), color-mix(in srgb, var(--a) 8%, var(--card)) 70%); }
+  .cathead .hint { color:#d0c6b8; }
   :is(#area-market, #area-guides, #area-character) > .toolbar { background:#0d0d1066; } .mlist th { background:#141418; } #area-guides .gctl { background:#141418f2; }
   #mcats button.on { background:linear-gradient(90deg, color-mix(in srgb, var(--a) 45%, var(--card)), color-mix(in srgb, var(--a) 14%, var(--card))); color:#fff; }
   .mlist tbody tr { --g:#7d7d88; } .mlist tr:has(.spark.up) { --g:var(--a); } .mlist tr:has(.spark.down) { --g:#d8443f; } .mlist td { position:relative; } .mlist td:first-child { overflow:hidden; background:linear-gradient(90deg, color-mix(in srgb, var(--g) 34%, var(--card)), color-mix(in srgb, var(--g) 17%, var(--card))); } .mlist td.pr { background:linear-gradient(90deg, color-mix(in srgb, var(--g) 17%, var(--card)), color-mix(in srgb, var(--g) 9%, var(--card))); } .mlist td.trend { background:linear-gradient(90deg, color-mix(in srgb, var(--g) 9%, var(--card)), var(--card)); }
@@ -693,7 +764,7 @@
     #game { margin-left:0; flex-wrap:wrap; }
     .view.on, .mview { flex-direction:column; } #mcats { width:auto; max-height:180px; border-right:0; border-bottom:1px solid var(--line); } .mlist td.nm { min-width:130px; }
     #cats, #area-filter #cats { width:auto; max-height:180px; border-right:0; border-bottom:1px solid var(--bronze-dim); }
-    .cards { grid-template-columns:1fr; }
+    .cards { grid-template-columns:1fr; } #area-filter .stage { height:176px; padding-top:44px; } .line:has([data-play]) input { width:64px; }
   }
   /* The website on a phone: the whole page scrolls (no boxes inside boxes), the four sections sit at the bottom under your thumb */
   @media (max-width:820px), (max-height:500px) {
@@ -721,15 +792,15 @@
     html.web #guide-sim { padding:12px 16px 24px; } html.web .cs:not(.od) { display:flex; flex-direction:column; align-items:stretch; gap:10px; } html.web .cs:not(.od) :is(.cs-r, #simOdds) { display:contents; } html.web .gd :is(.cs-r > section, #simOdds > *), html.web .cs:not(.od, .gd) .cs-it { order:-1; }
     html.web .cs:not(.od) :is(.cs-tap, .cs-put, .cs-why) { position:sticky; top:8px; bottom:calc(66px + env(safe-area-inset-bottom)); z-index:6; margin:4px 0; padding:11px 14px; border:1px solid #e0843f; border-radius:10px; background:#4a2a18; color:#fff3dc; font-size:15px; text-align:center; box-shadow:0 6px 18px #000a; } html.web .cs:not(.od) .cs-why { border-color:#ffffff26; background:#241d19; }
     html.web #dlgMenu p > button { width:100%; min-height:44px; margin:3px 0; }
-    html.web dialog.drawer { width:100vw; height:100dvh; max-height:100dvh; } html.web .srow:has(input[type=text], select) { flex-wrap:wrap; gap:10px; } html.web .srow > div:first-child:has(+ :is(input[type=text], select)) { flex:1 0 100%; } html.web .srow :is(input[type=text], select) { width:100%; min-height:42px; } html.web .dx { width:44px; height:44px; }
+    html.web #dlgSettings { width:100vw; height:100dvh; border:0; border-radius:0; } html.web .srow :is(input[type=text], select) { width:100%; min-height:42px; } html.web .dx { width:44px; height:44px; }
     html.web #toast { bottom:calc(72px + env(safe-area-inset-bottom)); max-width:92%; }
   }
   @media (prefers-reduced-motion:reduce) { #game .dot.live { animation:none; } * { transition:none !important; } }
 </style>
 </head>
 <body>
+<canvas id="embers" aria-hidden="true"></canvas>
 <header>
-  <canvas id="embers" aria-hidden="true"></canvas>
   <div class="brand">
     <img src="icon.svg" width="40" height="40" alt="">
     <div><h1>Lootsmith</h1></div>
@@ -785,26 +856,27 @@
   <div class="board">
     <section id="scene" aria-label="In-game preview">
       <div class="shead"><b>In-game preview</b><div id="game"></div>
+        <label class="ck" id="charUse" hidden title="Lootsmith switches by itself when the game log names another character: when they level up or die. Pick one here to switch now.">Filter for <select aria-label="Filter for this character"></select></label>
         <label class="ck" title="The zone the preview, and the crossed-out items in the tiers below, are shown for. Auto strictness and some rules change between the campaign and maps.">in <select id="previewAt" aria-label="Preview the filter in"></select></label>
         <span class="hint" id="sceneInfo"></span><span class="spacer"></span>
         <span class="hint"><s class="skey">Crossed out</s> = hidden</span>
         <button id="sceneToggle" aria-expanded="true" aria-controls="sceneGround">Minimise</button></div>
       <div class="sground" id="sceneGround" role="img"></div>
     </section>
-    <div class="bar"><h2 id="catTitle"></h2><span class="hint">Drag items between tiers, or click one to move it.</span><span class="spacer"></span>
+    <div class="cathead"><div class="bar"><h2 id="catTitle"></h2><span class="hint">Drag items between tiers, or click one to move it.</span><span class="spacer"></span>
       <button id="autoCat" title="Put every item in this list back to its recommended tier">↺ Reset to recommended tiers</button></div>
     <p class="hint" id="catHint" style="margin:-4px 0 10px"></p>
-    <div class="finder"><div class="top"><input type="search" id="search" placeholder="Find any item in the game…" aria-label="Find any item in the game"><span class="hint" id="findHint">Type a name, then drag an item into any tier (or click it).</span></div><div class="chips" id="results"></div></div>
+    <div class="finder"><div class="top"><input type="search" id="search" placeholder="Find any item in the game…" aria-label="Find any item in the game"><span class="hint" id="findHint">Type a name, then drag an item into any tier (or click it).</span></div><div class="chips" id="results"></div></div></div>
     <div id="tiers"></div>
   </div>
 </div>
 
 <div class="view" id="looks">
-  <div class="sect first"><h2>How each tier looks in game</h2><p>The look of every tier on the board. Start from a theme, then change any tier. Great, Good and Decent uniques wear the game's unique colour and a star on the minimap; the Uniques line on a card changes their colours.</p><div class="themes"><span id="themes"></span></div></div>
+  <div class="sect first"><div><h2>How each tier looks in game</h2><p>The look of every tier on the board. Start from a theme, then change any tier. Great, Good and Decent uniques wear the game's unique colour and a star on the minimap; the Uniques line on a card changes their colours.</p></div><div id="themes" role="group" aria-label="Themes"></div></div>
   <div class="cards" id="cards"></div>
-  <div class="sect"><h2>Plain white, blue and yellow gear</h2><p>Gear without a tier of its own. Left alone, it keeps the game's own colours.</p></div>
+  <div class="sect"><div><h2>Plain white, blue and yellow gear</h2><p>Gear without a tier of its own. Left alone, it keeps the game's own colours.</p></div></div>
   <div class="cards" id="plainCards"></div>
-  <div class="sect"><h2>Gear with sockets or quality</h2><p>For farming gear to salvage. Turned on, it shows over everything except your own items and your top bases (their look and sound stay), in every zone and on every strictness.</p></div>
+  <div class="sect"><div><h2>Gear with sockets or quality</h2><p>For farming gear to salvage. Turned on, it shows over everything except your own items and your top bases (their look and sound stay), in every zone and on every strictness.</p></div></div>
   <div class="salv">
     <label class="opt"><input type="checkbox" class="sw" id="svSock"><span><span class="sl">Socketed gear</span><small>Any weapon or armour with sockets</small></span></label>
     <label class="opt"><input type="checkbox" class="sw" id="svQual"><span><span class="sl">Quality gear</span><small>Weapons, armour, flasks and charms with at least
@@ -844,6 +916,7 @@
 <path d="M12.1 7.2l-.1 9.7M12 7.3l-3.2 3.5M12.1 7.2l3.1 3.4M8.9 13.6l3.1 3.1 3.2-3.2"/><path class="pf" d="M6.3 17.2l2.2-2.3M7.6 19.1l3-3.1"/></g></svg></i><span>Socket finder</span></button>
     <button role="tab" aria-selected="false" data-guide="uniques" aria-controls="guide-uniques" style="--a:#b5527f" title="Uniques by what they do and what they cost"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M12 9.6c3.9-.1 6.6 2.3 6.6 5.3 0 3.1-2.9 5.6-6.6 5.6-3.8.1-6.7-2.4-6.7-5.5 0-2.9 2.6-5.2 6.2-5.4"/><path class="pf" d="M7.4 13.2c.9-1.6 2.6-2.4 4.4-2.5"/>
 <path d="M12 12.2c1.6 0 2.9 1.2 2.9 2.7s-1.3 2.7-2.9 2.7-2.9-1.2-2.9-2.7c0-1.4 1.2-2.6 2.7-2.7"/><path d="M9.4 9.9L8.2 6.6l2.1-2.9h3.4l2.1 2.9-1.2 3.3"/><path class="pf" d="M10.3 3.8L12 6.5l1.7-2.7M8.3 6.6h7.4"/></g></svg></i><span>Budget uniques</span></button>
+    <button role="tab" aria-selected="false" data-guide="maps" aria-controls="guide-maps" style="--a:#4d9ad6" title="Breaches, Expeditions, Vaal Beacons and the rest: how to play each one and what it gives"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M3.600 6.300l5.300-2.200 6.200 2.300 5.300-2.200v13.600l-5.300 2.200-6.200-2.300-5.300 2.200z"/><path class="pf" d="M8.900 4.300v13.300M15.100 6.500v13.300"/><path d="M11 10.200l2.200 2.300M13.300 10.100l-2.400 2.400"/></g></svg></i><span>Map content</span></button>
     <button role="tab" aria-selected="false" data-guide="boss" aria-controls="guide-boss" style="--a:#c25a48" title="Where each boss is, what it drops and what the drops sell for"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M12 3.600c4.400 0 7.400 2.900 7.400 6.900 0 2.500-1 4-2.700 5.100l-.2 3.200c0 .9-.6 1.500-1.500 1.500H9c-.9 0-1.500-.6-1.500-1.500l-.2-3.200c-1.700-1.100-2.700-2.600-2.700-5.100 0-4 3-6.900 7.400-6.900z"/><path d="M8.200 11.300c.1-1.200 2.600-1.200 2.700.1 0 1.400-2.700 1.500-2.700-.1zM13.100 11.400c.1-1.300 2.600-1.300 2.700-.1 0 1.600-2.700 1.500-2.700.1z"/><path class="pf" d="M12 13.700l-.8 1.500h1.600zM10.300 17.400v2.500M13.700 17.400v2.500M12 17.300v2.700"/></g></svg></i><span>Bosses</span></button>
     <button role="tab" aria-selected="false" data-guide="craft" aria-controls="guide-craft" style="--a:#7fae4a" title="Every crafting currency: what it does and what it costs"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M6.2 4.3l8.6-.1c.6 0 1 .5 1 1.1l-.1 2.6c0 .6-.4 1-1 1l-8.5.1c-.6 0-1-.5-1-1.1V5.3c0-.6.4-1 1-1z"/><path class="pf" d="M6.9 5.3l7.6-.1"/>
 <path d="M10.2 8.9l.1 11.2M12.1 8.8l-.1 11.3M10.3 20.1c.6.4 1.2.4 1.8 0"/><path d="M15.8 5.6l2.6-.6c.8-.1 1.3.3 1.3 1.1v.9c0 .8-.5 1.2-1.3 1.1l-2.6-.5"/><path class="pf" d="M7.2 7.4l1.8-.1M11.3 11.6l.6 0"/></g></svg></i><span>Crafting</span></button>
@@ -940,6 +1013,11 @@
     </div>
     <div id="uBody"></div>
   </div>
+  <div class="guide" id="guide-maps" role="tabpanel" aria-label="Map content guide">
+    <h2>Map content</h2>
+    <p class="hint gintro">What you find in maps, how to play each one and what you get for it.</p>
+    <div class="mc"><nav class="mnav" id="mNav" aria-label="Map content"></nav><article class="mpage" id="mBody"></article></div>
+  </div>
   <div class="guide" id="guide-boss" role="tabpanel" aria-label="Boss guide">
     <h2>Bosses</h2>
     <p class="hint gintro">Where each boss is, what it drops, how rare each drop is and what it sells for today. The chances are what players counted, most of them before version 1.0.</p>
@@ -982,71 +1060,85 @@
 
 <div id="pop" role="dialog" aria-label="Move item"><div class="t"></div><div class="lk" hidden></div><div class="row"></div><div class="rar" hidden></div></div>
 <div id="tip" aria-hidden="true"></div>
+<div id="subtip"></div>
 <div id="kwtip" role="tooltip"></div>
 
-<dialog id="dlgSettings" class="drawer" aria-labelledby="setTitle">
+<dialog id="dlgSettings" aria-labelledby="setTitle">
   <div class="dhead"><h3 id="setTitle">Settings</h3><button class="dx" onclick="dlgSettings.close()" aria-label="Close settings">✕</button></div>
-  <div class="dbody">
-    <h4 class="grp">Display</h4>
-    <label class="srow"><div><span class="sl">Language · Язык · Idioma</span><p>Russian and Spanish are in beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app" target="_blank" rel="noopener">hello@lootsmith.app</a>.</p></div>
-      <select id="setLang" translate="no" aria-label="Language"><option value="en">English</option><option value="ru">Русский (бета)</option><option value="es">Español (beta)</option></select></label>
-    <div class="srow col" data-desk><div><span class="sl">Display size</span><p>Text, pictures and the in-game price check. Go bigger on 4K screens.</p></div>
-      <div class="seg" id="setZoom" role="group" aria-label="Display size"></div></div>
-    <label class="srow"><div><span class="sl">Ember animation</span><p>The drifting embers in the title bar. They already pause while you play.</p></div>
-      <input type="checkbox" class="sw" id="setEmbers"></label>
+  <div class="shelp"><div><span class="sl">How to use Lootsmith</span><p>A short illustrated guide to every part of the app.</p></div><button id="openHelp">Open the guide</button></div>
+  <div class="sbody">
+    <nav class="snav" aria-label="Settings">
+      <button data-spage="keys" data-desk>Keys</button>
+      <button data-spage="onoff">On and off</button>
+      <button data-spage="general">General</button>
+      <button data-spage="about">About Lootsmith</button>
+    </nav>
+    <div class="smain">
+      <p class="smsg" id="hotkeyMsg" role="status" data-desk></p>
 
-    <div data-desk>
-    <h4 class="grp">Price check and gear check</h4>
-    <div class="srow"><div><span class="sl">Price check key</span><p>Hover an item in game and press this key to see live trade prices.</p></div>
-      <kbd id="setHotkey"></kbd></div>
-    <div class="sacts"><button id="changeHotkey">Change key</button><button id="resetHotkey">Reset to Ctrl+D</button></div>
-    <div class="srow"><div><span class="sl">Gear check key</span><p>Hover an item in game and press this key to see how good it is for you and what it can still roll.</p></div>
-      <kbd id="setGearHotkey"></kbd></div>
-    <div class="sacts"><button id="changeGearHotkey">Change key</button><button id="resetGearHotkey">Reset</button></div>
-    <div class="srow"><div><span class="sl">My gear key</span><p>Hover something you’re wearing and press this key to save it, so new items can be compared with it.</p></div>
-      <kbd id="setMineHotkey"></kbd></div>
-    <div class="sacts"><button id="changeMineHotkey">Change key</button><button id="resetMineHotkey">Reset</button></div>
-    <label class="srow"><div><span class="sl">Look for similar items</span><p>When only a few sellers match, search once or twice more for items that miss one line, and show their price too. Off saves searches: a button in the price check still does it when you want.</p></div>
-      <input type="checkbox" class="sw" id="setSimilar"></label>
-    <div class="srow"><div><span class="sl">Pop-up place</span><p>Drag the pop-up by its title and it opens there from then on. Reset lets Lootsmith pick the side away from your mouse again.</p></div></div>
-    <div class="sacts"><button id="resetPlace">Reset</button></div>
-    <p class="hint smsg" id="hotkeyMsg"></p>
-    <details id="pcLogBox"><summary>Recent price checks</summary><pre id="pcLog" class="hint" style="white-space:pre-wrap;margin:6px 0 0;font:12.5px/1.5 var(--text)"></pre></details>
+      <section id="set-keys" data-desk hidden>
+        <p class="sintro">In the game, hover an item and press one of these keys.</p>
+        <div class="srow"><div><span class="sl">Price check</span><p>Shows what the item sells for right now.</p></div>
+          <kbd id="setHotkey"></kbd><button id="changeHotkey">Change</button><button id="resetHotkey" class="quiet">Reset</button></div>
+        <div class="srow"><div><span class="sl">Gear check</span><p>Shows how good it is for you and what it can still roll.</p></div>
+          <kbd id="setGearHotkey"></kbd><button id="changeGearHotkey">Change</button><button id="resetGearHotkey" class="quiet">Reset</button></div>
+        <div class="srow"><div><span class="sl">My gear</span><p>Saves something you’re wearing, so new items can be compared with it.</p></div>
+          <kbd id="setMineHotkey"></kbd><button id="changeMineHotkey">Change</button><button id="resetMineHotkey" class="quiet">Reset</button></div>
+        <div class="srow"><div><span class="sl">Pop-up place</span><p>Drag the pop-up by its title and it opens there from then on. Reset lets Lootsmith pick the side away from your mouse again.</p></div>
+          <button id="resetPlace" class="quiet">Reset</button></div>
+      </section>
 
-    <h4 class="grp">In game</h4>
-    <label class="srow"><div><span class="sl">AFK screen</span><p>When the game marks you AFK, show your session so far and a tip. Move the mouse to close it.</p></div>
-      <input type="checkbox" class="sw" id="setAfk"></label>
-    <label class="srow"><div><span class="sl">Key sound</span><p>A soft knock when you press a Lootsmith key in game, so you know it was heard.</p></div>
-      <input type="checkbox" class="sw" id="setKeySound"></label>
+      <section id="set-onoff" hidden>
+        <label class="srow" data-desk><div><span class="sl">Look for similar items</span>
+          <div class="oo"><i>On</i><div>If only a few sellers match, it searches again for items that miss one line, and shows their price too.</div></div>
+          <div class="oo off"><i>Off</i><div>It searches once. A button in the price check still looks for similar items when you want.</div></div></div>
+          <input type="checkbox" class="sw" id="setSimilar" aria-label="Look for similar items"></label>
+        <label class="srow" data-desk><div><span class="sl">A filter for each character</span>
+          <div class="oo"><i>On</i><div>Each character keeps its own strictness and tier moves. Lootsmith switches when another one levels up or dies, or when you pick it above your filter.</div></div>
+          <div class="oo off"><i>Off</i><div>All your characters share one filter.</div></div></div>
+          <input type="checkbox" class="sw" id="setPerChar" aria-label="A filter for each character"></label>
+        <label class="srow" data-desk><div><span class="sl">AFK screen</span>
+          <div class="oo"><i>On</i><div>When the game marks you AFK, you see your session so far and a tip. Move the mouse to close it.</div></div>
+          <div class="oo off"><i>Off</i><div>Nothing appears while you’re AFK.</div></div></div>
+          <input type="checkbox" class="sw" id="setAfk" aria-label="AFK screen"></label>
+        <label class="srow" data-desk><div><span class="sl">Key sound</span>
+          <div class="oo"><i>On</i><div>A soft knock tells you Lootsmith heard your key.</div></div>
+          <div class="oo off"><i>Off</i><div>Your keys work without a sound.</div></div></div>
+          <input type="checkbox" class="sw" id="setKeySound" aria-label="Key sound"></label>
+        <label class="srow" id="autoUpdRow" hidden><div><span class="sl">Install updates by itself</span>
+          <div class="oo"><i>On</i><div>An update found at start installs straight away. One found later asks first.</div></div>
+          <div class="oo off"><i>Off</i><div>Lootsmith only tells you. Nothing downloads until you press Update now.</div></div></div>
+          <input type="checkbox" class="sw" id="setAutoUpd" aria-label="Install updates by itself"></label>
+        <label class="srow"><div><span class="sl">Ember animation</span>
+          <div class="oo"><i>On</i><div>Embers drift up behind every page. They pause while you play.</div></div>
+          <div class="oo off"><i>Off</i><div>The title bar stays still.</div></div></div>
+          <input type="checkbox" class="sw" id="setEmbers" aria-label="Ember animation"></label>
+      </section>
+
+      <section id="set-general" hidden>
+        <label class="srow"><div><span class="sl">Language · Язык · Idioma</span><p>Russian and Spanish are in beta. Found a translation mistake? Write to <a href="mailto:hello@lootsmith.app" target="_blank" rel="noopener">hello@lootsmith.app</a>.</p></div>
+          <select id="setLang" translate="no" aria-label="Language"><option value="en">English</option><option value="ru">Русский (бета)</option><option value="es">Español (beta)</option></select></label>
+        <div class="srow" data-desk><div><span class="sl">League</span><p>Used for prices, the market and price checks. Follows the current league unless you pick one.</p><p class="smsg" id="leagueMsg"></p></div>
+          <select id="setLeague" aria-label="League"></select></div>
+        <div class="srow"><div><span class="sl">Personal tier name</span><p>Renames the P tier, e.g. "Hunting". Only the label changes.</p></div>
+          <input type="text" id="setPName" maxlength="24" placeholder="Personal" aria-label="Personal tier name"></div>
+        <div class="srow col" data-desk><div><span class="sl">Display size</span><p>Text, pictures and the in-game price check. Go bigger on 4K screens.</p></div>
+          <div class="seg" id="setZoom" role="group" aria-label="Display size"></div></div>
+      </section>
+
+      <section id="set-about" hidden>
+        <div class="srow" id="updBox" hidden><div><span class="sl" id="updVer"></span><p id="updMsg" role="status"></p></div>
+          <button id="updInstall" class="go" hidden>Update now</button><button id="updCheck">Check now</button></div>
+        <div data-desk>
+        <details><summary>What Lootsmith reads</summary>
+          <p><b>The game’s log</b>, a text file on your PC: your level, class, zones and play time. It stays on your PC.</p>
+          <p><b>The date on the game’s files</b>, to notice a game update. Lootsmith doesn’t open or change them. To find the game, it looks at Windows’ list of installed programs and Steam’s library folders.</p>
+          <p><b>The item under your mouse</b>, only when you press a Lootsmith key. What you copied before is cleared, even if there’s no item there; then the game copies the item and Lootsmith reads it once. A price check on gear searches the trade site for its modifiers.</p></details>
+        <details id="pcLogBox"><summary>Recent price checks</summary><pre id="pcLog"></pre></details>
+        </div>
+        <p class="sfine">This product isn’t affiliated with or endorsed by Grinding Gear Games in any way. <a href="https://lootsmith.app/policy.html" target="_blank" rel="noopener">Privacy</a>, <a href="https://lootsmith.app/LICENSE.txt" target="_blank" rel="noopener">licence</a> and <a href="https://lootsmith.app/THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">credits</a>.</p>
+      </section>
     </div>
-
-    <h4 class="grp">Loot filter and prices</h4>
-    <label class="srow" data-desk><div><span class="sl">A filter for each character</span><p>Each character keeps its own strictness and tier moves. Lootsmith switches when you log in to another one. Looks stay the same for all.</p></div>
-      <input type="checkbox" class="sw" id="setPerChar"></label>
-    <div class="srow"><div><span class="sl">Personal tier name</span><p>Renames the P tier, e.g. "Hunting". Only the label changes.</p></div>
-      <input type="text" id="setPName" maxlength="24" placeholder="Personal" aria-label="Personal tier name"></div>
-    <div class="srow" data-desk><div><span class="sl">League</span><p>Used for prices, the market and price checks. Follows the current league unless you pick one.</p></div>
-      <select id="setLeague" aria-label="League"></select></div>
-    <p class="hint smsg" id="leagueMsg"></p>
-
-    <h4 class="grp">Help</h4>
-    <div class="srow"><div><span class="sl">How to use Lootsmith</span><p>A short illustrated guide to every part of the app.</p></div>
-      <button id="openHelp">Open the guide</button></div>
-    <div id="updBox" hidden>
-      <div class="srow"><div><span class="sl">Updates</span><p>Lootsmith looks for a new version at start and every few hours.</p></div>
-        <button id="updCheck">Check now</button></div>
-      <label class="srow"><div><span class="sl">Install updates by itself</span><p>On: an update found at start installs straight away, and one found later asks first. Off: Lootsmith only tells you, and nothing downloads until you press Update now.</p></div>
-        <input type="checkbox" class="sw" id="setAutoUpd"></label>
-      <div class="sacts"><span id="updVer" class="hint"></span><button id="updInstall" hidden>Update now</button></div>
-      <p class="hint smsg" id="updMsg"></p>
-    </div>
-    <div data-desk>
-    <h4 class="grp">What Lootsmith reads</h4>
-    <p class="hint"><b>The game’s log</b>, a text file on your PC: your level, class, zones and play time. It stays on your PC.</p>
-    <p class="hint"><b>The date on the game’s files</b>, to notice a game update. Lootsmith doesn’t open or change them. To find the game, it looks at Windows’ list of installed programs and Steam’s library folders.</p>
-    <p class="hint"><b>The item under your mouse</b>, only when you press a Lootsmith key. What you copied before is cleared, even if there’s no item there; then the game copies the item and Lootsmith reads it once. A price check on gear searches the trade site for its modifiers.</p>
-    </div>
-    <p class="hint">This product isn’t affiliated with or endorsed by Grinding Gear Games in any way. <a href="https://lootsmith.app/policy.html" target="_blank" rel="noopener">Privacy</a>, <a href="https://lootsmith.app/LICENSE.txt" target="_blank" rel="noopener">licence</a> and <a href="https://lootsmith.app/THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">credits</a>.</p>
   </div>
 </dialog>
 
@@ -1139,6 +1231,7 @@
 <script src="core.js"></script>
 <script src="craft.js"></script>
 <script src="boss-data.js"></script>
+<script src="map-data.js"></script>
 <script src="help.js"></script>
 <script src="pc-ui.js"></script>
 <script>if (!document.querySelector('meta[name="lootsmith-token"]') && window.LOOTSMITH_WEB) PC.check = box => { box.innerHTML = '<p class="hint" style="margin:8px 0">Live listings from the trade site need the desktop app. <a href="../#download">Get Lootsmith for Windows</a>, it\'s free.</p>'; };</script>
@@ -1246,10 +1339,22 @@ $('#catlist').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b)
 $('#search').oninput = () => renderResults();
 
 function chip(it) {
-  const t = tierOf(it), gone = t !== 'H' && hiddenNow(it);
+  const t = tierOf(it), gone = t !== 'H' && hiddenNow(it), still = A()[it.key] && Core.stillShows(profile, it);
   const pic = it.icon ? `<img src="${esc(it.icon)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'glyph',textContent:'✦'}))">` : `<span class="glyph">${it.glyph || '✦'}</span>`;
   return `<span class="chip ${t === 'H' || gone ? 'hidden-chip' : ''} ${A()[it.key] ? 'moved' : ''}" draggable="true" tabindex="0" role="button" data-key="${esc(it.key)}" style="${gone ? '' : chipStyle(t, lookOf(t, isUnique(it)))}"
-    title="${esc(it.name)}${it.ex != null ? ' — ' + price(it.ex) : ''}${it.source ? ' — ' + esc(it.source) : ''}${it.kind === 'chance' ? ' — worth an Orb of Chance' : ''}${it.kind === 'uname' ? ' — ' + esc(uniqueNote(it)) : ''}${gone ? ' — hidden by your strictness in ' + PREVIEWS[$('#previewAt').value] : ''}${A()[it.key] ? ' (moved by you)' : ''}">${pic}${esc(it.name)}${it.ex != null ? ` <span class="px">${priceHtml(it.ex)}</span>` : ''}</span>`;
+    title="${esc(it.name)}${it.ex != null ? ' — ' + price(it.ex) : ''}${it.kind === 'uname' ? ' — ' + esc(uniqueNote(it)) : ''}${chipNotes(it).map(([x]) => ' — ' + esc(x)).join('')}">${pic}${esc(it.name)}${it.ex != null ? ` <span class="px">${priceHtml(it.ex)}</span>` : ''}${still ? '<span class="sl">still shows</span>' : ''}</span>`;
+}
+// What the item's card says about where it is on your board: [text, warning: 1 still shows, 2 hidden]. "league tier …" is our own bookkeeping.
+function chipNotes(it) {
+  const t = tierOf(it), still = A()[it.key] && Core.stillShows(profile, it);
+  return [it.source && it.kind !== 'chance' && !/^league tier/.test(it.source) && [it.source], still && [stillText(it, still), 1], t !== 'H' && hiddenNow(it) && ['hidden by your strictness in ' + PREVIEWS[$('#previewAt').value], 2], A()[it.key] && ['moved by you']].filter(Boolean);
+}
+// Moved down or hidden, but the filter can't fully do it: say so in the chip, its card and a message
+function stillText(it, s) {
+  const as = Core.tierName(profile, s.tier);
+  return s.why === 'own' ? `Still shows as ${as}, because you added ${s.name} there by name. Take it out of ${as} to hide it`
+    : s.why === 'salvage' ? 'Pieces with sockets or quality still show, because Gear to salvage is on in Style your loot'
+    : `Still shows as ${as}, because a loot filter only sees the base and ${s.base} is also the base of ${s.name}`;
 }
 // Filters can only pick out a unique by its base type, so uniques sharing a base move together.
 function uniqueNote(it) {
@@ -1338,6 +1443,7 @@ function move(key, t) {
   const it = byKey[key]; if (!it) return;
   if (t === it.auto) delete A()[key]; else A()[key] = t;
   save(); renderBoard();
+  const still = t !== it.auto && Core.stillShows(profile, it); if (still) toast(`${it.name}: ${stillText(it, still)}.`, 9000);
 }
 $('#autoCat').onclick = () => { for (const i of catItems()) delete A()[i.key]; save(); renderBoard(); toast(`${cat}: back to recommended tiers.`); };
 
@@ -1405,8 +1511,8 @@ function closeKw() { const b = $('#kwtip'), was = b.classList.contains('pinned')
 $('#kwtip').addEventListener('click', e => { if (e.target.closest('.x')) closeKw(); });
 // The item card follows the mouse; Shift pins the open one so the mouse can go over it. × or Esc closes a pinned card.
 let tipPinned = false;
-function pinTip() { const t = $('#tip'); if (tipPinned || t.style.display !== 'block') return; tipPinned = true; clearTimeout(tipTimer); t.classList.add('pinned'); t.setAttribute('aria-hidden', 'false'); t.querySelector('.x')?.focus({ preventScroll: true }); }
-function closeTip() { tipPinned = false; const t = $('#tip'); t.classList.remove('pinned'); t.setAttribute('aria-hidden', 'true'); closeKw(); hideTip(); }
+function pinTip() { const t = $('#tip'); if (tipPinned || t.style.display !== 'block') return; tipPinned = true; clearTimeout(tipTimer); t.classList.add('pinned'); t.setAttribute('aria-hidden', 'false'); t.querySelectorAll('[data-sub]').forEach(x => { x.tabIndex = 0; }); t.querySelector('.x')?.focus({ preventScroll: true }); }
+function closeTip() { tipPinned = false; showSub(); const t = $('#tip'); t.classList.remove('pinned'); t.setAttribute('aria-hidden', 'true'); closeKw(); hideTip(); }
 addEventListener('keydown', e => { if (e.key === 'Shift' && !e.repeat && !e.target.closest?.('input, textarea')) pinKw() || pinTip(); else if (e.key === 'Escape' && !closeKw() && tipPinned) closeTip(); });
 const FEW = 'Few people traded this in the last 24 hours, so the price is a rough guide.';
 const RC = { currency: '#aa9e82', gem: '#1ba29b', unique: '#af6025', normal: '#c8c8c8' };
@@ -1423,11 +1529,16 @@ async function showTip(c) {
   const it = gm ? { key: 'guide:' + gm, name: gm, base: gm, ex: c.dataset.ex ? +c.dataset.ex : null, icon: c.dataset.icon, guide: true } : gu ? { key: 'guide:' + gu, name: gu, base: c.dataset.base, kind: 'uname', ex: c.dataset.ex ? +c.dataset.ex : null, guide: true }
     : gb ? { key: 'guide:' + gb, name: gb, base: gb, guide: true } : n != null ? { key: 'name:' + n, name: n, base: n } : byKey[c.dataset.key];
   if (!it || it.key.startsWith('r:')) return;
-  const base = it.kind === 'uname' ? it.base : it.base || it.name, all = await itemInfo(), inf = all[base];
+  const all = await itemInfo();
   if (tipPinned || !c.matches(':hover') || (!it.guide && $('#pop').style.display === 'block')) return;
+  fillTip($('#tip'), it, all, c.dataset); $('#tip').style.display = 'block'; tipOwner = c; placeTip(c);
+}
+// Writes an item's card into tip. d: what the hovered element says about it. small: a card opened from a name on another card, without the keys.
+function fillTip(tip, it, all, d, small) {
+  const base = it.kind === 'uname' ? it.base : it.base || it.name, inf = all[base];
   const uq = it.kind === 'uname', u = uq ? uniqueCard(uniqueText(it.name), all.__uniques?.[it.name]) : null,
      gem = /Gem/.test((inf?.c || '') + base), rc = uq ? RC.unique : gem ? RC.gem : inf?.stack ? RC.currency : RC.normal;
-  const secs = [], tip = $('#tip');
+  const secs = [];
   // A unique's own lines can change its base values (e.g. "increased Energy Shield"), so those base values are left out rather than shown wrong.
   const own = re => !(u?.mods || []).some(t => re.test(t)), prop = (label, v, re) => v != null && own(re) && `<div>${label}: <b>${esc(v)}</b></div>`;
   const props = [inf?.c && `<div>${esc(inf.c)}</div>`, inf?.tags && `<div class="tg">${esc(inf.tags)}</div>`, inf?.stack && `<div>Stack Size: <b>${esc(inf.stack)}</b></div>`,
@@ -1452,18 +1563,37 @@ async function showTip(c) {
   if (inf?.desc) secs.push(`<div class="desc">${kwHtml(it.gemLevel ? inf.desc.replace('#', it.gemLevel) : inf.desc.replace(/ or [^.]*#/, ''))}</div>`);
   const fl = u?.flavour || inf?.fl; if (fl) secs.push(`<div class="fl">${esc(fl)}</div>`);
   if (inf?.use) secs.push(`<div class="use">${esc(inf.use)}</div>`);
-  // The chip's own hover text (pc-ui.js moves it to data-t) goes into the card.
-  const notes = (c.dataset.t || '').slice(it.name.length).split(/\s+—\s+|^[\s,]+/).map(x => x.trim()).filter(Boolean);
-  const priceNote = it.guide ? (it.ex != null ? price(it.ex) : null) : it.ex != null && notes[0] === price(it.ex) ? notes.shift() : null;
+  // Notes: a board item's own; for the rest the hover text (pc-ui.js moves it to data-t).
+  const notes = byKey[it.key] ? chipNotes(it) : (d.t || '').slice(it.name.length).split(/\s+—\s+|^[\s,]+/).map(x => [x.trim()]).filter(([x]) => x);
+  const about = it.few || d.few != null, row = (n, lvl, ex) => `<div class="ur"><span data-sub="${esc(n)}" data-base="${esc(base)}"${ex != null ? ` data-ex="${ex}"` : ''}>${esc(n)}</span>${lvl ? `<i>ilvl ${lvl}+</i>` : ''}<span class="px">${ex != null ? priceHtml(ex) : '—'}</span></div>`;
+  const into = !uq && all.__uniques && Core.chanceList(all.__uniques, window.LOOT_DB.uniques)[base];
+  const mates = it.baseItems ? [...new Map(it.baseItems.flatMap(b => b.members).filter(m => m.name !== it.name).map(m => [m.name, m])).values()].sort((p, q) => (q.ex ?? -1) - (p.ex ?? -1)) : [];
+  const boxes = (into ? `<div class="bx"><b>A white one can chance into</b>${into.map(x => row(x.n, x.dl, x.ex)).join('')}</div>` : '') +
+    (mates.length ? `<div class="bx"><b>Shares its base with</b>${mates.slice(0, 5).map(m => row(m.name, 0, m.ex)).join('')}${mates.length > 5 ? `<div>and ${mates.length - 5} more</div>` : ''}${notes.some(([, warn]) => warn === 1) ? '' : '<div class="why">A loot filter only sees the base, so they all show at the best of their tiers.</div>'}</div>` : '') +
+    notes.map(([x, warn]) => `<div class="bx${warn ? ' warn' : ''}">${esc(x.charAt(0).toUpperCase() + x.slice(1))}.</div>`).join('');
   tip.style.setProperty('--rc', rc);
   // The item's picture: a unique's own art (market data), else the item's or base's art. 34px per inventory cell, like the game's grid.
   const pic = (uq && (window.LOOT_DB.uniques || []).find(x => x.name === it.name && x.icon)?.icon) || it.icon || db.artOf(base);
-  const cell = 34, pw = (inf?.w || 1) * cell, ph = (inf?.h || 1) * cell;
-  tip.innerHTML = `<div class="hd">${esc(it.name)}${uq ? `<small>${esc(it.base)}</small>` : ''}</div>` +
-    (pic ? `<div class="pic"><img src="${esc(pic)}" alt="" style="width:${pw}px;height:${ph}px" onerror="this.parentNode.remove()"></div>` : '') + `${secs.map(x => `<div class="sec">${x}</div>`).join('')}
-    <div class="ft">${priceNote ? `<div class="p">${it.few || c.dataset.few != null ? 'About ' : ''}${esc(priceNote)}</div>${it.few || c.dataset.few != null ? `<div>${FEW}</div>` : ''}` : ''}${notes.map(x => `<div>${esc(x.charAt(0).toUpperCase() + x.slice(1))}.</div>`).join('')}<div>${c.dataset.foot || (it.guide ? (it.kind === 'uname' ? 'Click to open its wiki page.' : 'Use an Orb of Chance on a white one.') : 'Click to move it or open its wiki page.')}</div><div class="kwh">Press Shift to keep this card open.</div></div><button class="x" type="button" aria-label="Close this card" title="Close (Esc)">×</button>`;
-  tip.style.display = 'block'; tipOwner = c; placeTip(c);
+  const bases = it.bases || [it.base], cell = 34, pw = (inf?.w || 1) * cell, ph = (inf?.h || 1) * cell;
+  tip.innerHTML = `<div class="hd">${esc(it.name)}</div>` +
+    (pic ? `<div class="pic"><img src="${esc(pic)}" alt="" style="width:${pw}px;height:${ph}px" onerror="this.parentNode.remove()"></div>` : '') +
+    (uq ? `<div class="bx base"><b>${bases.length > 1 ? 'Bases' : 'Base'}</b><div>${bases.map(b => `<span data-sub="${esc(b)}">${esc(b)}</span>`).join('')}</div>${db.artOf(base) ? `<img src="${esc(db.artOf(base))}" alt="" onerror="this.remove()">` : ''}</div>` : '') + `${secs.map(x => `<div class="sec">${x}</div>`).join('')}
+    ${it.ex != null ? `<div class="pr"><b>${about ? 'About ' : ''}${esc(price(it.ex))}</b>${about ? `<div>${FEW}</div>` : ''}</div>` : ''}${boxes}` + (small ? '' : `<div class="ft"><div>${d.foot || (it.guide ? (it.kind === 'uname' ? 'Click to open its wiki page.' : 'Use an Orb of Chance on a white one.') : 'Click to move it or open its wiki page.')}</div><div class="kwh">${uq || into ? 'Press Shift to keep this card open, then hover a name on it.' : 'Press Shift to keep this card open.'}</div></div><button class="x" type="button" aria-label="Close this card" title="Close (Esc)">×</button>`);
 }
+// On a card kept open with Shift, a base or a unique's name opens its own card beside it.
+async function showSub(el) {
+  const box = $('#subtip'); if (!el || !tipPinned) { box.style.display = 'none'; return; }
+  const all = await itemInfo(); if (!tipPinned || !el.isConnected) return;
+  const n = el.dataset.sub, b = el.dataset.base; // a unique's name comes with its base
+  fillTip(box, b ? db.all.find(i => i.kind === 'uname' && i.name === n) || { key: 'guide:' + n, name: n, base: b, kind: 'uname', ex: el.dataset.ex ? +el.dataset.ex : null, guide: true } : { key: 'guide:' + n, name: n, base: n, guide: true }, all, {}, true);
+  box.style.display = 'block';
+  const t = $('#tip').getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+  box.style.left = Math.max(8, t.right + w + 14 < innerWidth ? t.right + 6 : t.left - w - 6) + 'px';
+  box.style.top = Math.max(8, Math.min(innerHeight - h - 8, el.getBoundingClientRect().top - 40)) + 'px';
+}
+$('#tip').addEventListener('mouseover', e => showSub(e.target.closest('[data-sub]')));
+$('#tip').addEventListener('focusin', e => showSub(e.target.closest('[data-sub]')));
+$('#tip').addEventListener('mouseleave', () => showSub());
 // A redraw can take the item away from under the mouse, and then no mouseout comes.
 let tipOwner = null;
 document.addEventListener('mouseover', () => { if (tipOwner && !tipPinned && !tipOwner.matches(':hover')) { tipOwner = null; $('#tip').style.display = 'none'; } });
@@ -1496,8 +1626,10 @@ $('#gBody').addEventListener('mouseout', e => { const c = e.target.closest('[dat
 // Market: hovering an item's picture opens its card.
 $('#mbody').addEventListener('mouseover', e => { const c = e.target.closest('img[data-tipu],img[data-tipm]'); if (!c) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
 $('#mbody').addEventListener('mouseout', e => { if (e.target.closest('img[data-tipu],img[data-tipm]')) hideTip(); });
-$('#bBody').addEventListener('mouseover', e => { const c = e.target.closest('tr[data-tipu],tr[data-tipm],a[data-boss]'); if (!c || c.contains(e.relatedTarget)) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
-$('#bBody').addEventListener('mouseout', e => { const c = e.target.closest('tr[data-tipu],tr[data-tipm],a[data-boss]'); if (c && !c.contains(e.relatedTarget)) hideTip(); });
+for (const box of [$('#bBody'), $('#mBody')]) {
+  box.addEventListener('mouseover', e => { const c = e.target.closest('tr[data-tipu],tr[data-tipm],a[data-boss]'); if (!c || c.contains(e.relatedTarget)) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
+  box.addEventListener('mouseout', e => { const c = e.target.closest('tr[data-tipu],tr[data-tipm],a[data-boss]'); if (c && !c.contains(e.relatedTarget)) hideTip(); });
+}
 BOARD.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { e.stopPropagation(); openPop(c); } });
 BOARD.addEventListener('keydown', e => { if (e.target.closest('button, a')) return; const c = e.target.closest('.chip'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPop(c); } });
 // an added item's menu reopens after a tier is picked, for the rarity choice below it
@@ -1520,12 +1652,12 @@ function sampleFor(t) { if (t === 'X') return 'Superior Broadsword'; const it = 
 
 function stageHtml(t) {
   const s = profile.styles[t], uq = 'SABC'.includes(t) && db.all.find(i => i.kind === 'uname' && tierOf(i) === t); // uniques have their own colours in these tiers
-  return (s.beam ? `<div class="beam" style="background:linear-gradient(transparent, ${BEAM[s.beam.color]})"></div>` : '') + `<span class="tag">${esc(Core.tierLetter(profile, t))}<span>${Core.tierName(profile, t)}</span></span>` +
+  return (s.beam ? `<div class="beam" style="background:linear-gradient(transparent, ${BEAM[s.beam.color]})"></div>` : '') + `<span class="tag"><span class="tletter label" style="${labelStyle(t, 0.9)}">${esc(Core.tierLetter(profile, t))}</span>${Core.tierName(profile, t)}</span>` +
     `<span class="label" style="${labelStyle(t, 1.25)}">${esc(sampleFor(t))}</span>` + (uq ? `<span class="label" title="How a unique of this tier looks" style="${labelStyle(t, 1.25, Core.uniqueStyle(profile, t))}">${esc(uq.name)}</span>` : '') + (s.icon ? `<div class="mini" title="Minimap icon">${shapeSvg(s.icon.shape, s.icon.color, [28, 20, 14][s.icon.size])}</div>` : '');
 }
 function renderLooks() {
   renderPlain();
-  $('#themes').innerHTML = Object.keys(Core.THEMES).map(n => `<button data-theme="${n}">${n}</button>`).join(' ');
+  $('#themes').innerHTML = Object.keys(Core.THEMES).map(n => `<button data-theme="${n}"><i aria-hidden="true">${['S', 'A', 'B', 'C'].map(t => `<b style="${labelStyle(t, 1, Core.THEMES[n][t])}">${t}</b>`).join('')}</i><span>${n}</span></button>`).join('');
   $('#cards').innerHTML = Core.STYLED.filter(t => t !== 'X').map(cardHtml).join('');
   $('#salvageCards').innerHTML = cardHtml('X');
   const sv = profile.salvage; $('#svSock').checked = sv.sockets; $('#svQual').checked = !!sv.quality; $('#svMin').value = sv.quality || 1;
@@ -1536,7 +1668,7 @@ const colourInputs = (s, who = '') => `<label class="ck">Text <input type="color
 function cardHtml(t) {
   {
     const s = profile.styles[t], def = sndValue(Core.THEMES.Classic[t].sound), mark = (v, n) => v === def ? n + ' (default)' : n;
-    return `<div class="card" data-t="${t}"><div class="stage">${stageHtml(t)}</div><div class="ctrls">
+    return `<div class="card" data-t="${t}" style="--tc:${tierAccent(t)}"><div class="stage">${stageHtml(t)}</div><div class="ctrls">
       <span>Colours</span><div class="line">${colourInputs(s)}</div>
       ${'SABC'.includes(t) ? `<span>Uniques <button data-uqreset ${s.uq ? '' : 'hidden'} title="Reset: put this tier's uniques back to their default colours" aria-label="Reset unique colours">↺</button></span><div class="line" data-uq>${colourInputs(Core.uniqueStyle(profile, t), 'Unique ')}</div>` : ''}
       <span>Size</span><div class="line"><input type="range" min="18" max="45" data-k="font" value="${s.font}" aria-label="Text size"><span>${s.font}</span></div>
@@ -1573,7 +1705,7 @@ const onCardInput = e => {
   else if (k === 'shape') s.icon.shape = el.value;
   else if (k === 'size') s.icon.size = +el.value;
   save();
-  if (redraw) renderLooks(); else el.closest('.card').querySelector('.stage').innerHTML = stageHtml(t);
+  if (redraw) renderLooks(); else { const c = el.closest('.card'); c.style.setProperty('--tc', tierAccent(t)); c.querySelector('.stage').innerHTML = stageHtml(t); }
 };
 const onCardClick = e => {
   if (e.target.dataset.uqreset !== undefined) { const t = e.target.closest('.card').dataset.t; profile.styles[t].uq = null; save(); renderLooks(); $(`.card[data-t="${t}"] [data-uq] input`)?.focus(); }
@@ -1596,7 +1728,7 @@ function plainSample(r) {
 function renderPlain() {
   $('#plainCards').innerHTML = Object.keys(Core.PLAIN).map(r => {
     const p = profile.plain[r], l = plainLook(r);
-    return `<div class="card" data-r="${r}"><div class="stage"><span class="tag">${PLAIN_LABEL[r][0]}<span>${PLAIN_LABEL[r][1]}</span></span><span class="label" style="${plainCss(r, 1.25)}">${esc(plainSample(r))}</span></div><div class="ctrls">
+    return `<div class="card" data-r="${r}" style="--tc:${css(l.text)}"><div class="stage"><span class="tag">${PLAIN_LABEL[r][0]}<small>${PLAIN_LABEL[r][1]}</small></span><span class="label" style="${plainCss(r, 1.25)}">${esc(plainSample(r))}</span></div><div class="ctrls">
       <span>Colours</span><div class="line">
         <label class="ck">Text <input type="color" data-p="text" value="${toHex(l.text)}"></label>
         <label class="ck"><input type="checkbox" data-pon="bg" ${p.bg ? 'checked' : ''}> Back</label><input type="color" data-p="bg" value="${toHex(p.bg || [0, 0, 0])}" aria-label="Background colour">
@@ -1614,12 +1746,12 @@ $('#plainCards').addEventListener('input', e => {
   else if (k === 'font') { p.font = +el.value; el.nextElementSibling.textContent = el.value; }
   save();
   const card = el.closest('.card');
-  card.querySelector('.label').setAttribute('style', plainCss(r, 1.25));
+  card.querySelector('.label').setAttribute('style', plainCss(r, 1.25)); card.style.setProperty('--tc', css(plainLook(r).text));
   if (el.type !== 'range' && el.type !== 'color') renderPlain(); else if (!card.querySelector('[data-plainreset]')) card.querySelector('.ctrls .line:last-child').innerHTML = '<button data-plainreset>Use the game\'s look</button>';
 });
 $('#plainCards').addEventListener('click', e => { const r = e.target.closest('[data-plainreset]') && e.target.closest('.card').dataset.r; if (!r) return; profile.plain[r] = { text: null, bg: null, border: null, font: null }; save(); renderPlain(); });
 $('#themes').addEventListener('click', e => {
-  const n = e.target.dataset.theme; if (!n) return;
+  const n = e.target.closest('[data-theme]')?.dataset.theme; if (!n) return;
   for (const t of Object.keys(Core.THEMES[n])) if (t !== 'P' && t !== 'X') profile.styles[t] = Core.normStyle(Core.THEMES[n][t], Core.THEMES[n][t]); // your Personal and sockets/quality looks stay
   save(); renderLooks(); toast(`${n} theme applied.`);
 });
@@ -1827,10 +1959,7 @@ async function renderGuide() {
   $('#gIntro').textContent = 'Use an Orb of Chance on a white (normal) copy of a base: it becomes one of its uniques, or is destroyed. Rarer uniques are less likely. "ilvl 65+" means the base needs at least that item level (an Omen of the Ancients skips this). With an Omen of Chance the item isn’t destroyed. With an Omen of the Ancients it becomes a random unique of the same kind of item, not only one of that base. Boss, vendor and recipe uniques can\'t be chanced, so they aren\'t listed.';
   const all = await itemInfo(), u = all.__uniques;
   if (!u || !Object.values(u).some(x => x.ch)) { INFO = null; $('#gBody').innerHTML = '<p class="hint">The Orb of Chance guide is being prepared. It appears after Lootsmith\'s next refresh, usually within a few minutes. You can also press Refresh the market.</p>'; return; }
-  // only the plain base's own price: Runeforged and Runemastered copies sell for far more, and a white base can't become one
-  const best = {}; for (const x of window.LOOT_DB.uniques || []) if (!x.corrupted && x.ex != null && x.base === u[x.name]?.b && !(best[x.name]?.ex >= x.ex)) best[x.name] = x;
-  const byBase = {}; for (const [n, x] of Object.entries(u)) if (x.ch && x.b) (byBase[x.b] = byBase[x.b] || []).push({ n, dl: x.dl, ex: best[n]?.ex ?? null });
-  const rows = Object.entries(byBase).map(([b, us]) => (us.sort((p, q) => (q.ex ?? -1) - (p.ex ?? -1) || p.n.localeCompare(q.n)), { b, us, top: us[0].ex }))
+  const rows = Object.entries(Core.chanceList(u, window.LOOT_DB.uniques)).map(([b, us]) => ({ b, us, top: us[0].ex }))
     .sort((p, q) => (q.top ?? -1) - (p.top ?? -1) || p.b.localeCompare(q.b));
   const sought = r => r.top != null && r.top >= db.divine; // "sought after": its best unique sells for a divine or more
   const wiki = (n, b, ex) => `<a href="https://www.poe2wiki.net/wiki/${encodeURIComponent(n.replace(/ /g, '_'))}" target="_blank" rel="noopener" data-tipu="${esc(n)}" data-base="${esc(b)}"${ex != null ? ` data-ex="${ex}"` : ''}>${esc(n)}</a>`;
@@ -2012,14 +2141,20 @@ $('#cSort').onclick = e => { const b = e.target.closest('[data-csort]'); if (!b)
 $('#cSearch').oninput = () => renderCrafting();
 // Bosses: where they are and what only they drop (boss-data.js), with today's prices
 const dropRarity = c => c == null ? ['r0', 'Not known yet'] : c === 100 ? ['r5', 'Always'] : [c >= 20 ? 'r4' : c >= 5 ? 'r3' : c >= 1 ? 'r2' : 'r1', (c >= 20 ? 'Common' : c >= 5 ? 'Uncommon' : c >= 1 ? 'Rare' : 'Very rare') + ' · ' + (c < 0 ? 'under ' + -c : c) + '%'];
-function renderBosses() {
-  if (!KW) itemInfo().then(() => KW && guideTab === 'boss' && renderBosses());
-  const D = window.LOOT_DB, at = {}, term = $('#bSearch').value.trim().toLowerCase();
+// What the Bosses and Map content guides show of an item: its picture, wiki link, card and today's price
+function guideItems() {
+  const D = window.LOOT_DB, at = {};
   for (const c of marketCats()) for (const i of c.items) at[i.name] = i;
   for (const u of D.uniques || []) if (!u.corrupted && !(at[u.name]?.ex <= u.ex)) at[u.name] = { ex: u.ex, icon: u.icon, base: u.base || '', u: 1 }; // a unique with several versions: the cheapest
   for (const u of D.uniqueList || []) at[u.name] = { ex: null, ...at[u.name], icon: at[u.name]?.icon || (u.art && 'https://repoe-fork.github.io/poe2/' + u.art), base: at[u.name]?.base || u.bases?.[0] || '', u: 1 };
+  for (const n of (window.MAP_CONTENT || []).flatMap(m => [m.icon, ...[...m.keys || [], ...m.get || []].map(d => d[0])])) if (!at[n]?.icon && D.art?.[n]) at[n] = { ex: null, ...at[n], icon: 'https://repoe-fork.github.io/poe2/' + D.art[n] }; // things with no price, like Tablets
   const px = (n, k = 1) => at[n]?.ex != null ? priceHtml(at[n].ex * k) : '<span title="Too few for sale, or the price depends on its modifiers">—</span>';
   const link = (n, h) => `<a href="https://www.poe2wiki.net/wiki/${encodeURIComponent(n.replace(/ /g, '_'))}" target="_blank" rel="noopener"${h[0] === '<' ? ' tabindex="-1" aria-hidden="true"' : ''}>${h}</a>`, pic = n => at[n]?.icon ? link(n, `<img src="${esc(at[n].icon)}" alt="" loading="lazy">`) : '', tip = n => 'data-foot="Click to open its wiki page." ' + (at[n]?.u ? `data-tipu="${esc(n)}" data-base="${esc(at[n].base)}"` : `data-tipm="${esc(n)}" data-icon="${esc(at[n]?.icon || '')}"`);
+  return { at, px, link, pic, tip };
+}
+function renderBosses() {
+  if (!KW) itemInfo().then(() => KW && guideTab === 'boss' && renderBosses());
+  const { at, px, link, pic, tip } = guideItems(), term = $('#bSearch').value.trim().toLowerCase();
   const list = (t, l) => l?.length ? `<div class="bx"><div class="sl">${t}</div><table aria-label="${t}">${l.map(([n, c, note]) => { const [cls, say] = dropRarity(c); return `<tr ${tip(n)} data-ex="${at[n]?.ex ?? ''}"><td>${pic(n)}</td><td>${link(n, esc(n))}${note ? `<small>${esc(note)}</small>` : ''}</td><td class="${cls}">${say}</td><td>${px(n)}</td></tr>`; }).join('')}</table></div>` : '';
   const card = b => `<div class="ar bs"><div class="ah">${/ and |bosses$|^The Simulacrum$/.test(b.name) ? esc(b.name) : b.pic ? dbLink(b.name).replace(/title="[^"]*"/, `data-boss="${esc(b.pic)}"`) : dbLink(b.name)}</div><p><b>Where:</b> <span>${esc(b.where)}</span></p>${b.how ? `<p><b>How:</b> <span>${esc(b.how)}</span></p>` : ''}` +
     (b.keys.length ? `<div class="bx need"><div class="sl">You need</div><table aria-label="You need">${b.keys.map(([n, k]) => `<tr ${tip(n)} data-ex="${at[n]?.ex ?? ''}"><td>${pic(n)}</td><td>${k > 1 ? `<span>${k} ×</span> ` : ''}${link(n, esc(n))}</td><td></td><td>${px(n, k)}</td></tr>`).join('')}</table></div>` : '') +
@@ -2031,6 +2166,27 @@ function renderBosses() {
   $('#bBody').innerHTML = ([...new Set(rows.map(b => b.group))].map(g => { const l = rows.filter(b => b.group === g).sort((a, b) => tall(b) - tall(a)); return `<h3>${esc(g)}<small>${l.length} of ${all.filter(b => b.group === g).length}</small></h3><div class="bg">${l.map(card).join('')}</div>`; }).join('') + more('Campaign bosses', 'These have no drops of their own.', Object.keys(window.MORE_BOSSES).filter(k => k !== 'Maps')) + more('Map bosses', 'These have no drops of their own.', ['Maps'])) || '<p class="hint">Nothing matches. Try another word.</p>';
 }
 $('#bSearch').oninput = () => renderBosses();
+// Map content: how to play each kind and what it gives (map-data.js), with today's prices
+let mapPick = 'breach';
+function renderMaps() {
+  if (!KW) itemInfo().then(() => KW && guideTab === 'maps' && renderMaps());
+  const { at, px, link, pic, tip } = guideItems(), all = window.MAP_CONTENT, m = all.find(c => c.id === mapPick);
+  const go = m.boss ? `<button type="button" class="mgo" data-toboss="${esc(m.boss)}">See it in the Bosses guide</button>` : '';
+  const box = (t, h, cls = '') => h ? `<section class="mbox${cls}"><h4>${t}</h4>${h}</section>` : '';
+  const items = l => l?.length ? `<table>${l.map(([n, note]) => `<tr ${tip(n)} data-ex="${at[n]?.ex ?? ''}"><td>${pic(n)}</td><td>${link(n, esc(n))}<small>${esc(note)}</small></td><td>${at[n]?.ex != null ? px(n) : ''}</td></tr>`).join('')}</table>` : '';
+  $('#mNav').innerHTML = [...new Set(all.map(c => c.group))].map(g => `<small>${esc(g)}</small>` + all.filter(c => c.group === g).map(c => `<button type="button" data-map="${c.id}"${c === m ? ' aria-current="page"' : ''}>${at[c.icon]?.icon ? `<img src="${esc(at[c.icon].icon)}" alt="">` : ''}<span>${esc(c.name)}</span></button>`).join('')).join('');
+  const parts = m.parts ? `<div class="mparts">${m.parts.map(p => box(esc(p.name), p.say.map(([t, x]) => `<p><b>${esc(t)}</b> <span>${esc(x)}</span></p>`).join(''))).join('')}</div>` : '';
+  const steps = box('Step by step', m.steps && `<ol>${m.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`), ask = box('What players ask', m.ask?.map(([q, a, why]) => `<div class="mq"><b>${esc(q)}</b><p>${esc(a)}</p>${why ? `<em>${esc(why)}</em>` : ''}</div>`).join(''));
+  const keys = box('Keys to look for', m.keys && items(m.keys) + go, ' bs key'), get = box(m.keys ? 'What else you get' : m.id === 'tablets' ? 'The Tablets' : 'What you get', m.get && items(m.get) + (m.keys ? '' : go), ' bs');
+  const tree = m.tree ? box(esc(m.tree.name), `<p>${esc(m.tree.earn)}</p><ul>${m.tree.first.map(([n, x]) => `<li><b>${esc(n)}</b><span>${esc(x)}</span></li>`).join('')}</ul>`) : '';
+  const [left, right] = steps ? [steps + ask, keys + get + tree] : [get, tree];
+  $('#mBody').innerHTML = `<div><h3>${esc(m.name)}</h3><p class="mw">${esc(m.what)}</p></div><dl class="mfacts">${m.facts.map(([t, x]) => `<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>${parts}` + (left ? `<div class="mcols"><div>${left}</div><div>${right}</div></div>` : '');
+}
+$('#guide-maps').addEventListener('click', e => {
+  const b = e.target.closest('[data-map]'), go = e.target.closest('[data-toboss]');
+  if (b) { mapPick = b.dataset.map; renderMaps(); $(`[data-map="${mapPick}"]`).focus({ preventScroll: true }); $('.gview').scrollTop = 0; }
+  if (go) { $('#bSearch').value = go.dataset.toboss; $('[data-guide=boss]').click(); }
+});
 // The crafting simulator (rules in craft.js): a stash of currencies you drag onto the item, what each could do, and what it all cost
 let MODS = null, sim = null, simCur = 'Orb of Transmutation', simTab = 'orbs', simPick = false, simCls = 'Ring', simLvl = 82, simAll = false, simUp = false, simRune = '', simDrag = null, simHeld = null, simAt = -1; // simHeld: the currency you clicked, simAt: the modifier you point at for a Forgemark
 const CLASS_NAMES = { Warstaff: 'Quarterstaff', TrapTool: 'Trap', UtilityFlask: 'Charm', LifeFlask: 'Life Flask', ManaFlask: 'Mana Flask', TowerShield: 'Tower Shield', CrestShield: 'Crest Shield' };
@@ -2482,7 +2638,7 @@ async function takeCraft() {
 }
 addEventListener('storage', e => { if (e.key === 'craftsim.from' && e.newValue) takeCraft(); });
 let guideTab = 'chance';
-const GUIDE_RENDER = { anoint: () => renderAnoints(), socket: () => renderSockets(), uniques: () => renderUniquesGuide(), craft: () => renderCrafting(), boss: () => renderBosses(), sim: () => renderSim() };
+const GUIDE_RENDER = { anoint: () => renderAnoints(), socket: () => renderSockets(), uniques: () => renderUniquesGuide(), craft: () => renderCrafting(), boss: () => renderBosses(), maps: () => renderMaps(), sim: () => renderSim() };
 function renderGuides() { (GUIDE_RENDER[guideTab] || renderGuide)(); }
 $('#area-guides .gtabs').onclick = e => { const b = e.target.closest('[data-guide]'); if (!b || guideTab === b.dataset.guide) return; guideTab = b.dataset.guide;
   $$('#area-guides .gtabs [data-guide]').forEach(x => x.setAttribute('aria-selected', x === b)); $$('.guide').forEach(g => g.classList.toggle('on', g.id === 'guide-' + guideTab));
@@ -2634,7 +2790,7 @@ async function renderCharacter() {
     <div class="c-card c-half" style="--a:var(--c5)"><h3>Recent maps</h3>${m.recent.length ? `<table class="c-table"><thead><tr><th>Map</th><th class="n">Area level</th><th class="n">Time</th><th class="n">Deaths</th><th>When</th></tr></thead><tbody>
       ${m.recent.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.level}</td><td class="n">${hm(x.time)}</td><td class="n">${x.deaths || ''}</td><td class="hint">${when(x.at)}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No maps yet. They appear here once you reach the endgame.</p>'}</div>
     <div class="c-card c-half" style="--a:var(--c1)"><h3>Play time, last 14 days</h3>
-      <div class="daycols" role="img" aria-label="Play time per day">${r.daily.map(d => `<div class="col ${d.time ? '' : 'zero'}" style="height:${d.time ? Math.max(3, d.time / Math.max(...r.daily.map(x => x.time), 1) * 100).toFixed(1) : 2}%" title="${new Date(d.day + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}: ${d.time ? hm(d.time) : Lang.T('not played')}"></div>`).join('')}</div>
+      <div class="daycols" role="img" aria-label="Play time per day">${r.daily.map(d => `<div class="col ${d.time ? '' : 'zero'}" style="height:${d.time ? Math.max(3, d.time / Math.max(...r.daily.map(x => x.time), 1) * 100).toFixed(1) : 2}%" title="${new Date(d.day + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}: ${d.time ? hm(d.time) : window.Lang ? Lang.T('not played') : 'not played'}"></div>`).join('')}</div>
       <div class="cols-x"><span>${new Date(r.daily[0].day + 'T12:00').toLocaleDateString([], { day: 'numeric', month: 'short' })}</span><span>Today, ${hm(r.daily[13].time)}</span></div></div>
     <div class="c-card c-half" style="--a:var(--c7)"><h3>Deadliest zones</h3>${r.deadliest.length ? r.deadliest.map(d => `<div class="deadbar"><span>${esc(d.place)}</span><div class="track"><div class="fill" style="width:${(d.n / r.deadliest[0].n * 100).toFixed(1)}%"></div></div><span class="n">${d.n}</span></div>`).join('') : '<p class="hint">No deaths yet.</p>'}</div>
     <div class="c-card c-full" style="--a:var(--c3)"><h3>Most-run maps</h3>${r.topMaps.length ? `<table class="c-table"><thead><tr><th>Map</th><th class="n">Runs</th><th class="n">Average</th><th class="n">Fastest</th><th class="n">Deaths</th></tr></thead><tbody>
@@ -2687,7 +2843,7 @@ if (window.lootsmith?.onUpdate) {
   $('#updLight').onclick = async () => { const s = await window.lootsmith.updateState(); if (s.status === 'ready') showUpdating(s); else if (s.status !== 'available') return; window.lootsmith.installUpdate(); };
 }
 if (window.lootsmith?.checkUpdates) {
-  $('#updBox').hidden = false;
+  $('#updBox').hidden = $('#autoUpdRow').hidden = false;
   $('#openSettings').addEventListener('click', () => window.lootsmith.updateState().then(showUpdate));
   $('#updCheck').onclick = async () => { $('#updMsg').textContent = UPD.checking; showUpdate(await window.lootsmith.checkUpdates()); };
   $('#updInstall').onclick = () => { dlgSettings.close(); $('#updLight').click(); };
@@ -2726,7 +2882,7 @@ $('#setAutoUpd').onchange = e => saveSettings({ autoUpdate: e.target.checked });
 $('#setAfk').onchange = e => saveSettings({ afkScreen: e.target.checked });
 $('#setPerChar').onchange = e => {
   profile.perChar = e.target.checked; if (profile.perChar && player?.name) profile.char = player.name;
-  save(); toast(profile.perChar ? 'Each character now keeps its own filter settings.' : 'All characters now share one set of filter settings.', 5000);
+  save(); poll(); toast(profile.perChar ? 'Each character now keeps its own filter settings.' : 'All characters now share one set of filter settings.', 5000);
 };
 $('#setEmbers').onchange = e => { localStorage.setItem('lootsmith.embers', e.target.checked ? 'on' : 'off'); embers.start(); };
 $('#setPName').oninput = e => { profile.pName = e.target.value.replace(/["<>&\r\n]/g, '').trim().slice(0, 24) || null; save(); renderBoard(); if ($('#looks').classList.contains('on')) renderLooks(); };
@@ -2740,7 +2896,9 @@ $('#openFeedback').onclick = async e => { e.stopPropagation(); if (!APP_VERSION 
 $('#fbMenu').onclick = e => { if (e.target.closest('a')) fbOpen(false); };
 document.addEventListener('click', e => { if (!e.target.closest('.fbwrap, #fbMenu')) fbOpen(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#fbMenu').hidden) { fbOpen(false); $('#openFeedback').focus(); } });
-$('#openSettings').onclick = () => { renderSettings(); dlgSettings.showModal(); };
+const setPage = p => { stopCapture(); $$('[data-spage]').forEach(b => b.toggleAttribute('aria-current', b.dataset.spage === p)); $$('.smain > section').forEach(s => s.hidden = s.id !== 'set-' + p); $('.smain').scrollTop = 0; };
+$$('[data-spage]').forEach(b => b.onclick = () => { setPage(b.dataset.spage); renderSettings(); });
+$('#openSettings').onclick = () => { setPage(WEB ? 'general' : 'keys'); renderSettings(); dlgSettings.showModal(); };
 // Any pop-up closes when you click outside it (press and release both outside, so a drag that ends outside doesn't close it).
 let downOutside = false;
 const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
@@ -2824,14 +2982,17 @@ function renderStrip() {
   setHtml($('#autoMode'), Object.entries(Core.AUTO_MODES).map(([v, n]) => `<option value="${v}" ${+v === profile.autoOffset ? 'selected' : ''}>${n}</option>`).join(''));
   $('#sinfo').textContent = auto ? Core.autoBands(profile.autoOffset).map(b => `${b.label}: ${Core.STRICTNESS[b.s]}`).join(', ') + '.' : Core.STRICT_INFO[profile.strictness];
   $('#stopped').hidden = WEB || !TOKEN || !offline;
-  const g = $('#game');
+  const names = [...new Set([profile.char, ...logChars.map(c => c.name), ...Object.keys(profile.chars)])].filter(Boolean);
+  $('#charUse').hidden = !TOKEN || !profile.perChar || names.length < 2;
+  setHtml($('#charUse select'), names.sort().map(n => `<option value="${esc(n)}" ${n === profile.char ? 'selected' : ''}>${esc(n)}</option>`).join('')); $('#charUse select').value = profile.char;
+  const g = $('#game'), who = me();
   if (WEB) { g.innerHTML = '<span class="dot"></span> Following your game ' + GET_APP; return; }
   if (!TOKEN) { g.innerHTML = '<span class="dot"></span> Start with Launch.bat to follow your game'; return; }
   if (offline) { g.innerHTML = '<span class="dot"></span> Lootsmith has stopped'; return; }
   if (!player || !player.areaLevel) { g.innerHTML = '<span class="dot"></span> Waiting for Path of Exile 2…'; return; }
   const where = /^G(\d+)_/.test(player.areaId) ? 'Act ' + player.areaId.match(/^G(\d+)_/)[1] : player.areaLevel > Core.CAMPAIGN_MAX ? `Map (≈ waystone tier ${Math.max(1, player.areaLevel - 64)})` : 'Campaign';
   const now = Core.STRICTNESS[Core.strictnessAt(profile, player.areaLevel)];
-  g.innerHTML = `<span class="dot live"></span><span class="who" title="${where}, area level ${player.areaLevel}. Your filter is acting as ${now}.">${player.name ? `${esc(player.name)}, level ${player.level}` : 'Your character'}</span>` +
+  g.innerHTML = `<span class="dot live"></span><span class="who" title="${where}, area level ${player.areaLevel}. Your filter is acting as ${now}.">${who.name ? `${esc(who.name)}, level ${who.level}` : 'Your character'}</span>` +
     (!auto && rec != null && rec !== profile.strictness ? `<span class="recbox">Recommended: <b>${Core.STRICTNESS[rec]}</b> <button data-s="${rec}" style="padding:1px 8px">Use</button></span>` : '');
 }
 const setStrictness = v => {
@@ -2864,9 +3025,18 @@ function renderMode() {
     <label class="ck"><input type="checkbox" data-g="maps" ${Core.gearMaps(profile) ? 'checked' : ''}> Maps: hide rare gear my build can’t use, from Strict up</label>`;
 }
 // Follow my class: the game log names the class (or ascendancy); a different class than last time picks its gear.
+// Who you play: the log's latest name, or the character you picked for the filter
+let logChars = [];
+const me = () => { const c = profile?.perChar && player?.name !== profile.char && logChars.find(c => c.name === profile.char); return c ? { ...player, name: c.name, cls: c.cls, level: c.level } : player; };
+function useChar(name) {
+  const first = !profile.chars[name], was = profile.char; if (name === was) return;
+  profile = Core.switchChar(profile, name); start(); save(); applyLeague(); applyClass();
+  if (was) toast(first ? `New character ${name}: starting from ${was}'s filter settings.` : `Switched to ${name}'s filter settings.`, 6000);
+}
+$('#charUse select').onchange = e => { profile.charSeen = logChars[0]?.last || 0; useChar(e.target.value); }; // yours until the log names someone again
 function applyClass(force) {
   if (!profile) return;
-  const g = profile.gear, f = g.on && g.follow && player?.cls && Core.gearFor(player.cls);
+  const g = profile.gear, cls = me()?.cls, f = g.on && g.follow && cls && Core.gearFor(cls);
   if (!f || (!force && f.cls === g.cls)) return;
   Object.assign(g, f); save(); renderMode(); toast(`Your gear is set for your ${f.cls}. Change it under Your gear.`, 6000);
 }
@@ -2895,16 +3065,11 @@ const poll = () => polling || (polling = pollOnce().finally(() => { polling = nu
 async function pollOnce() {
   if (!TOKEN) return;
   try {
-    const st = await api('status'); offline = false;
+    const st = await api('status' + (profile.perChar ? '?chars=1' : '')); offline = false;
     const moved = JSON.stringify(st.player) !== JSON.stringify(player);
-    player = st.player;
+    logChars = st.chars || []; player = st.player && logChars[0] ? { ...st.player, name: logChars[0].name, cls: logChars[0].cls, level: logChars[0].level } : st.player;
     // A filter per character: logged in to another character, so take its settings (and re-save the filter if that's on)
-    if (profile.perChar && player?.name && player.name !== profile.char) {
-      const first = !profile.char || !profile.chars[player.name], was = profile.char;
-      profile = Core.switchChar(profile, player.name); start(); save();
-      applyLeague();
-      if (was) toast(first ? `New character ${player.name}: starting from ${was}'s filter settings.` : `Switched to ${player.name}'s filter settings.`, 6000);
-    }
+    if (profile.perChar && player?.name && !(logChars[0]?.last <= profile.charSeen)) useChar(player.name);
     applyClass();
     if (st.updated && st.updated !== db.updated) {
       const names = db.gameNames, league = db.league; setDb(await api('data')); INFO = null; checkWatches(); renderCats(); renderBoard(); showSources(); if (dlgSettings.open) leagueStatus(); loadHistory.done = false; if (db.league !== league) history = {}; if ($('#area-market').classList.contains('on')) renderMarket(); /* asks for the new history */ if ($('#area-guides').classList.contains('on')) renderGuides();
@@ -2947,7 +3112,7 @@ $('#exp').onclick = () => download(profile.name + '.lootsmith.json', JSON.string
 $('#imp').onclick = () => $('#impFile').click();
 // Share codes: your strictness, tiers and looks, packed into one line of text a friend can paste. Your own per-character
 // list, name and auto-save stay yours.
-const SHARE_SKIP = ['chars', 'char', 'perChar', 'autoSave', 'savedAt', 'name', 'mode', 'gear', 'pName']; // yours: a friend's code never changes them
+const SHARE_SKIP = ['chars', 'char', 'charSeen', 'perChar', 'autoSave', 'savedAt', 'name', 'mode', 'gear', 'pName']; // yours: a friend's code never changes them
 const b64 = { to: u => btoa(u.reduce((t, c) => t + String.fromCharCode(c), '')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), from: s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) };
 const pack = async (bytes, how) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(how)).arrayBuffer());
 $('#shareCopy').onclick = async () => {
@@ -3010,24 +3175,25 @@ if (firstRun && TOKEN) {
 loadSettings();
 poll(); setInterval(poll, 10000); takeCraft();
 
-// Embers drifting up through the title band. Kept light: 30 frames a second, a pre-drawn glow, and it stops
+// Embers rising behind every page, thickest in the title band. Kept light: 30 frames a second, a pre-drawn glow, no extra sharpness, and it stops
 // completely while you're in another window (e.g. the game), when hidden, with reduced motion, or when switched off in Settings.
 const embers = (function () {
-  const cv = $('#embers'), g = cv.getContext('2d'), dpr = Math.min(devicePixelRatio || 1, 2);
+  const cv = $('#embers'), g = cv.getContext('2d');
   let w, h, last = 0, running = false; const ps = [];
   const glow = document.createElement('canvas'); glow.width = glow.height = 16;
   { const q = glow.getContext('2d'), gr = q.createRadialGradient(8, 8, 0, 8, 8, 8); gr.addColorStop(0, 'rgba(255,190,120,1)'); gr.addColorStop(0.35, 'rgba(255,110,40,.75)'); gr.addColorStop(1, 'rgba(255,80,20,0)'); q.fillStyle = gr; q.fillRect(0, 0, 16, 16); }
-  const fit = () => { w = cv.clientWidth; h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); };
-  const spawn = (p = {}, init) => Object.assign(p, { x: Math.random() * w * 0.75, y: init ? Math.random() * h : h + 2, vx: 4 + Math.random() * 10, vy: -(10 + Math.random() * 22), r: 2 + Math.random() * 3, life: 0, max: 3 + Math.random() * 4, ph: Math.random() * 6 });
+  const fit = () => { w = cv.clientWidth; h = cv.clientHeight; cv.width = w; cv.height = h; };
+  const spawn = p => Object.assign(p, { x: Math.random() * w * (p.band ? 0.75 : 1), y: p.band ? 30 + Math.random() * 60 : h * (0.25 + Math.random() * 0.78), vx: 4 + Math.random() * 10, vy: -(p.band ? 10 + Math.random() * 22 : 22 + Math.random() * 38), r: 2 + Math.random() * 3, life: 0, max: p.band ? 3 + Math.random() * 4 : 8 + Math.random() * 14, ph: Math.random() * 6 });
   fit(); new ResizeObserver(fit).observe(cv);
-  for (let i = 0; i < 40; i++) ps.push(spawn({}, true));
+  for (let i = 0, n = 25 + Math.min(80, w * h / 16000); i < n; i++) { const p = spawn({ band: i < 25 }); p.life = Math.random() * p.max; p.y += p.vy * p.life; ps.push(p); } // already under way when the page opens
   const wanted = () => !document.hidden && document.hasFocus() && localStorage.getItem('lootsmith.embers') !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   function frame(t) {
     if (!wanted()) { running = false; g.clearRect(0, 0, w, h); return; }
     requestAnimationFrame(frame);
     if (t - last < 33) return; // ~30 frames a second is plenty for drifting embers
     const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
-    g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
+    for (const p of ps) g.clearRect(p.x - p.r - 2, p.y - p.r - 2, p.r * 2 + 4, p.r * 2 + 4); // only where they were, not the whole window
+    g.globalCompositeOperation = 'lighter';
     for (const p of ps) {
       p.life += dt; p.x += (p.vx + Math.sin(p.life * 2 + p.ph) * 6) * dt; p.y += p.vy * dt;
       if (p.life > p.max || p.y < -4) spawn(p);

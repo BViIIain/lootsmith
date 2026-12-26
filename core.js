@@ -441,7 +441,7 @@
     // A filter per character: each character's own strictness and tier moves (looks stay shared). Kept tidy: 50 characters.
     const chars = {};
     if (!p.inChar) for (const [n, c] of Object.entries(p.chars && typeof p.chars === 'object' ? p.chars : {}).slice(0, 50)) { const k = clean(n).slice(0, 40); if (k && c && typeof c === 'object') chars[k] = charPart(normalizeProfile({ ...charPart(c), customs: c.customs, custom: c.custom, inChar: true /* older saves */ }, db)); }
-    return { savedAt: Number(p.savedAt) || 0, name: clean(p.name) || 'Lootsmith', styles, salvage, perChar: p.perChar === true, char: clean(p.char).slice(0, 40), chars, plain: normPlain(p.plain), assign: assignOf(p.assign), own: mainOwn, rar: rarOf(p.rar, mainOwn), strictness, autoOffset: clamp(p.autoOffset ?? 0, -1, 1), autoSave: !!p.autoSave, mode: MODES[p.mode] ? p.mode : 'trade', gear: normGear(p.gear), pName: clean(p.pName).replace(/[<>&"]/g, '').slice(0, 24) || null };
+    return { savedAt: Number(p.savedAt) || 0, name: clean(p.name) || 'Lootsmith', styles, salvage, perChar: p.perChar === true, char: clean(p.char).slice(0, 40), charSeen: Number(p.charSeen) || 0, chars, plain: normPlain(p.plain), assign: assignOf(p.assign), own: mainOwn, rar: rarOf(p.rar, mainOwn), strictness, autoOffset: clamp(p.autoOffset ?? 0, -1, 1), autoSave: !!p.autoSave, mode: MODES[p.mode] ? p.mode : 'trade', gear: normGear(p.gear), pName: clean(p.pName).replace(/[<>&"]/g, '').slice(0, 24) || null };
   }
   const CHAR_KEYS = ['strictness', 'autoOffset', 'assign', 'own', 'rar', 'salvage', 'mode', 'gear'];
   const charPart = p => Object.fromEntries(CHAR_KEYS.map(k => [k, p[k]]));
@@ -468,6 +468,28 @@
     if (forms.length && !forms.every(i => isHidden(profile, i, areaLevel))) return false;
     return !!item.drops || s >= (areaLevel <= CAMPAIGN_MAX ? h.camp : h.end);
   };
+  // What an Orb of Chance can turn each white base into, dearest first: { base: [{ n, dl, ex }] }. info: the wiki's uniques (ch: can be chanced); market: the priced ones.
+  // Only the plain base's own price: Runeforged and Runemastered copies sell for far more, and a white base can't become one.
+  function chanceList(info, market) {
+    const best = {}, out = {};
+    for (const x of market || []) if (!x.corrupted && x.ex != null && x.base === info[x.name]?.b && !(best[x.name] >= x.ex)) best[x.name] = x.ex;
+    for (const [n, x] of Object.entries(info)) if (x.ch && x.b) (out[x.b] = out[x.b] || []).push({ n, dl: x.dl, ex: best[n] ?? null });
+    for (const l of Object.values(out)) l.sort((p, q) => (q.ex ?? -1) - (p.ex ?? -1) || p.n.localeCompare(q.n));
+    return out;
+  }
+  // Why something you moved down or hid still shows, and in which tier; null when it does as you said (test.js checks this against the filter itself).
+  function stillShows(profile, item) {
+    const t = tierOf(profile, item), names = [item.name, ...(item.bases && !item.rule ? item.bases : [item.base])], own = names.find(n => profile.own[n] && profile.own[n] !== 'H');
+    if (t === 'H' && own) return { why: 'own', name: own, tier: profile.own[own] };
+    if (item.kind === 'uname') { // a filter sees only the base, so the best unique on it decides
+      const b = item.baseItems.filter(b => !profile.own[b.base]).sort((a, b) => TIERS.indexOf(tierOf(profile, a)) - TIERS.indexOf(tierOf(profile, b)))[0], best = b && tierOf(profile, b);
+      if (!b || TIERS.indexOf(best) >= TIERS.indexOf(t)) return null;
+      return { why: 'base', base: b.base, tier: best, name: b.members.find(m => m !== item && (profile.assign[m.key] || b.at[m.key]) === best)?.name || null };
+    }
+    const sv = profile.salvage || {}, has = l => item.classes.some(c => l.includes(c));
+    if (t === 'H' && item.rule && item.classes && (item.rarity || []).join() !== 'Unique' && (sv.sockets && has(GEAR) || sv.quality && has(GEAR.concat(FLASKS)))) return { why: 'salvage' };
+    return null;
+  }
   // Area-level ranges where something with this hide profile is hidden. [] = never, [{lo:1,hi:null}] = always.
   function hiddenRanges(hide, segs) {
     const out = [];
@@ -565,6 +587,11 @@
       emit(out, 'Your items' + (g.r ? ', ' + g.r.join(' and ').toLowerCase() + ' only' : ''), t, [`BaseType ${g.any ? '' : '== '}${q(g.names)}`, ...(g.r ? [`Rarity ${g.r.join(' ')}`] : [])], TIER_HIDE[t], profile);
     // Socketed / quality gear you farm (Style your loot): straight after your own items and your top bases, so it shows over everything else, everywhere
     const sv = profile.salvage || {};
+    // a base you hid yourself stays hidden everywhere: also in the campaign, and with sockets or quality
+    for (const [kind, conds] of [['exotic', GEAR_CONDS.exotic], ['chance', GEAR_CONDS.chance], ['rare', ['Rarity Rare']]]) {
+      const names = db.all.filter(i => i.kind === kind && profile.assign[i.key] === 'H').map(i => i.base);
+      if (names.length) emit(out, 'Bases you hid', 'H', [...conds, `BaseType == ${q(names)}`], TIER_HIDE.H, profile);
+    }
     topBases(out, profile, db, [sv.sockets && 'Sockets > 0', sv.quality && `Quality >= ${sv.quality}`].filter(Boolean));
     if (sv.sockets) showBlock(out, 'Gear with sockets', 'X', ['Rarity Normal Magic Rare', `Class == ${q(GEAR)}`, 'Sockets > 0'], profile, null);
     if (sv.quality) showBlock(out, `Gear with ${sv.quality}%+ quality`, 'X', ['Rarity Normal Magic Rare', `Class == ${q(GEAR.concat(FLASKS))}`, `Quality >= ${sv.quality}`], profile, null);
@@ -681,7 +708,7 @@
     return lo <= hi;
   }
 
-  const Core = { MODES, WEAPONS, ARMOUR_KINDS, CLASS_GEAR, gearFor, gearMaps, switchChar, CUSTOM_SOUNDS, soundFile, MY_SOUND, PLAIN, plainEdited, tierName, tierLetter, RARITIES, MAX_OWN, STYLED, TIERS, TIER_NAMES, STRICTNESS, STRICT_INFO, AUTO_MODES, CAMPAIGN_MAX, COLORS, BEAM_COLORS, SHAPES, THEMES, RULES, RULE_CATEGORY, CAT_HINTS, EXTRAS,
+  const Core = { MODES, WEAPONS, ARMOUR_KINDS, CLASS_GEAR, gearFor, gearMaps, switchChar, stillShows, chanceList, CUSTOM_SOUNDS, soundFile, MY_SOUND, PLAIN, plainEdited, tierName, tierLetter, RARITIES, MAX_OWN, STYLED, TIERS, TIER_NAMES, STRICTNESS, STRICT_INFO, AUTO_MODES, CAMPAIGN_MAX, COLORS, BEAM_COLORS, SHAPES, THEMES, RULES, RULE_CATEGORY, CAT_HINTS, EXTRAS,
     autoBands, segments, strictnessAt, recommend, hiddenRanges, buildDb, autoTier, normStyle, uniqueStyle, normalizeProfile, tierOf, hideOf, isHidden, generate, forConsole, clean };
   root.Core = Core;
   if (typeof module !== 'undefined') module.exports = Core;

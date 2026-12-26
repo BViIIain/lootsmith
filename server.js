@@ -16,7 +16,7 @@ const mygear = require('./mygear.js');
 
 const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
 const TOKEN = crypto.randomBytes(16).toString('hex');
-const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/boss-data.js': 'boss-data.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/lang.js': 'lang.js', '/lang/ru.js': 'lang/ru.js', '/lang/ru-game.js': 'lang/ru-game.js', '/lang/es.js': 'lang/es.js', '/lang/es-game.js': 'lang/es-game.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/boss-data.js': 'boss-data.js', '/map-data.js': 'map-data.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/lang.js': 'lang.js', '/lang/ru.js': 'lang/ru.js', '/lang/ru-game.js': 'lang/ru-game.js', '/lang/es.js': 'lang/es.js', '/lang/es-game.js': 'lang/es-game.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
 const REFRESH_MS = 15 * 60 * 1000; // market refresh; unchanged data costs almost nothing (see update-prices.js)
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -95,7 +95,7 @@ function setSettings(patch) {
 // ---------- live data ----------
 // When the game last patched on this PC: Steam and the standalone client update these files before you can play.
 function gameTime() {
-  const f = logFile || logCandidates().find(x => fs.existsSync(x)); if (!f) return 0;
+  const f = findLog(); if (!f) return 0;
   const dir = path.dirname(path.dirname(f)); let t = 0;
   for (const n of [path.join('Bundles2', '_.index.bin'), 'PathOfExile.exe', 'PathOfExile_x64.exe', 'PathOfExileSteam.exe', 'PathOfExile_x64Steam.exe']) try { t = Math.max(t, fs.statSync(path.join(dir, n)).mtimeMs); } catch {}
   return t;
@@ -140,6 +140,10 @@ function logCandidates() {
     path.join(pf86, 'Grinding Gear Games', 'Path of Exile 2', 'logs', 'Client.txt'), path.join(pf, 'Grinding Gear Games', 'Path of Exile 2', 'logs', 'Client.txt')];
 }
 let logFile, player = null;
+// The log written to last: with both the Steam and the standalone game installed, that's the one you play.
+const logTime = f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
+const newestLog = list => list.map(f => [logTime(f), f]).filter(x => x[0]).sort((a, b) => b[0] - a[0])[0]?.[1];
+const findLog = () => (logFile = newestLog(logCandidates()));
 const LOG_TAIL = 3 * 1024 * 1024;
 // Your level and zone from the game log: the end of it the first time, then only the lines added since
 function playerReader() {
@@ -165,8 +169,7 @@ function playerReader() {
 }
 const logPlayer = playerReader();
 function readPlayer() {
-  logFile = logFile && fs.existsSync(logFile) ? logFile : logCandidates().find(f => fs.existsSync(f));
-  if (!logFile) return (player = null);
+  if (!findLog()) return (player = null);
   try { return (player = logPlayer(logFile)); } catch (e) { log('Log read failed:', e.message); return player; }
 }
 
@@ -175,12 +178,12 @@ let journal = null, jFile = null, jOffset = 0, jBusy = null;
 function updateJournal() {
   if (jBusy) return jBusy;
   jBusy = (async () => {
-    const f = logFile && fs.existsSync(logFile) ? logFile : logCandidates().find(x => fs.existsSync(x));
-    if (!f) return null;
+    const f = findLog(); if (!f) return null;
     const size = fs.statSync(f).size;
     if (!journal || f !== jFile || size < jOffset) { journal = createJournal(); jFile = f; jOffset = 0; } // first read, or the log was cleared
     if (size > jOffset) {
-      await new Promise((ok, no) => fs.createReadStream(f, { start: jOffset, end: size - 1, encoding: 'utf8' }).on('data', c => journal.feed(c)).on('end', ok).on('error', e => { journal = null; no(e); })); // stopped halfway: read it all again next time, so nothing counts twice
+      try { for await (const c of fs.createReadStream(f, { start: jOffset, end: size - 1, encoding: 'utf8' })) journal.feed(c); }
+      catch (e) { journal = null; log('Log read failed:', e.message); throw e; } // stopped halfway: read it all again next time, so nothing counts twice
       jOffset = size;
     }
     return journal;
@@ -384,7 +387,7 @@ const server = http.createServer(async (req, res) => {
     if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not found' });
     if (req.headers['x-lootsmith-token'] !== TOKEN) return send(res, 403, { error: 'bad token' }); // other websites can't read the token
     lastSeen = Date.now();
-    if (url.pathname === '/api/status' && req.method === 'GET') { const d = readOld() || {}; return send(res, 200, { updated: d.updated || null, checked: d.checked || null, divine: d.divine || null, currencies: currencies(d), refreshing: !!refreshing, player: readPlayer(), logFound: !!logFile }); }
+    if (url.pathname === '/api/status' && req.method === 'GET') { const d = readOld() || {}, j = url.searchParams.get('chars') && await updateJournal().catch(() => null); return send(res, 200, { chars: j ? j.characters() : [], updated: d.updated || null, checked: d.checked || null, divine: d.divine || null, currencies: currencies(d), refreshing: !!refreshing, player: readPlayer(), logFound: !!logFile }); }
     if (url.pathname === '/api/sounds' && req.method === 'GET') return send(res, 200, { files: mySounds() });
     if (url.pathname === '/api/sounds' && req.method === 'DELETE') return send(res, 200, removeSound(url.searchParams.get('file')));
     if (url.pathname === '/api/sounds' && req.method === 'POST') return send(res, 200, addSound(url.searchParams.get('name'), await readBody(req, MY_MAX + 1, true)));
@@ -482,7 +485,7 @@ async function start({ embedded: inApp = false } = {}) {
 }
 // When you went AFK (seconds), or null: read from the game log, for the AFK screen.
 const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
-module.exports = { server, playerReader, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
+module.exports = { server, playerReader, newestLog, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
 if (require.main === module) start().catch(e => {
   if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
   else { log('Could not start:', e.message); process.exit(1); }

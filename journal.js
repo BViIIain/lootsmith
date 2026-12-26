@@ -68,7 +68,7 @@ function createJournal() {
       m[1] = keep(m[1]);
       // Another player's death in your party doesn't count. Before your name is known this session it could be either:
       // it's kept, and summary() counts it once that name turns out to be one of your characters.
-      if (!char && chars[m[1]]) setChar(m[1], t);
+      if (chars[m[1]] && m[1] !== char) setChar(m[1], t); // one of yours: you switched to it since
       if (!char) session.slain.push(m[1]);
       if (!char || m[1] === char) {
         deaths.push({ t, name: m[1], visit });
@@ -94,14 +94,15 @@ function createJournal() {
     return Math.max(0, d);
   }
 
+  const characters = () => Object.values(chars).sort((a, b) => b.last - a.last).map(c => ({ name: c.name, cls: c.cls, level: c.level, last: c.last })); // the one you played last first
   function summary(name, clock = lastT) {
     const now = session && !afkStart ? Math.min(clock, lastT + QUIET) : clock;
     // The log names your character only on a level-up or a death. A session with neither counts for whoever you played
     // last. shortcut: an alt played without levelling or dying counts for the other character; the log can't tell.
     const guess = new Map(); { let c = null; for (const s of sessions) { c = s.slain.find(n => chars[n]) || c; guess.set(s, c); c = s.char || c; } }
     const played = v => v.char || guess.get(v.session);
-    const names = Object.values(chars).sort((a, b) => b.last - a.last);
-    const who = (name && chars[name]) || names[0] || null;
+    const names = characters();
+    const who = (name && chars[name]) || names[0] && chars[names[0].name] || null;
     const mine = visits.filter(v => !who || played(v) === who.name);
     const diedIn = new Map(); for (const d of deaths) if (!who || d.name === who.name) diedIn.set(d.visit, (diedIn.get(d.visit) || 0) + 1);
     const dur = v => active(v.t0, v.t1 ?? (v === visit ? now : v.t0));
@@ -170,7 +171,7 @@ function createJournal() {
     for (const d of myDeaths) { const k = area(d.visit); deathsAt[k] = (deathsAt[k] || 0) + 1; }
     const deadliest = Object.entries(deathsAt).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([place, n]) => ({ place, n }));
     return {
-      characters: names.map(c => ({ name: c.name, cls: c.cls, level: c.level, last: c.last })),
+      characters: names,
       character: who && { name: who.name, cls: who.cls, level: who.level, first: who.first, last: who.last },
       now: last && { area: last.name && last.name !== '(null)' ? last.name : last.kind === 'map' ? prettyMap(last.id) : last.id, areaLevel: last.level, kind: last.kind, since: last.t0 },
       played: total, afk: afkTotal, afkSince: afkStart && session && (!who || (char || guess.get(session)) === who.name) ? afkStart : null, deaths: deaths.filter(d => !who || d.name === who.name).length,
@@ -188,7 +189,7 @@ function createJournal() {
       sessions: sess.slice(-12).reverse(),
     };
   }
-  return { feed, summary, end: endSession };
+  return { feed, summary, characters, end: endSession };
 }
 // "2026/12/12 13:46:46 ..." -> seconds (local time)
 function time(l) {
