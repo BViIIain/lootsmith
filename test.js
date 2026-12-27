@@ -663,7 +663,7 @@ assert(!hr.items['Exalted Orb'], 'exalted is the unit itself');
   if (had) fs.writeFileSync(f, had); }
 
 // Prices convert to exalted whether the market quotes them in Exalted or Divine Orbs.
-const { toExalted } = require('./update-prices.js');
+const { toExalted } = require('./tools/market-prices.js');
 const byDiv = toExalted({ primary: 'divine', rates: { exalted: 56.58, chaos: 19.24 } }), byEx = toExalted({ primary: 'exalted', rates: { divine: 1 / 56.58, chaos: 1 / 2.941 } });
 assert.strictEqual(byDiv.exPer, 56.58); assert.strictEqual(byDiv.divine, 56.58); assert(Math.abs(byDiv.rates.chaos - 2.941) < 0.01);
 assert(Math.abs(byEx.divine - 56.58) < 0.1 && Math.abs(byEx.rates.chaos - 2.941) < 0.01, 'both price units agree');
@@ -882,10 +882,17 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
     assert(!JSON.stringify(PCK.buildQuery(swapped, all(swapped))).includes('total_elemental'), 'an emptied total is never searched');
     assert(swapped.mods[1].affix === 'S' && swapped.mods[1].own === '+30% to Cold Resistance', 'a swapped line keeps its slot and remembers its own text'); }
   // the price download itself: one category that fails is named, the rest comes through
-  { const real = global.fetch, U = require('./update-prices.js');
+  { const real = global.fetch, U = require('./update-prices.js'), M = require('./tools/market-prices.js');
     try { global.fetch = async u => { u = String(u); if (/economy\/leagues/.test(u)) return Response.json([{ id: 'L' }]); if (/type=(Runes|UniqueWeapons)$/.test(u)) return new Response('', { status: 500 });
         return Response.json({ core: { primary: 'divine', rates: { exalted: 200 } }, items: /exchange/.test(u) ? [...Array(20)].map((_, i) => ({ id: u.slice(-6) + i, name: 'Item ' + i })) : [], lines: /exchange/.test(u) ? [{ id: u.slice(-6) + 0, primaryValue: 2 }] : [{ name: 'Axe', baseType: 'B', primaryValue: 1 }] }); };
-      const p = await U.ninja('L', () => {}); assert.deepStrictEqual([p.failed, p.categories[0].items[0].ex, p.uniques[0].ex, !!p.uniques[0].type, p.divine], [['Runes', 'UniqueWeapons'], 400, 200, true, 200], 'prices download, failures are named');
+      const p = await M.ninja('L', () => {}); assert.deepStrictEqual([p.failed, p.categories[0].items[0].ex, p.uniques[0].ex, !!p.uniques[0].type, p.divine], [['Runes', 'UniqueWeapons'], 400, 200, true, 200], 'prices download, failures are named');
+      // poe.ninja's rules: only the website's job may ask it. What it publishes is what the app reads, from lootsmith.app alone
+      const path = require('path'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'lootsmith-prices-')), asked = [], site = f => { const file = path.join(dir, path.basename(f)); return fs.existsSync(file) ? new Response(fs.readFileSync(file)) : new Response('', { status: 404 }); };
+      fs.writeFileSync(path.join(dir, 'gone.json'), '{}'); await M.collect(dir, () => {}); assert.deepStrictEqual(fs.readdirSync(dir), ['l.json', 'leagues.json'], 'an ended league goes');
+      global.fetch = async u => { asked.push(String(u)); return site(String(u)); };
+      const q = await U.marketPrices('Ended League', () => {}); assert.deepStrictEqual([q.league, q.failed, q.uniques, asked.every(u => u.startsWith('https://lootsmith.app/'))], ['L', p.failed, JSON.parse(JSON.stringify(p.uniques)), true]);
+      fs.writeFileSync(path.join(dir, 'l.json'), '{"league":"Other"}'); await assert.rejects(U.marketPrices('L', () => {}), /looks wrong/); fs.rmSync(path.join(dir, 'l.json')); await assert.rejects(U.marketPrices('L', () => {}), /404/); fs.rmSync(dir, { recursive: true });
+      for (const f of require('./package.json').build.files.filter(f => /\.js$/.test(f))) assert(!/poe\.ninja\/(poe2\/)?api/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')), f + ' must not ask poe.ninja');
     } finally { global.fetch = real; } }
   // a failed download keeps that category's last prices; a successful one replaces them; another league keeps nothing
   { const { keepFailed } = require('./update-prices.js'), old = { league: 'L', rates: { rune: 3 }, categories: [{ name: 'Runes', items: [{ name: 'Iron Rune', ex: 3 }] }, { name: 'Currency', items: [{ name: 'Old', ex: 1 }] }], uniques: [{ type: 'UniqueWeapons', name: 'Axe', ex: 9 }] };

@@ -1,18 +1,11 @@
 // Downloads live PoE2 data into data.js:
-//  - poe.ninja: item names, icons and prices (the same source FilterBlade uses)
+//  - lootsmith.app: poe.ninja's item names, icons and prices, collected once for everyone by tools/market-prices.js
 //  - NeverSink's PoE2 filter, all 7 strictness files (the base of FilterBlade): gear tier lists, and at which
 //    strictness every block gets hidden.
 // Usage: node update-prices.js ["League Name"]. server.js calls refresh() every 15 minutes. On failure the old data.js is kept.
 const fs = require('fs');
 const path = require('path');
 
-const API = 'https://poe.ninja/poe2/api';
-const TYPES = [ // [poe.ninja type, category shown in the app]
-  ['Currency', 'Currency'], ['Ritual', 'Omens'], ['Runes', 'Runes'], ['SoulCores', 'Soul Cores'], ['Idols', 'Idols'],
-  ['Essences', 'Essences'], ['Delirium', 'Liquid Emotions'], ['Breach', 'Breach'], ['Abyss', 'Abyss Bones'],
-  ['Expedition', 'Expedition'], ['Verisium', 'Verisium & Alloys'], ['Fragments', 'Fragments'],
-  ['UncutGems', 'Uncut Gems'], ['LineageSupportGems', 'Lineage Gems'], ['Forgemarks', 'Forgemarks'],
-];
 const NS_BASE = "https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main/NeverSink's%20filter%202%20-%20";
 const NS_FILES = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT'];
 const GEAR_TYPES = ['uniques', 'rr', 'exoticbases', 'chancing'];
@@ -35,7 +28,7 @@ function infoStale() {
 const DATA_FILE = process.env.LOOTSMITH_DATA ? path.join(process.env.LOOTSMITH_DATA, 'data.js') : BUNDLED;
 
 // Conditional requests: each answer's ETag is kept, so a refresh that finds nothing new costs a tiny
-// "304 Not Modified" instead of the whole download (as poe.ninja's API guidelines ask).
+// "304 Not Modified" instead of the whole download.
 const HTTP_CACHE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'http-cache.json');
 let httpCache = null;
 const loadCache = () => httpCache || (httpCache = (() => { try { return JSON.parse(fs.readFileSync(HTTP_CACHE, 'utf8')); } catch { return {}; } })());
@@ -50,66 +43,22 @@ async function get(url, json = true) {
   return json ? JSON.parse(text) : text;
 }
 
-// poe.ninja quotes prices in a "primary" currency (it has used both Exalted and Divine Orbs); core.rates says how
-// many of each other currency one primary is worth. Lootsmith converts everything to exalted orbs.
-function toExalted(core = {}) {
-  const r = core.rates || {}, exPer = core.primary === 'exalted' ? 1 : r.exalted || null; // exalted orbs per 1 primary
-  if (!exPer) return { exPer: null, divine: null, rates: {} };
-  const rates = { [core.primary]: exPer };
-  for (const [id, n] of Object.entries(r)) if (n > 0) rates[id] = +(exPer / n).toPrecision(4);
-  return { exPer, divine: rates.divine || null, rates };
-}
-
-async function ninja(league, log) {
-  // documented: the first entry is the current challenge league. A league picked in Settings that has since ended
-  // (no longer listed) falls back to it too, so its prices don't freeze when a new league starts.
-  const ids = (await get(`${API}/economy/leagues`)).map(l => l.id);
-  if (!league || !ids.includes(league)) { if (league) log(`${league} has ended: using ${ids[0]}.`); league = ids[0]; }
-  const categories = [], failed = []; // failed: what could not be downloaded this time
-  let divine = null, ninjaUnit = null;
-  const rates = {}; // trade-site currency id -> exalted orbs, to price live listings
-  for (const [type, name] of TYPES) {
-    try {
-      const j = await get(`${API}/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`);
-      const conv = toExalted(j.core), toEx = conv.exPer;
-      ninjaUnit = ninjaUnit || j.core.primary;
-      if (conv.divine) divine = divine || conv.divine;
-      for (const [id, ex] of Object.entries(conv.rates)) rates[id] = rates[id] ?? ex;
-      const line = Object.fromEntries(j.lines.map(l => [l.id, l]));
-      const items = j.items.map(it => {
-        const l = line[it.id], ex = l && toEx ? +(l.primaryValue * toEx).toPrecision(3) : (it.id === j.core.primary ? toEx : null);
-        if (ex != null) rates[it.id] = ex;
-        // chg: 7-day price change in %, vol: amount traded (in exalted) — for the Market tab; useExchange puts both on GGG's figures
-        return { name: it.name, icon: it.image, ex, id: it.id, chg: l?.sparkline?.totalChange ?? null, spark: l?.sparkline?.data || null, vol: l?.volumePrimaryValue != null && toEx ? Math.round(l.volumePrimaryValue * toEx) : null };
-      });
-      if (items.length) categories.push({ name, items });
-      log(`  ${name}: ${items.length} items`);
-    } catch (e) { failed.push(name); log(`  ${name}: skipped (${e.message})`); }
-  }
-  const total = categories.reduce((n, c) => n + c.items.length, 0);
-  if (total < 20) throw new Error(`only ${total} items for ${league}`);
-  return { league, divine: divine && +divine.toFixed(1), categories, rates, uniques: await uniques(league, rates, log, failed), ninjaUnit: ninjaUnit || 'exalted', failed };
-}
-
-// Unique items with prices, art and 7-day trends, grouped like PoE Overlay II: Armour, Weapons, Accessories, Flasks, Other.
-const UNIQUE_TYPES = [['UniqueArmours', 'Armour'], ['UniqueWeapons', 'Weapons'], ['UniqueAccessories', 'Accessories'], ['UniqueFlasks', 'Flasks'], ['UniqueCharms', 'Flasks'],
-  ['UniqueJewels', 'Other'], ['UniqueSanctumRelics', 'Other'], ['UniqueTablets', 'Other']];
 const plainText = t => t ? t.replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1').trim() : ''; // "[Tag|Text]" and "[Text]" game markup -> Text
-const modText = list => { const t = (list || []).map(m => plainText(m.text)).filter(Boolean); return t.length ? t : null; };
-async function uniques(league, rates, log, failed) {
-  const out = [];
-  for (const [type, group] of UNIQUE_TYPES) {
-    try {
-      const j = await get(`${API}/economy/stash/current/item/overview?league=${encodeURIComponent(league)}&type=${type}`);
-      const toEx = toExalted(j.core).exPer ?? rates[j.core?.primary] ?? null;
-      for (const l of j.lines || []) out.push({ type, name: l.name, base: l.baseType, icon: l.icon, group, cat: String(l.category || '').replace(/^\[|\]$/g, '').split('|').pop(),
-        ex: l.primaryValue != null && toEx ? +(l.primaryValue * toEx).toPrecision(3) : null, chg: l.sparkLine?.totalChange ?? null, spark: l.sparkLine?.data || null, listings: l.listingCount ?? null, corrupted: !!l.corrupted,
-        // What the item says in game, for the loot board's hover card.
-        lvl: l.levelRequired || null, req: modText(l.requirementModifiers), imp: modText(l.implicitModifiers), mods: modText(l.explicitModifiers), flavour: l.flavourText ? l.flavourText.replace(/\r/g, '') : null });
-    } catch (e) { failed.push(type); log(`  ${type}: skipped (${e.message})`); }
-  }
-  log(`  Uniques: ${out.length}`);
-  return out;
+// Market prices, one file per league. poe.ninja's rules: an app may not ask it from every player's PC, so the website's job asks
+// (tools/market-prices.js) and every Lootsmith reads the answer from lootsmith.app. Never call poe.ninja from here.
+// LOOTSMITH_PRICES: a folder to read them from instead (the website's job itself).
+const PRICES = 'https://lootsmith.app/app/data/prices/';
+const published = async file => process.env.LOOTSMITH_PRICES ? JSON.parse(fs.readFileSync(path.join(process.env.LOOTSMITH_PRICES, file), 'utf8')) : get(PRICES + file);
+const leagueFile = id => id.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json';
+async function marketPrices(league, log) {
+  // the first entry is the current challenge league. A league picked in Settings that has since ended
+  // (no longer listed) falls back to it too, so its prices don't freeze when a new league starts.
+  const ids = await leagueList();
+  if (!league || !ids.includes(league)) { if (league) log(`${league} has ended: using ${ids[0]}.`); league = ids[0]; }
+  const p = await published(leagueFile(league));
+  if (p.league !== league || !(p.categories || []).length || !Array.isArray(p.uniques)) throw new Error('price file for ' + league + ' looks wrong');
+  log(`  Market prices: ${p.categories.reduce((n, c) => n + c.items.length, 0)} items, ${p.uniques.length} uniques, from ${p.marketAt}`);
+  return p;
 }
 
 // Every unique in the game, grouped like PoE Overlay II (Armour, Weapons, Accessories, Flasks, Other):
@@ -520,7 +469,8 @@ function keepFailed(prices, old) {
 async function refresh(league, log = console.log, gameTime = 0) {
   const old = parseData() || {}; // its own copy: it is changed below
   let prices = null, gear = null;
-  try { prices = keepFailed(await ninja(league, log), old); } catch (e) { log('Prices: kept old (' + e.message + ')'); }
+  for (const u of Object.keys(loadCache())) if (u.startsWith('https://poe.ninja/')) delete httpCache[u]; // 4 MB kept by versions that asked it directly
+  try { prices = keepFailed(await marketPrices(league, log), old); } catch (e) { log('Prices: kept old (' + e.message + ')'); }
   try { gear = await neverSink(); log(`  NeverSink ${gear.version}: ${Object.keys(gear.hideAt).length} blocks, ${Object.keys(gear.names).length} items with strictness data`); }
   catch (e) { log('Gear tiers: kept old (' + e.message + ')'); }
   if (!prices && !gear) throw new Error('nothing could be downloaded');
@@ -555,8 +505,8 @@ async function refresh(league, log = console.log, gameTime = 0) {
   return db;
 }
 
-// Leagues with market data, current one first (documented endpoint).
-async function leagueList() { return (await get(`${API}/economy/leagues`)).map(l => l.id); }
+// Leagues with market data, current one first.
+async function leagueList() { return (await published('leagues.json')).leagues; }
 
-module.exports = { ninja, keepFailed, markNoChance, addVersion, keywords, liveNames, lastChange, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, infoStale, leagueList, useExchange, toExalted, refresh, parseNeverSink, readOld, dataFile, readHistory, recordHistory };
+module.exports = { get, saveCache, plainText, marketPrices, leagueFile, keepFailed, markNoChance, addVersion, keywords, liveNames, lastChange, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, infoStale, leagueList, useExchange, refresh, parseNeverSink, readOld, dataFile, readHistory, recordHistory };
 if (require.main === module) refresh(process.argv[2]).catch(e => console.log('Could not update, keeping the old data: ' + e.message));

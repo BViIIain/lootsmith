@@ -10,11 +10,14 @@ const FILES = { 'data.js': '/data.js', 'anoints.js': '/anoints.js', 'essences.js
   'data/iteminfo.json': '/api/iteminfo', 'data/history.json': '/api/history', 'data/uniques.json': '/api/uniques' };
 
 async function run(out) {
-  const started = Date.now(), kept = process.env.WEB_DATA_DIR, work = kept || fs.mkdtempSync(path.join(os.tmpdir(), 'lootsmith-web-'));
+  const kept = process.env.WEB_DATA_DIR, work = kept || fs.mkdtempSync(path.join(os.tmpdir(), 'lootsmith-web-'));
   fs.mkdirSync(path.join(work, 'dir'), { recursive: true });
-  const srv = spawn(process.execPath, [path.join(ROOT, 'server.js'), '--no-open'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'],
+  process.env.LOOTSMITH_DATA = path.join(work, 'market'); // its own download cache, set before update-prices.js loads
+  const prices = path.join(work, 'market', 'prices'); fs.mkdirSync(prices, { recursive: true });
+  await require('./market-prices.js').collect(prices).catch(e => console.log('  Market prices: kept old (' + e.message + ')'));
+  const started = Date.now(), srv = spawn(process.execPath, [path.join(ROOT, 'server.js'), '--no-open'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'],
     // its own temp folder too: the server writes its key there, and would replace the one of a Lootsmith running on this PC
-    env: { ...process.env, TEMP: work, TMP: work, TMPDIR: work, LOOTSMITH_PORT: String(PORT), LOOTSMITH_DATA: work, LOOTSMITH_DIR: path.join(work, 'dir') } });
+    env: { ...process.env, TEMP: work, TMP: work, TMPDIR: work, LOOTSMITH_PORT: String(PORT), LOOTSMITH_DATA: work, LOOTSMITH_PRICES: prices, LOOTSMITH_DIR: path.join(work, 'dir') } });
   srv.stdout.on('data', d => process.stdout.write('  server: ' + d));
   const gone = new Promise(ok => srv.once('exit', ok));
   const base = `http://127.0.0.1:${PORT}`;
@@ -39,6 +42,7 @@ async function run(out) {
       fs.writeFileSync(path.join(out, file), body);
       console.log('wrote', file, (body.length / 1024).toFixed(0) + ' KB');
     }
+    fs.cpSync(prices, path.join(out, 'data/prices'), { recursive: true }); // what every Lootsmith reads its market prices from
     await require('./build-mod-pools.js').forSite(path.join(out, 'data/mods.json'), work); // the modifier list the app downloads
   } finally {
     srv.kill(); await gone;
