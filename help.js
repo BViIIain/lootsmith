@@ -5,18 +5,19 @@
   const FIGS = {
     filter: { w: 1400, h: 640, notes: [
       [144, 76, 'Style your loot: colours, sounds, beams and icons for each tier.'],
-      [927, 91, 'Keep filter updated: saves by itself after every change and price update.'],
-      [1097, 74, 'More: download the filter, share it with a code, back up or restore your settings.'],
-      [1184, 72, 'Save to Path of Exile 2. Reload the filter in game after each save.'],
-      [92, 130, 'Strictness: how much gets hidden. Auto gets stricter from the campaign into maps; point at it to see how strict it gets where.'],
-      [609, 128, 'How quickly Auto gets strict: Relaxed, Balanced or Tough.'],
+      [909, 91, 'Keep filter updated: saves by itself after every change and price update.'],
+      [1079, 74, 'More: download the filter, share it with a code, back up or restore your settings.'],
+      [1166, 72, 'Save to Path of Exile 2. Reload the filter in game after each save.'],
+      [56, 130, 'Your filters. Pick one to open it, or make a new one, for example one per character.'],
+      [274, 130, 'Strictness: how much gets hidden. Auto gets stricter from the campaign into maps; point at it to see how strict it gets where.'],
+      [791, 128, 'How quickly Auto gets strict: Relaxed, Balanced or Tough.'],
       [396, 200, 'Your character, read from the game. Auto follows your zone; point at the name to see which zone that is.'],
-      [1222, 130, 'The filter’s name, the game mode and Your gear. Click to open them.'],
+      [1222, 130, 'The game mode and Your gear. Click to open them.'],
       [523, 201, 'The zone the preview is for.'],
       [12, 222, 'Lists of items. Pick one to see its items below the preview.'],
       [280, 262, 'How drops will look in game. Crossed out means hidden at this strictness.'],
-      [1150, 522, 'Put this list’s items back in their recommended tiers.'],
-      [274, 568, 'Find any item in the game, even one that isn’t in a list.'],
+      [1133, 536, 'Put this list’s items back in their recommended tiers.'],
+      [288, 582, 'Find any item in the game, even one that isn’t in a list.'],
     ] },
     looks: { w: 666, h: 403, notes: [
       [160, 50, 'How a drop of this tier looks in game, with a unique of the same tier below it.'],
@@ -178,6 +179,10 @@
         ['Personal', 'Your own tier. Anything you put there always shows, at every strictness.'],
         ['Hidden', 'Never shows. Hold <b>Alt</b> in game to see hidden drops anyway.'],
         ['Find any item', 'Type in the search box above the tiers, then drag the item into a tier. It finds items that aren’t in a list too.']])}
+      ${more('More than one filter', [['Make one', 'Open the <b>Filter</b> list above the tiers and pick <b>＋ New filter…</b>. It starts as a copy of the one you have open.'],
+        ['Switch', 'Pick a filter in the list. Its strictness, tier moves, added items, game mode and gear come back. Colours and sounds are the same for all.'],
+        ['In game', 'Each filter has its own file. After switching, pick it under Options › Game › Item Filter.'],
+        ['Kept up to date', 'Lootsmith only updates the filter you have open, so open one again before you use it.']])}
       ${more('Game mode and Your gear', [['Where they are', 'Behind the button at the right that shows what’s set, like “Softcore, your gear on”.'],
         ['Softcore and Hardcore', 'Each uses its own league’s prices.'],
         ['Solo Self-Found', 'Never hides crafting currency below Very Strict, and hides rare gear your build can’t use in maps.'],
@@ -196,7 +201,7 @@
     ['share', 'Sharing your filter', 'Send your whole filter to a friend as one line of text: your strictness, tier moves, added items and looks.', `
       ${steps(['Open <b>More…</b> (next to Save) and click <b>Copy a share code</b>. The code starts with <b>LS1:</b> and is usually short enough for a Discord message.', 'Your friend opens <b>More… › Load a share code…</b>, pastes it and clicks <b>Use this filter</b>.', `They press <b>${WEB ? 'Download filter' : 'Save to Path of Exile 2'}</b> and reload the filter in game.`])}
       ${tips([['What it replaces', 'Their strictness, tiers, added items and looks. Lootsmith asks first.'],
-        ['What stays theirs', 'Their filter name, game mode, gear and characters. To keep the old setup, they can click <b>Back up my settings</b> first.']])}`],
+        ['What stays theirs', 'Their filter name, game mode, gear and other filters. To keep the old setup, they can click <b>Back up my settings</b> first.']])}`],
     ['market', 'Market', WEB ? 'Live prices for the current league, updated several times a day.' : 'Live prices for the current league, refreshed every 15 minutes.', `${fig('market')}
       ${tips([['See who’s selling', 'Click a row in <b>All uniques</b> to see its cheapest listings right now.'],
         ['A ~ before a price', 'Few people traded that item in the last 24 hours, so it’s a rough guide.'],
@@ -237,10 +242,13 @@
         ['Not included', 'Corrupting, fracturing and Forgemarks.']])}`],
     ['character', 'Character', 'Lootsmith reads the game’s own log on your PC to show how each character is doing. Nothing is sent anywhere.', `
       ${tips([['Your time', 'Play time, sessions, where your time went and how long you were AFK.'],
-        ['Campaign and levels', 'How far you are, and the time spent on each level.'],
-        ['Maps and deaths', 'Maps run, deaths per hour and the deadliest zones.'],
+        ['Campaign and endgame', 'Open the box, then click an act or <b>Endgame</b> to see every area in it: its level, your time there, levels gained and deaths. Click a column title to sort by it.'],
+        ['Where you died', 'Click the red number to see when. The game’s log has no XP in it, only level-ups, so XP for one map can’t be shown.'],
+        ['See the area', 'Hover an underlined name for a picture. Most campaign areas have one, few maps do.'],
         ['Your gear', `What you’ve saved in ${go('mygear', 'My gear')}, added up for each weapon set.`],
         ['AFK screen', 'When the game puts you AFK, your session so far shows over the game. Move the mouse or press any key and it goes. Switch it off in Settings.'],
+        ['Level not right?', 'Lootsmith sees your level when the game’s log on this PC says you levelled up. Levels from another PC, a console or a streaming service show after your next level-up here. The game has to be in English, Russian or Spanish.'],
+        ['Steam or standalone?', 'Lootsmith reads the game you played last. To always read the same one, pick it under <b>Game log</b> at the top of the page, or choose the folder the game is in.'],
         ['Nothing here yet?', 'Play for a moment with Lootsmith open, then pick a character at the top of the page.']])}`],
     ['settings', 'Settings & updates', 'Click <b>⚙ Settings</b> at the top right, then pick a page on the left: <b>Keys</b>, <b>On and off</b>, <b>General</b> or <b>About Lootsmith</b>.', `
       ${tips([['Your keys', 'Price check, Gear check and My gear. The last two follow your price check key until you pick your own.'],
@@ -250,13 +258,13 @@
         ['Updates', 'An update found when Lootsmith starts installs by itself. One found later asks before restarting. The light beside Settings turns red when there’s a new version: click <b>Update now</b>.'],
         ['Update when you want', 'Turn off <b>Install updates by itself</b> and nothing downloads until you press <b>Update now</b>.']])}
       <h3>More settings</h3>
-      ${more('A filter for each character', [['What it does', 'Each character keeps its own strictness, tier moves, added items, game mode and Your gear. The looks stay the same for all.'],
-        ['Switching', 'The game doesn’t tell Lootsmith when you change character. It switches when the new one levels up or dies. To switch right away, pick the character under <b>Filter for</b>, above your filter. A new one starts from the last one’s settings.'],
-        ['In game', 'With <b>Keep filter updated</b> on it saves the filter again too, so just press reload.']])}
+      ${more('A filter for each character', [['What it does', 'Each character uses its own filter, with its own strictness, tier moves, added items, game mode and Your gear. The looks stay the same for all.'],
+        ['Switching', 'The game doesn’t tell Lootsmith when you change character. It switches when the new one levels up or dies. To switch right away, pick its filter in the <b>Filter</b> list. A new character’s filter starts as a copy of the one you have open.'],
+        ['In game', 'Each filter is its own file, so pick the new one under Options › Game › Item Filter.']])}
       ${more('Names, help and starting over', [['Personal tier name', 'Rename the P tier, e.g. “Build items”.'],
         ['Ember animation', 'The embers drifting up behind every page. Switch them off here.'],
         ['Report a problem', 'Click <b>Feedback</b>, beside Settings. <b>Recent price checks</b> shows each step of the last few, which helps us find it.'],
-        ['Start over', '<b>More… › Reset everything to defaults</b> clears your tiers, looks, gear and characters.'],
+        ['Start over', '<b>More… › Reset everything to defaults</b> clears your tiers, looks, gear and other filters.'],
         ['The filter file', '<b>Show the filter text</b>, in the same window, shows exactly what goes in it.']])}`],
     ['pricecheck', 'Price check', 'In game, hover over any item and press <b>Ctrl + D</b>, or the key you picked in Settings. This panel opens over the game with the item’s price.', `${fig('pricecheck')}
       ${tips([['Change the search', 'Click a line to switch it on or off, or change its number. Then press <b>Search</b>.'],
@@ -327,7 +335,7 @@
   ];
   const GROUPS = { filter: 'In Lootsmith', pricecheck: 'While you play' }; // the chapter each group of the menu begins with
 
-  function open() {
+  function open(id) {
     let dlg = document.getElementById('dlgHelp');
     if (!dlg) {
       const at = i => SECTIONS[i] && `<button data-sec="${SECTIONS[i][0]}">`, name = i => `<b>${SECTIONS[i][1]}</b></button>`;
@@ -341,8 +349,9 @@
       const show = id => { for (const s of main.children) s.hidden = s.id !== 'help-' + id; for (const b of dlg.querySelectorAll('.snav button')) { b.toggleAttribute('aria-current', b.dataset.sec === id); if (b.dataset.sec === id) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } main.scrollTop = 0; };
       dlg.querySelector('[data-close]').onclick = () => dlg.close();
       dlg.addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (!b) return; e.preventDefault(); show(b.dataset.sec); main.focus(); });
-      show('start');
+      dlg.goTo = show; show('start');
     }
+    if (id) dlg.goTo(id);
     dlg.showModal();
   }
   window.LootsmithHelp = { open, FIGS };

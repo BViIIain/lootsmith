@@ -41,7 +41,7 @@ const PREFS_SCRIPT = prefs => `<script>(() => { const P = ${JSON.stringify(prefs
   addEventListener('pagehide', () => { if (t) send(); });
   if (!Object.keys(P).length) t = setTimeout(send, 2000); // first start with this version: copy what this window already remembers
 })();</script>`;
-const DEFAULT_SETTINGS = { zoom: 1, lang: 'en', league: null, afkScreen: true, keySound: true, similar: true, autoUpdate: true, gearHotkey: null, mineHotkey: null, panelAt: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league
+const DEFAULT_SETTINGS = { zoom: 1, lang: 'en', league: null, afkScreen: true, keySound: true, similar: true, autoUpdate: true, gearHotkey: null, mineHotkey: null, panelAt: null, gameLog: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league; gameLog null = the game played last
 const HOTKEY_KEYS = /^([A-Z0-9]|F([1-9]|1[0-2]))$/;
 let settings = (() => { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { return { ...DEFAULT_SETTINGS }; } })();
 try { settings.hotkey = checkHotkey(settings.hotkey); } catch { settings.hotkey = DEFAULT_SETTINGS.hotkey; } // a saved key that isn't allowed goes back to Ctrl+D
@@ -79,6 +79,7 @@ function setSettings(patch) {
   const NAMES = { hotkey: 'price check', gearHotkey: 'gear check', mineHotkey: 'My gear' };
   for (const a of Object.keys(NAMES)) if (patch[a] !== undefined) for (const b of Object.keys(NAMES)) if (a !== b && sameKey(next[a], next[b])) throw new Error(`That is your ${NAMES[b]} key. Pick another one.`);
   if (patch.panelAt !== undefined) { const p = patch.panelAt; if (p !== null && !(Number.isFinite(p?.x) && Number.isFinite(p?.y))) throw new Error('bad place'); next.panelAt = p && { x: Math.round(p.x), y: Math.round(p.y) }; } // where you dragged the pop-up
+  if (patch.gameLog !== undefined) next.gameLog = patch.gameLog === null ? null : gameLogIn(patch.gameLog);
   if (patch.afkScreen !== undefined) next.afkScreen = !!patch.afkScreen;
   if (patch.keySound !== undefined) next.keySound = !!patch.keySound;
   if (patch.similar !== undefined) next.similar = !!patch.similar;
@@ -143,7 +144,17 @@ let logFile, player = null;
 // The log written to last: with both the Steam and the standalone game installed, that's the one you play.
 const logTime = f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
 const newestLog = list => list.map(f => [logTime(f), f]).filter(x => x[0]).sort((a, b) => b[0] - a[0])[0]?.[1];
-const findLog = () => (logFile = newestLog(logCandidates()));
+const findLog = () => (logFile = settings.gameLog && logTime(settings.gameLog) ? settings.gameLog : newestLog(logCandidates())); // the one you picked, while it's there
+// The log of the game folder (or log) you picked. Only ever a file called logs\Client.txt.
+function gameLogIn(p) {
+  if (typeof p !== 'string' || p.length > 400 || !path.isAbsolute(p)) throw new Error('bad folder');
+  const log = ['', 'Client.txt', 'logs/Client.txt'].map(x => path.join(p, x)).find(f => /[\\/]logs[\\/]Client\.txt$/i.test(f) && logTime(f));
+  if (!log) throw new Error('There’s no game log in that folder. Pick the folder Path of Exile 2 is installed in, and start the game once first.');
+  return log;
+}
+// The game logs on this PC, newest first, for the picker on the Character page
+const gameLogs = () => [...new Map([...logCandidates(), settings.gameLog].filter(f => f && logTime(f)).map(f => [path.normalize(f).toLowerCase(), path.normalize(f)])).values()]
+  .map(f => ({ path: f, from: /[\\/]steamapps[\\/]/i.test(f) ? 'Steam' : /[\\/]Epic/i.test(f) ? 'Epic Games' : 'Standalone', last: logTime(f) / 1000 })).sort((a, b) => b.last - a.last);
 const LOG_TAIL = 3 * 1024 * 1024;
 // Your level and zone from the game log: the end of it the first time, then only the lines added since
 function playerReader() {
@@ -174,6 +185,8 @@ function readPlayer() {
 }
 
 // ---------- character summary (whole game log, then only the new lines) ----------
+// Pictures of areas on the Path of Exile 2 Wiki, by the game's own area id
+const AREA_PICS = require('./area-pics.json'), withPics = r => { for (const a of [...r.areas, ...r.maps.recent, ...r.recentDeaths]) if (AREA_PICS[a.id]) a.pic = 'https://www.poe2wiki.net/images/' + AREA_PICS[a.id]; return r; };
 let journal = null, jFile = null, jOffset = 0, jBusy = null;
 function updateJournal() {
   if (jBusy) return jBusy;
@@ -418,7 +431,8 @@ const server = http.createServer(async (req, res) => {
       const text = b.text == null ? null : str(b.text, 20000); if (text === '' || (b.text != null && !text)) throw new Error('No item text. In game, hover an item and press the key.');
       const was = mygear.save(mygear.current(who, ask), str(b.slot, 10), text);
       return send(res, 200, { ...await myGear(ask), was }); }
-    if (url.pathname === '/api/journal' && req.method === 'GET') { const j = await updateJournal(); return send(res, 200, j ? j.summary(str(url.searchParams.get('char'), 64), Date.now() / 1000) : { none: true }); }
+    if (url.pathname === '/api/gamelogs' && req.method === 'GET') return send(res, 200, { logs: gameLogs(), picked: settings.gameLog, used: findLog() || null });
+    if (url.pathname === '/api/journal' && req.method === 'GET') { const j = await updateJournal(); return send(res, 200, j ? withPics(j.summary(str(url.searchParams.get('char'), 64), Date.now() / 1000)) : { none: true }); }
     if (url.pathname === '/api/profile' && req.method === 'POST') {
       const p = JSON.parse(await readBody(req, 5 * 1024 * 1024));
       if (!p || typeof p !== 'object' || Array.isArray(p)) return send(res, 400, { error: 'not a profile' });
@@ -485,7 +499,7 @@ async function start({ embedded: inApp = false } = {}) {
 }
 // When you went AFK (seconds), or null: read from the game log, for the AFK screen.
 const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
-module.exports = { server, playerReader, newestLog, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
+module.exports = { server, playerReader, newestLog, gameLogIn, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
 if (require.main === module) start().catch(e => {
   if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
   else { log('Could not start:', e.message); process.exit(1); }

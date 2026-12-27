@@ -438,18 +438,46 @@
     const strictness = p.strictness === 'auto' || p.strictness == null ? 'auto' : clamp(p.strictness, 0, 6);
     // Gear with sockets / quality shown over everything but your own items (off unless you turn it on); quality = minimum %
     const sv = p.salvage && typeof p.salvage === 'object' ? p.salvage : {}, salvage = { sockets: sv.sockets === true, quality: sv.quality ? clamp(Math.round(sv.quality), 1, 30) : 0 };
-    // A filter per character: each character's own strictness and tier moves (looks stay shared). Kept tidy: 50 characters.
-    const chars = {};
-    if (!p.inChar) for (const [n, c] of Object.entries(p.chars && typeof p.chars === 'object' ? p.chars : {}).slice(0, 50)) { const k = clean(n).slice(0, 40); if (k && c && typeof c === 'object') chars[k] = charPart(normalizeProfile({ ...charPart(c), customs: c.customs, custom: c.custom, inChar: true /* older saves */ }, db)); }
-    return { savedAt: Number(p.savedAt) || 0, name: clean(p.name) || 'Lootsmith', styles, salvage, perChar: p.perChar === true, char: clean(p.char).slice(0, 40), charSeen: Number(p.charSeen) || 0, chars, plain: normPlain(p.plain), assign: assignOf(p.assign), own: mainOwn, rar: rarOf(p.rar, mainOwn), strictness, autoOffset: clamp(p.autoOffset ?? 0, -1, 1), autoSave: !!p.autoSave, mode: MODES[p.mode] ? p.mode : 'trade', gear: normGear(p.gear), pName: clean(p.pName).replace(/[<>&"]/g, '').slice(0, 24) || null };
+    // Your other filters by name: each its own strictness, tier moves, mode and gear (looks stay shared). Kept tidy: 50.
+    // links: the filter each character uses. Older saves kept one setup per character: each becomes a filter with that name.
+    const name = filterName(p.name), filters = {}, links = {}, char = clean(p.char).slice(0, 40), obj = o => Object.entries(o && typeof o === 'object' ? o : {}), older = !p.filters && p.chars;
+    if (!p.inFilter) for (const [n, c] of obj(older || p.filters).slice(0, 50)) {
+      if (!clean(n) || !c || typeof c !== 'object' || (older && clean(n).slice(0, 40) === char)) continue;
+      const k = freeName(filterName(n), [name, ...Object.keys(filters)]); if (older) links[clean(n).slice(0, 40)] = k;
+      filters[k] = filterPart(normalizeProfile({ ...filterPart(c), customs: c.customs, custom: c.custom, inFilter: true /* older saves */ }, db));
+    }
+    if (older && char) links[char] = name;
+    for (const [n, f] of obj(p.links).slice(0, 200)) if (clean(n) && (f === name || Object.hasOwn(filters, f))) links[clean(n).slice(0, 40)] = f;
+    return { savedAt: Number(p.savedAt) || 0, name, styles, salvage, perChar: p.perChar === true, char, charSeen: Number(p.charSeen) || 0, filters, links, pickedAs: clean(p.pickedAs).slice(0, 40), plain: normPlain(p.plain), assign: assignOf(p.assign), own: mainOwn, rar: rarOf(p.rar, mainOwn), strictness, autoOffset: clamp(p.autoOffset ?? 0, -1, 1), autoSave: !!p.autoSave, mode: MODES[p.mode] ? p.mode : 'trade', gear: normGear(p.gear), pName: clean(p.pName).replace(/[<>&"]/g, '').slice(0, 24) || null };
   }
-  const CHAR_KEYS = ['strictness', 'autoOffset', 'assign', 'own', 'rar', 'salvage', 'mode', 'gear'];
-  const charPart = p => Object.fromEntries(CHAR_KEYS.map(k => [k, p[k]]));
-  // Playing another character: keep the last one's settings, take the new one's (a character seen for the first time starts from the current settings).
-  function switchChar(profile, to) {
-    const name = clean(to).slice(0, 40); if (!name || name === profile.char) return profile;
-    const chars = { ...profile.chars }; if (profile.char) chars[profile.char] = JSON.parse(JSON.stringify(charPart(profile)));
-    return { ...profile, ...(chars[name] ? JSON.parse(JSON.stringify(chars[name])) : {}), chars, char: name };
+  const FILTER_KEYS = ['strictness', 'autoOffset', 'assign', 'own', 'rar', 'salvage', 'mode', 'gear'];
+  const filterPart = p => JSON.parse(JSON.stringify(Object.fromEntries(FILTER_KEYS.map(k => [k, p[k]]))));
+  const filterName = s => clean(s).slice(0, 80).replace(/^__proto__$/, '') || 'Lootsmith';
+  // Only what server.js accepts in a file name: accents become plain letters (é -> e), other symbols go.
+  const fileName = name => (name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^\w\- .'()]/g, '').replace(/\s+/g, ' ').replace(/\.{2,}/g, '.')
+    .slice(0, 80).replace(/^[\s.]+|[\s.]+$/g, '') || 'Lootsmith') + '.filter';
+  // The filter that would be saved to the same file as this name (Windows doesn't tell capitals apart), if any
+  const sameFile = (name, names) => names.find(n => fileName(n).toLowerCase() === fileName(name).toLowerCase());
+  function freeName(name, names) { let n = name; for (let i = 2; sameFile(n, names); i++) n = `${name.slice(0, 70)} ${i}`; return n; }
+  // Another filter: keep this one's settings, take the other's (a new name starts from the current settings).
+  function pickFilter(profile, to) {
+    const name = filterName(to); if (name === profile.name) return profile;
+    const filters = { ...profile.filters, [profile.name]: filterPart(profile) }, next = Object.hasOwn(filters, name) ? filters[name] : {}; delete filters[name];
+    return { ...profile, ...next, filters, name };
+  }
+  // Another character: its own filter. One seen for the first time takes the open filter if nobody uses that yet, else a new one with its name.
+  function playChar(profile, who) {
+    const char = clean(who).slice(0, 40); if (!char || char === profile.char) return profile;
+    const names = [profile.name, ...Object.keys(profile.filters)], taken = Object.values(profile.links).includes(profile.name) && names.length < 50;
+    const to = Object.hasOwn(profile.links, char) ? profile.links[char] : taken ? freeName(filterName(char), names) : profile.name;
+    return { ...pickFilter(profile, to), char, links: { ...profile.links, [char]: to } };
+  }
+  function renameFilter(profile, to) { // the open one
+    const name = filterName(to); return { ...profile, name, links: Object.fromEntries(Object.entries(profile.links).map(([c, f]) => [c, f === profile.name ? name : f])) };
+  }
+  function removeFilter(profile, next) { // the open one: another opens
+    const p = pickFilter(profile, next); delete p.filters[profile.name];
+    return { ...p, char: '', links: Object.fromEntries(Object.entries(p.links).filter(([, f]) => f !== profile.name)) };
   }
   // A unique base type takes the tier of its best unique (the filter can't tell uniques on one base apart).
   const tierOf = (profile, item) => item.members && item.members.length ? item.members.map(m => profile.assign[m.key] || item.at[m.key]).sort((a, b) => TIERS.indexOf(a) - TIERS.indexOf(b))[0] : profile.assign[item.key] || item.auto;
@@ -708,7 +736,7 @@
     return lo <= hi;
   }
 
-  const Core = { MODES, WEAPONS, ARMOUR_KINDS, CLASS_GEAR, gearFor, gearMaps, switchChar, stillShows, chanceList, CUSTOM_SOUNDS, soundFile, MY_SOUND, PLAIN, plainEdited, tierName, tierLetter, RARITIES, MAX_OWN, STYLED, TIERS, TIER_NAMES, STRICTNESS, STRICT_INFO, AUTO_MODES, CAMPAIGN_MAX, COLORS, BEAM_COLORS, SHAPES, THEMES, RULES, RULE_CATEGORY, CAT_HINTS, EXTRAS,
+  const Core = { MODES, WEAPONS, ARMOUR_KINDS, CLASS_GEAR, gearFor, gearMaps, filterName, fileName, sameFile, pickFilter, playChar, renameFilter, removeFilter, stillShows, chanceList, CUSTOM_SOUNDS, soundFile, MY_SOUND, PLAIN, plainEdited, tierName, tierLetter, RARITIES, MAX_OWN, STYLED, TIERS, TIER_NAMES, STRICTNESS, STRICT_INFO, AUTO_MODES, CAMPAIGN_MAX, COLORS, BEAM_COLORS, SHAPES, THEMES, RULES, RULE_CATEGORY, CAT_HINTS, EXTRAS,
     autoBands, segments, strictnessAt, recommend, hiddenRanges, buildDb, autoTier, normStyle, uniqueStyle, normalizeProfile, tierOf, hideOf, isHidden, generate, forConsole, clean };
   root.Core = Core;
   if (typeof module !== 'undefined') module.exports = Core;

@@ -9,7 +9,7 @@ const out = [], WHO = 'Exile'; let t = new Date(); t.setDate(t.getDate() - 13); 
 const p2 = n => String(n).padStart(2, '0'), at = () => `${t.getFullYear()}/${p2(t.getMonth() + 1)}/${p2(t.getDate())} ${p2(t.getHours())}:${p2(t.getMinutes())}:${p2(t.getSeconds())}`;
 const say = s => out.push(`${at()} 1 a [INFO Client 1] ${s}`), go = (level, id, name) => { out.push(`${at()} 1 a [DEBUG Client 1] Generating level ${level} area "${id}" with seed ${rnd(1e6) + 1}`); say(`[SCENE] Set Source [${name}]`); }, wait = min => { t = new Date(+t + min * 60000); };
 let lvl = 1; const level = () => say(`: ${WHO} (Ranger) is now level ${++lvl}`), odds = n => rnd(100) < n;
-const extras = () => { if (odds(50)) say(`: ${1 + rnd(9)} Items identified`); if (odds(12)) say(': Trade accepted.'); if (odds(70)) say(': Successfully allocated passive skill id: x, name: x'); if (odds(9)) say(`: ${WHO} has been slain.`); };
+const extras = () => { if (odds(50)) say(`: ${1 + rnd(9)} Items identified`); if (odds(12)) say(': Trade accepted.'); if (odds(70)) say('Successfully allocated passive skill id: x, name: x'); if (odds(9)) say(`: ${WHO} has been slain.`); };
 const zones = ACTS.flatMap((a, i) => a.map((n, k) => [i + 1, k + 1, n])); let z = 0;
 for (let day = 0; day < 14; day++) {
   out.push(`${at()} ***** LOG FILE OPENING *****`); const until = +t + (100 + rnd(110)) * 60000;

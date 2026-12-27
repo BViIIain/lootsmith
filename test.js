@@ -312,12 +312,24 @@ for (const d of [db, dbOld]) {
 // A filter per character: each keeps its own strictness and tier moves; looks stay shared; it survives saving and loading.
 {
   let p = C.normalizeProfile({ perChar: true, char: 'Alpha', strictness: 2, own: { 'Iron Ring': 'P' }, styles: { S: { font: 44 } } }, db);
-  p = C.switchChar(p, 'Beta'); assert(p.char === 'Beta' && p.strictness === 2, 'a new character starts from the current settings');
+  p = C.playChar(p, 'Alpha0'); assert.deepStrictEqual([p.name, p.links], ['Lootsmith', { Alpha0: 'Lootsmith' }], 'the first character takes the filter you have');
+  p = C.playChar(p, 'Beta'); assert(p.char === 'Beta' && p.name === 'Beta' && p.strictness === 2, 'a new character gets a filter of its own, starting from the current settings');
   p.strictness = 5; p.own = {}; p.styles.S.font = 40;
-  p = C.switchChar(p, 'Alpha'); assert(p.strictness === 2 && p.own['Iron Ring'] === 'P' && p.styles.S.font === 40, 'back to Alpha: its tiers, the shared look');
-  const q = C.normalizeProfile(JSON.parse(JSON.stringify(C.switchChar(p, 'Beta'))), db);
-  assert(q.perChar && q.char === 'Beta' && q.strictness === 5 && q.chars.Alpha.strictness === 2 && !q.chars.Alpha.chars, 'kept through a save and load');
-  assert.strictEqual(C.switchChar(p, 'Alpha'), p, 'same character: nothing changes');
+  p = C.playChar(p, 'Alpha0'); assert(p.name === 'Lootsmith' && p.strictness === 2 && p.own['Iron Ring'] === 'P' && p.styles.S.font === 40, 'back to Alpha: its tiers, the shared look');
+  const q = C.normalizeProfile(JSON.parse(JSON.stringify(C.playChar(p, 'Beta'))), db);
+  assert(q.perChar && q.char === 'Beta' && q.strictness === 5 && q.filters.Lootsmith.strictness === 2 && !q.filters.Lootsmith.filters && q.links.Beta === 'Beta', 'kept through a save and load');
+  assert.strictEqual(C.playChar(p, 'Alpha0'), p, 'same character: nothing changes');
+  // filters picked by name; saves from before 1.9.128 kept one setup per character
+  let f = C.pickFilter(C.normalizeProfile({ name: 'Titan', strictness: 1 }, db), 'Ranger'); f.strictness = 4; f.assign.x = 'S'; f = C.pickFilter(f, 'Titan');
+  assert.deepStrictEqual([f.strictness, f.assign, f.filters.Ranger.strictness, Object.keys(f.filters)], [1, {}, 4, ['Ranger']], 'each filter keeps its own settings');
+  f.links = { A: 'Titan', B: 'Ranger' }; f = C.renameFilter(f, 'Smith'); assert.deepStrictEqual(f.links, { A: 'Smith', B: 'Ranger' });
+  f = C.removeFilter(f, 'Ranger'); assert.deepStrictEqual([f.name, f.strictness, f.filters, f.links], ['Ranger', 4, {}, { B: 'Ranger' }], 'deleting opens another and forgets who used it');
+  const m = C.normalizeProfile({ name: 'Mine', perChar: true, char: 'Alpha', strictness: 3, chars: { Alpha: { strictness: 0 }, Beta: { strictness: 5 }, 'MINE': { strictness: 6 }, 'Имя': { strictness: 1 }, constructor: { strictness: 2 } } }, db);
+  assert.deepStrictEqual([m.name, m.strictness, m.filters.Beta.strictness, m.filters['MINE 2'].strictness, m.filters.Alpha], ['Mine', 3, 5, 6, undefined], 'old characters become filters; the one in use keeps its newest settings and file name');
+  assert.deepStrictEqual(m.links, { Alpha: 'Mine', Beta: 'Beta', MINE: 'MINE 2', 'Имя': 'Имя', constructor: 'constructor' });
+  const all = [m.name, ...Object.keys(m.filters)]; assert.strictEqual(new Set(all.map(n => C.fileName(n).toLowerCase())).size, all.length, 'no two filters share a file');
+  assert.deepStrictEqual(C.normalizeProfile(JSON.parse(JSON.stringify(m)), db).filters, m.filters, 'and only once');
+  assert.strictEqual(C.pickFilter(C.normalizeProfile({}, db), 'constructor').strictness, 'auto', 'a name JavaScript knows is just a name');
   assert(!C.normalizeProfile({}).perChar, 'off by default');
   // one of your characters dying later in the same session: you switched to it. A party member's death changes nothing.
   const j = require('./journal.js').createJournal(), L = (t, s) => `2026/12/12 10:0${t}:00 1 a [INFO Client 1] : ${s}\n`;
@@ -325,7 +337,12 @@ for (const d of [db, dbOld]) {
   j.feed(L(2, 'Friend has been slain.')); assert.strictEqual(j.characters()[0].name, 'Alpha'); j.feed(L(3, 'Beta has been slain.')); assert.deepStrictEqual([j.characters()[0].name, j.summary('Beta').deaths], ['Beta', 1]);
   // Steam and standalone both installed: the log written to last is yours
   const path = require('path'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'lootsmith-log-')), [a, b] = ['a', 'b'].map(n => path.join(dir, n)); fs.writeFileSync(a, ''); fs.writeFileSync(b, ''); fs.utimesSync(a, 1e9, 1e9);
-  assert.strictEqual(require('./server.js').newestLog([a, b, path.join(dir, 'none')]), b); fs.rmSync(dir, { recursive: true });
+  assert.strictEqual(require('./server.js').newestLog([a, b, path.join(dir, 'none')]), b);
+  // Picking the game's folder, its logs folder or the log finds the log; any other file or folder is refused
+  const { gameLogIn } = require('./server.js'), logs = path.join(dir, 'game', 'logs'), log = path.join(logs, 'Client.txt'); fs.mkdirSync(logs, { recursive: true }); fs.writeFileSync(log, ''); fs.writeFileSync(path.join(dir, 'Client.txt'), '');
+  for (const p of [path.join(dir, 'game'), logs, log]) assert.strictEqual(gameLogIn(p), log);
+  for (const p of [dir, a, path.join(dir, 'Client.txt'), 'logs', 5]) assert.throws(() => gameLogIn(p));
+  fs.rmSync(dir, { recursive: true });
 }
 // In English the page has no Lang: every use of it checks first (without, the Character page stayed on "Reading your game log…")
 for (const f of ['index.html', 'pc-ui.js', 'help.js', 'mygear.js']) for (const [, before] of fs.readFileSync(f, 'utf8').matchAll(/(.{0,40})\bLang\.\w+/g)) assert(/window\.Lang (\?|&&)[^;]*$/.test(before), f + ': Lang without a check: ' + before);
@@ -569,6 +586,7 @@ assert.strictEqual(js.maps.count, 2, 'portal trips are one run; a new seed is a 
 assert.strictEqual(js.maps.recent[1].time, 300 + 180, 'run time adds up both visits');
 assert.strictEqual(js.maps.recent[0].time, 720 - 600, 'AFK time not counted');
 assert.strictEqual(js.places.find(p => p.place === 'Maps').time, 300 + 180 + 120);
+assert.deepStrictEqual(js.areas.map(a => [a.name, a.kind, a.high, a.visits, a.time, a.best, a.levels, a.deaths.length]), [['Caldera', 'map', 75, 2, 600, 120, 1, 1]], 'per area: runs, time, fastest run, levels and deaths; hideouts left out');
 assert.strictEqual(js.afk, 600, 'AFK time shown on its own');
 assert.strictEqual(js.sessions[0].afk, 600, 'and per session');
 assert.strictEqual(js.afkSince, null, 'not AFK now');
@@ -598,6 +616,9 @@ assert.strictEqual(js.session.xp, XPT[80] - XPT[79], 'XP this session: what the 
   const n = mk(); n.feed([...two, '2026/12/13 10:04:00 1 a [INFO Client 1] : New_Alt has been slain.', '2026/12/13 10:05:00 1 a [INFO Client 1] Closing game gracefully',
     '2026/12/14 10:00:00 ***** LOG FILE OPENING *****', '2026/12/14 10:01:00 1 a [INFO Client 1] : New_Alt (Ranger) is now level 9', ''].join('\n'));
   r = n.summary('New_Alt', at('22:00:00') + 86400); assert.deepStrictEqual([r.played, r.deaths, r.maps.recent[0].deaths, n.summary('Hero_One').played], [300, 1, 1, 600], 'time and death go to the right character');
+  // two game windows open: closing one doesn't stop the other
+  const w2 = mk(); w2.feed([...two, '2026/12/13 10:01:00 1 a [INFO Client 2] Closing game gracefully', '2026/12/13 10:01:01 1 a [INFO Client 2] : Hero_One (Witch) is now level 97', '2026/12/13 10:02:00 1 a [INFO Client 1] : Hero_One (Witch) is now level 96', ''].join('\n'));
+  assert.deepStrictEqual([w2.characters()[0].level, w2.summary().character.up], [96, at('10:02:00')]);
   const c = mk(); c.feed([...two, '2026/12/13 10:10:00 1 a [INFO Client 1] : Trade accepted.', ''].join('\n'));
   assert.strictEqual(c.summary(null, at('22:00:00')).session.time, 600 + 1800, 'a crash writes no closing line: play time stops half an hour after the last one');
   assert.strictEqual(c.summary(null, at('10:20:00')).session.time, 1200, 'a quiet spell while playing still counts'); }
@@ -654,7 +675,7 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
   const p = C.normalizeProfile({ strictness: 'custom', custom: 1, assign: {}, customs: [{ name: 'A', base: 0 }, { name: 'Maps', base: 5, assign: { [wis.key]: 'S' }, own: { 'Gold Ring': 'P' } }] }, db);
   assert.deepStrictEqual([p.strictness, C.tierOf(p, wis), p.own['Gold Ring'], 'customs' in p], [5, 'S', 'P', false], 'Custom preset kept as the setup');
   assert.strictEqual(C.normalizeProfile({ strictness: 'custom', customs: [] }, db).strictness, 'auto', 'no presets: Auto');
-  assert.strictEqual(C.normalizeProfile({ chars: { X: { strictness: 'custom', custom: 0, customs: [{ base: 4 }] } } }, db).chars.X.strictness, 4, 'per character too');
+  assert.strictEqual(C.normalizeProfile({ chars: { X: { strictness: 'custom', custom: 0, customs: [{ base: 4 }] } } }, db).filters.X.strictness, 4, 'per character too');
 }
 // Game mode and Your gear: old saves are unchanged; a Witch's campaign shows wands bigger and hides spears from Semi-Strict up.
 {
@@ -681,7 +702,7 @@ assert.strictEqual(toExalted({ primary: 'divine', rates: {} }).exPer, null, 'unk
   assert.strictEqual(C.normalizeProfile({ mode: 'nope' }, db).mode, 'trade');
   // each character keeps its own mode and gear
   let p = C.normalizeProfile({ perChar: true, char: 'A', mode: 'ssf', gear: C.gearFor('Ranger') }, db);
-  p = C.switchChar(p, 'B'); p.mode = 'hc'; p = C.switchChar(p, 'A');
+  p = C.playChar(C.playChar({ ...p, char: '' }, 'A'), 'B'); p.mode = 'hc'; p = C.playChar(p, 'A');
   assert.deepStrictEqual([p.mode, p.gear.cls], ['ssf', 'Ranger'], 'switching back restores A');
 }
 // Saving: only plain .filter names, only into the game folder (here a temporary one).

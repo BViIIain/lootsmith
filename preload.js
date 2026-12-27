@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('lootsmith', {
   updateState: () => ipcRenderer.invoke('update:state'),
   installUpdate: () => ipcRenderer.send('update:install'),
   onUpdate: cb => ipcRenderer.on('update:changed', (e, s) => cb(s)),
+  pickGame: () => ipcRenderer.invoke('pickGame'),
   copy: text => ipcRenderer.send('copy', String(text).slice(0, 500)),
 });

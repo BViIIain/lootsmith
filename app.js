@@ -342,6 +342,7 @@ ipcMain.on('overlay:size', (e, cssHeight) => {
   if (Math.abs(h - b.height) > 2 || y !== b.y) overlay.setBounds({ ...b, y, height: h });
 });
 // "Copy whisper" in the price panel: only a trade whisper ("@Name Hi, I would like to buy…") can be put on the clipboard.
+ipcMain.handle('pickGame', async () => { const r = await dialog.showOpenDialog(main, { title: server.say('Your Path of Exile 2 folder'), properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
 ipcMain.on('copy', (e, text) => { if (typeof text === 'string' && /^@\S+ Hi, I would like to buy /.test(text)) clipboard.writeText(text); });
 ipcMain.on('open', (e, url) => { if (typeof url === 'string' && SAFE_LINK.test(url)) shell.openExternal(url); });
 

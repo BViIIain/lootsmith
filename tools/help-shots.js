@@ -1,6 +1,6 @@
 // Retakes the help guide pictures: writes <outDir>/*.jpg (copy them to help/) and the marker spots in shots.json.
 // Pass 'waystone', 'pricecheck' or 'gear' (gear check, My gear and waystone) as a second argument to retake only that, 'market' for the Market and
-// Guides pictures, 'sim' for the crafting simulator, or 'web' for the website's pictures (copy those to web/).
+// Guides pictures, 'filter' for the loot filter picture, 'sim' for the crafting simulator, or 'web' for the website's pictures (copy those to web/; 'web quick' retakes only the loot filter and Character page).
 // Needs a test server on port 47811 with prices loaded, best with the made-up player of tools/demo-log.js. Run: electron tools/help-shots.js <outDir>
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
@@ -45,11 +45,12 @@ app.whenReady().then(async () => {
   if (ONLY === 'sim') { await simPics(js, (n, sel) => shot(w, n, { x: 0, y: 64, width: 1400, height: n === 'guideme' ? 640 : 720 }, sel).then(m => meta.push(m))); return done(meta); }
   // pictures show a new user's look, whatever the test profile was left with (in memory only, never saved)
   await js(`for (const t of Core.STYLED) profile.styles[t] = Core.normStyle(null, Core.THEMES.Classic[t]); true`);
-  await js(`localStorage.setItem('lootsmith.sceneMin','0'); document.querySelector('nav.sub [data-view=board]').click(); $('#previewAt').value='early'; document.querySelector('#seg button').click(); ${SCRUB}`); await wait(1200);
+  await js(`localStorage.setItem('lootsmith.sceneMin','0'); document.querySelector('nav.sub [data-view=board]').click(); $('#previewAt').value='early'; $('#autoSave').checked = true; $('#apply').classList.remove('pending'); document.querySelector('#seg button').click(); ${SCRUB}`); await wait(1200);
   await js(SCRUB);
   meta.push(await shot(w, 'filter', { x: 0, y: 0, width: 1400, height: 640 }, {
-    fname: '#fname', save: '#apply', keep: '#autoSave', more: '#menu', strict: '#seg', auto: '#seg button', autoMode: '#autoMode',
+    fpick: '#fpick', save: '#apply', keep: '#autoSave', more: '#menu', strict: '#seg', auto: '#seg button', autoMode: '#autoMode',
     looksTab: 'nav.sub [data-view=looks]', cats: '#catlist', preview: '#sceneGround', zone: '#previewAt', mini: '#sceneToggle', reset: '#autoCat', search: '#search', tiers: '#tiers .tier', game: '#game' }));
+  if (ONLY === 'filter') return done(meta);
   // looks & sounds: the first tier card
   await js(`document.querySelector('nav.sub [data-view=looks]').click(); ${SCRUB}`);
   for (let i = 0; i < 20 && !(await js(`(() => { const c = document.querySelector('.card[data-t=S]'); return !!(c && c.offsetParent && c.getBoundingClientRect().height > 100); })()`)); i++) await wait(300);
@@ -212,15 +213,17 @@ async function web() {
   await w.loadURL(URL); await w.webContents.executeJavaScript(`localStorage.setItem('lootsmith.watch', JSON.stringify([{ name: 'Divine Orb', dir: 'above', ex: 99999, fired: false }])); localStorage.setItem('lootsmith.reloadNote', 'off'); true`);
   await w.loadURL(URL); w.webContents.setZoomFactor(1.5); await wait(3000);
   const js = s => w.webContents.executeJavaScript(s);
-  await js(`document.getElementById('dlgWelcome')?.close(); for (const t of Core.STYLED) profile.styles[t] = Core.normStyle(null, Core.THEMES.Classic[t]); document.hasFocus = () => true; embers.start(); true`); await wait(3500);
+  await js(`document.getElementById('dlgWelcome')?.close(); for (const t of Core.STYLED) profile.styles[t] = Core.normStyle(null, Core.THEMES.Classic[t]); $('#autoSave').checked = true; $('#apply').classList.remove('pending'); document.hasFocus = () => true; embers.start(); true`); await wait(3500);
   const save = async (name, height = 900) => { await js(`document.querySelectorAll('#toast').forEach(t => t.style.display = 'none'); true`); await wait(400);
     const i = (await w.webContents.capturePage()).resize({ width: 1600, quality: 'best' }).crop({ x: 0, y: 0, width: 1600, height }); fs.writeFileSync(path.join(OUT, name + '.jpg'), i.toJPEG(82)); return i; };
   await js(`document.querySelector('nav.sub [data-view=board]').click(); document.querySelector('#seg button').click(); true`); await wait(1000); await save('shot-filter');
-  await js(`document.querySelector('#sceneToggle').click(); true`); await wait(600); const board = await save('shot-filter-board'); await js(`document.querySelector('#sceneToggle').click(); true`);
+  const quick = process.argv[4] === 'quick'; let board; if (!quick) {
+  await js(`document.querySelector('#sceneToggle').click(); true`); await wait(600); board = await save('shot-filter-board'); await js(`document.querySelector('#sceneToggle').click(); true`);
   await simPics(js, name => save(...{ sim: ['shot-simulator', 780], guideme: ['shot-guide-me', 700], chances: ['shot-chances', 780] }[name]));
+  }
   const o = new BrowserWindow({ width: 434, height: 970, show: false, transparent: true, frame: false }), oj = s => o.webContents.executeJavaScript(s);
   await o.loadURL(URL + 'overlay.html'); o.webContents.setZoomFactor(1); await wait(1200);
   for (const [slot, text] of Object.entries(WORN)) await oj(`fetch('/api/mygear', { method: 'POST', headers: { 'content-type': 'application/json', 'x-lootsmith-token': document.querySelector('meta[name=lootsmith-token]').content }, body: ${JSON.stringify(JSON.stringify({ slot, text }))} }).then(r => r.ok)`);
   await js(`document.querySelector('[data-area=character]').click(); true`); w.webContents.setZoomFactor(1.5); await wait(3500); await save('shot-character');
-  await scenes(board); app.exit(0);
+  if (!quick) await scenes(board); app.exit(0);
 }

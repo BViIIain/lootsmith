@@ -45,7 +45,9 @@
   .brand { display:flex; align-items:center; gap:9px; margin-right:14px; }
   .brand img { flex:none; width:28px; height:28px; }
   header h1 { margin:0; font:700 23px/1 var(--display); color:var(--gold-hi); letter-spacing:.02em; }
-  #fname { width:150px; }
+  #fpick { max-width:210px; }
+  .c-hero .lv .link { padding:0; border:0; background:none; color:inherit; font:inherit; text-decoration:underline; text-underline-offset:3px; } .c-hero .lv .link:hover { color:var(--bone); }
+  .c-hero .lv { margin-top:6px; font-size:13.5px; color:var(--ash); }
   .fname { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ash); }
   .hstack, .setwrap { display:flex; align-items:center; gap:6px; flex:none; }
   .hbtn { display:flex; align-items:center; gap:6px; padding:5px 10px; border-radius:9px; font-size:13px; line-height:1.3; white-space:nowrap; text-decoration:none; }
@@ -55,10 +57,12 @@
   #fbMenu a:hover, #fbMenu a:focus-visible { background:#c9a86a1f; color:var(--gold-hi); }
   #fbMenu a small { display:block; margin-top:2px; font-size:12px; color:var(--ash); }
   #fbMenu p { margin:4px 10px 4px; font-size:11.5px; color:var(--ash); }
-  .kofi { display:inline-flex; align-items:center; gap:7px; text-decoration:none; color:#f3b497; border:1px solid #e9865a59; border-radius:9px; }
-  .dcord { color:#aab4ff; border:1px solid #7b88ff59; }
-  .dcord:hover { color:#dfe3ff; border-color:#7b88ff; background:#7b88ff1f; }
-  .kofi:hover { color:#ffd9c4; border-color:#e9865a; background:#e9865a1f; }
+  .kofi { display:inline-flex; align-items:center; gap:7px; text-decoration:none; color:#fff; background:#c2560f; border:1px solid #ffffff4d; border-radius:9px; }
+  .dcord { color:#fff; background:#5865f2; border:1px solid #ffffff4d; }
+  .dcord:hover { border-color:#fff; background:#4752c4; }
+  #openFeedback { color:#fff; background:#0d1117; border:1px solid #ffffff4d; box-shadow:none; }
+  #openFeedback:is(:hover, [aria-expanded=true]) { border-color:#fff; background:#24292f; }
+  .kofi:hover { border-color:#fff; background:#a4470a; }
   .spacer { flex:1; }
 
   /* Strictness: a row of plaques under the title band. */
@@ -493,62 +497,53 @@
   .mlist td.pr .cv { padding:2px 8px 2px 10px; border-radius:8px; background:#c9a86a1f; }
   .few { margin-right:4px; color:var(--ash); cursor:help; }
   .mlist td.vol { color:var(--ash); font-size:13px; }
-  /* Character: colour by meaning, on the same obsidian base. Palette slots validated for the dark surface. */
-  .charview { --c1:#338ced; --c2:#e76624; --c3:#00a888; --c4:#d28e05; --c5:#e24d8b; --c6:#9887ef; --c7:#eb6263;
-    flex:1; overflow:auto; padding:22px 28px 40px; display:grid; grid-template-columns:repeat(12, 1fr); gap:16px; align-content:start; }
-  .c-hero { border-radius:14px; grid-column:1 / -1; display:flex; align-items:center; gap:22px; flex-wrap:wrap; padding:20px 24px; position:relative;
-    background:radial-gradient(ellipse 34% 150% at 0% 50%, #ff5a2a59, transparent 75%), radial-gradient(ellipse 45% 150% at 48% 0%, #9887ef4d, transparent 75%), radial-gradient(ellipse 50% 150% at 100% 20%, #1ba6bf59, transparent 75%), var(--card); }
+  /* Character: violet for the page, and one colour per topic: time blue, maps amber, deaths red, levels green */
+  .charview { --dead:#eb6263; --k-time:#4d9ad6; --k-map:#d9913f; --k-lvl:#4fb39a; flex:1; overflow:auto; padding:22px 28px 40px; display:grid; grid-template-columns:repeat(12, 1fr); gap:16px; align-content:start; }
+  .c-hero { border-radius:14px; grid-column:1 / -1; display:flex; align-items:center; gap:22px; flex-wrap:wrap; padding:20px 24px; background:linear-gradient(100deg, color-mix(in srgb, var(--a) 38%, var(--card)), color-mix(in srgb, var(--a) 9%, var(--card)) 70%); }
   .c-ring { width:74px; height:74px; flex:none; border-radius:50%; display:grid; place-items:center; background:conic-gradient(var(--gold) 0 75%, #ffffff14 0); }
   .c-ring b { width:62px; height:62px; border-radius:50%; display:grid; place-items:center; background:var(--card); font:700 26px/1 var(--text); color:var(--gold-hi); }
-  .c-hero h2 { margin:0; font:700 36px/1 var(--display); color:#fff4e0; text-shadow:0 0 18px #e7662455; }
-  .c-hero .cls { color:#f0b48a; font-size:15.5px; margin-top:6px; }
+  .c-hero h2 { margin:0; font:700 36px/1 var(--display); color:#fff4e0; }
+  .c-hero .cls { color:var(--bone); font-size:15.5px; margin-top:6px; }
   .c-hero .where { color:var(--ash); font-size:14px; margin-left:auto; text-align:right; }
   .c-hero .where b { color:var(--bone); font-weight:600; } .c-hero .where b.afk { color:var(--gold-hi); }
-  .c-tiles { grid-column:1 / -1; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:10px; } @container (max-width:1200px) { .c-tiles { grid-template-columns:repeat(4, minmax(0, 1fr)); } } @container (max-width:640px) { .c-tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
-  .c-tile { --a:var(--c1); padding:11px 14px 11px 16px; background:var(--card); border-radius:12px; position:relative; }
-  .c-tile::before { content:attr(data-g); position:absolute; right:12px; top:10px; color:var(--a); font-size:17px; opacity:.9; }
-  .c-tile .v { font:700 25px/1.1 var(--text); color:#fff4e0; font-variant-numeric:tabular-nums; }
-  .c-tile .l { color:var(--ash); font-size:13px; margin-top:3px; }
-  .c-card { --a:var(--c1); background:var(--card); border-radius:14px; padding:16px 18px; min-width:0; }
-  .c-card h3 { margin:0 0 12px; font:600 17px var(--text); color:#fff4e0; display:flex; align-items:center; gap:8px; }
-  .c-fold { margin-left:auto; width:28px; height:26px; padding:0; font:700 18px/1 var(--text); } .c-card.shut h3 { margin:0; }
-  .c-card h3::before { content:""; width:8px; height:8px; transform:rotate(45deg); background:var(--a); }
-  .c-half { grid-column:span 6; } .c-full { grid-column:1 / -1; } .c-third { grid-column:span 4; } .c-two { grid-column:span 8; }
-  .stack { display:flex; height:22px; gap:2px; margin:4px 0 10px; }
-  .stack span { height:100%; min-width:3px; }
-  .stack span:first-child { border-radius:4px 0 0 4px; } .stack span:last-child { border-radius:0 4px 4px 0; }
-  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13.5px; margin-bottom:12px; }
-  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
-  .legend b { color:var(--bone); font-weight:600; margin-left:4px; font-variant-numeric:tabular-nums; }
-  .hbar { display:grid; grid-template-columns:96px 1fr 60px; gap:8px; align-items:center; font-size:13px; margin:4px 0; color:var(--ash); }
+  .c-tiles { grid-column:1 / -1; display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:12px; } @container (max-width:1200px) { .c-tiles { grid-template-columns:repeat(3, minmax(0, 1fr)); } } @container (max-width:640px) { .c-tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  .c-tile { padding:13px 16px; border-radius:12px; font-size:14px; color:var(--bone); }
+  .c-tile .v { font:700 25px/1.2 var(--text); color:#fff4e0; font-variant-numeric:tabular-nums; } .c-tile .v { color:color-mix(in srgb, var(--a) 45%, #fff4e0); }
+  .c-tile small { display:block; margin-top:4px; font-size:13px; line-height:1.4; color:var(--ash); }
+  .c-card { border-radius:14px; padding:16px 18px; min-width:0; }
+  .c-card h3 { margin:0 0 12px; font:600 17px var(--text); color:#fff4e0; display:flex; align-items:center; gap:8px; } .c-card h3 small { font:400 13px var(--text); color:var(--ash); }
+  .c-fold { margin-left:auto; width:28px; height:26px; padding:0; font:700 18px/1 var(--text); } .c-card h3:has([data-fold]) { cursor:pointer; } .c-card.shut h3 { margin:0; } .c-card.shut > :not(h3) { display:none; }
+  .c-half { grid-column:span 6; } .c-full { grid-column:1 / -1; } .c-third { grid-column:span 4; }
+  .hbar { display:grid; grid-template-columns:104px 1fr 62px; gap:8px; align-items:center; font-size:13px; margin:4px 0; color:var(--ash); }
   .hbar .track { height:10px; background:#ffffff0a; border-radius:0 3px 3px 0; }
-  .hbar .fill { height:100%; background:var(--c1); border-radius:0 3px 3px 0; min-width:2px; }
+  .hbar .fill { height:100%; background:var(--a); border-radius:0 3px 3px 0; min-width:2px; }
   .hbar .n { text-align:right; color:var(--bone); font-variant-numeric:tabular-nums; }
   .cols { display:flex; align-items:flex-end; gap:3px; height:150px; padding-top:18px; border-bottom:1px solid var(--line); }
-  .cols .col { flex:1; min-width:6px; background:linear-gradient(#c3b8ff, var(--c6)); border-radius:3px 3px 0 0; }
+  .cols .col { flex:1; min-width:6px; background:var(--a); border-radius:3px 3px 0 0; }
   .cols .col:hover { filter:brightness(1.3); }
   .cols-x { display:flex; justify-content:space-between; color:var(--ash); font-size:12px; margin-top:4px; }
-  .steps { display:flex; flex-wrap:wrap; gap:6px; }
-  .steps span { padding:5px 10px; font-size:13px; border:1px solid var(--line); color:var(--ash); }
-  .steps span.on { border-color:color-mix(in srgb, var(--c1) 70%, transparent); background:color-mix(in srgb, var(--c1) 20%, transparent); color:#e6efff; }
-  .steps span.end.on { border-color:color-mix(in srgb, var(--c3) 70%, transparent); background:color-mix(in srgb, var(--c3) 20%, transparent); color:#dffff7; }
+  .c-grps { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .c-grps button { flex:1 1 118px; padding:9px 13px; text-align:left; border-color:transparent; border-radius:10px; background:#ffffff0a; color:var(--bone); font-weight:600; font-size:15px; }
+  .c-grps button small { display:block; font-weight:400; font-size:12.5px; color:var(--ash); } .c-grps button:not(:disabled):hover { background:#ffffff14; } .c-grps button:disabled { opacity:.45; }
+  .c-grps button[aria-pressed=true] { color:#fff; background:linear-gradient(90deg, color-mix(in srgb, var(--a) 55%, var(--card)), color-mix(in srgb, var(--a) 26%, var(--card))); } .c-grps button[aria-pressed=true] small { color:#e4dffa; }
+  .c-scroll { max-height:430px; overflow:auto; } .c-scroll thead th { position:sticky; top:0; z-index:1; background:color-mix(in srgb, var(--a) 11%, var(--card)); }
+  .c-table th button { padding:0; border:0; background:none; box-shadow:none; color:inherit; font:inherit; } .c-table th button:hover, .c-table th[aria-sort] button { color:#fff4e0; }
+  .c-table th[aria-sort] button::after { content:" ▾"; } .c-table th[aria-sort=ascending] button::after { content:" ▴"; }
+  .charview .apic { text-decoration:underline dotted #ffffff66; text-underline-offset:4px; cursor:help; } .c-table .dd { padding:1px 9px; border:0; border-radius:7px; background:color-mix(in srgb, var(--dead) 20%, transparent); color:#ffb9b6; font:inherit; font-weight:600; }
+  .c-table td.whens { color:var(--ash); padding-left:22px; }
   .deaths { list-style:none; margin:0; padding:0; font-size:13.5px; }
   .deaths li { display:flex; gap:10px; padding:6px 0; border-bottom:1px solid #ffffff0a; }
-  .deaths li::before { content:"✖"; color:var(--c7); }
   .deaths .w { margin-left:auto; color:var(--ash); white-space:nowrap; }
   .c-table { width:100%; border-collapse:collapse; font-size:13.5px; font-variant-numeric:tabular-nums; }
   .c-table th { text-align:left; color:var(--ash); font-weight:600; padding:6px 8px; border-bottom:1px solid var(--line); }
   .c-table td { padding:6px 8px; } .c-table tbody tr:nth-child(odd) td { background:#ffffff06; } .c-table .n { text-align:right; }
   .charview { container-type:inline-size; }
-  @container (max-width:1050px) { .c-half, .c-third, .c-two { grid-column:1 / -1; } }
-  @container (min-width:1050px) and (max-width:1350px) { .c-two { grid-column:span 7; } .c-third { grid-column:span 5; } }
-  .deaths { max-height:290px; overflow:auto; padding-right:6px; }
+  @container (max-width:1050px) { .c-half, .c-third { grid-column:1 / -1; } }
+  .c-half .c-scroll, .deaths { max-height:300px; }
+  .deaths { overflow:auto; padding-right:6px; }
   .daycols { display:flex; align-items:flex-end; gap:4px; height:120px; border-bottom:1px solid var(--line); padding-top:14px; }
-  .daycols .col { flex:1; background:linear-gradient(#ffb27a, var(--c2)); border-radius:3px 3px 0 0; min-height:2px; }
+  .daycols .col { flex:1; background:var(--a); border-radius:3px 3px 0 0; min-height:2px; }
   .daycols .col.zero { background:#ffffff10; }
-  .deadbar { display:grid; grid-template-columns:1fr 120px 34px; gap:8px; align-items:center; font-size:13.5px; margin:5px 0; }
-  .deadbar .track { height:9px; background:#ffffff0a; border-radius:0 3px 3px 0; } .deadbar .fill { height:100%; background:var(--c7); border-radius:0 3px 3px 0; }
-  .deadbar .n { text-align:right; color:var(--bone); }
   #priceIn button { display:inline-flex; align-items:center; gap:6px; }
   #priceIn img { width:20px; height:20px; object-fit:contain; margin:-3px 0; }
   .mlist td.pr .cv img { width:22px; height:22px; }
@@ -703,7 +698,7 @@
   /* Colour: Market, Guides and Character sit on charcoal, each page has one colour of its own (--a). Colour never comes from an item's picture: in the Market a row is green when its price is rising and red when it is falling */
   #area-market, #area-guides, #area-character { --card:#1b1b20; --a:#4fb39a; }
   #area-market { --bg:radial-gradient(ellipse 60% 75% at 100% 100%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), radial-gradient(ellipse 50% 60% at 45% 0%, color-mix(in srgb, var(--a) 20%, transparent), transparent 75%), #111115; }
-  #area-character { --bg:radial-gradient(ellipse 60% 70% at 100% 90%, #6f5fd638, transparent 75%), radial-gradient(ellipse 55% 60% at 0% 60%, #00a88826, transparent 75%), #111115; }
+  #area-character { --a:#7f6fdc; --bg:radial-gradient(ellipse 60% 70% at 100% 100%, color-mix(in srgb, var(--a) 22%, transparent), transparent 75%), radial-gradient(ellipse 60% 55% at 30% 0%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), #111115; }
   #area-guides { --bg:radial-gradient(ellipse 60% 70% at 100% 100%, color-mix(in srgb, var(--a) 22%, transparent), transparent 75%), radial-gradient(ellipse 60% 55% at 30% 0%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), #111115; }
   #area-guides:has(#guide-chance.on) { --a:var(--verdigris); } #area-guides:has(#guide-anoint.on) { --a:var(--dusk); } #area-guides:has(#guide-socket.on) { --a:var(--slate); } #area-guides:has(#guide-uniques.on) { --a:#b5527f; } #area-guides:has(#guide-craft.on) { --a:#7fae4a; } #area-guides:has(#guide-boss.on) { --a:#c25a48; } #area-guides:has(#guide-maps.on) { --a:#4d9ad6; } #area-guides:has(#guide-sim.on) { --a:#8a70d6; }
   /* Loot filter: warm brown. Its one blue is the item that is open in the list on the left */
@@ -815,7 +810,7 @@
   <div class="hstack">
   <a class="dcord hbtn" href="https://discord.gg/6wYuYku87c" target="_blank" rel="noopener" title="Join the Lootsmith Discord"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span translate="no">Discord</span></a>
   <a class="kofi hbtn" href="https://ko-fi.com/bvillain" target="_blank" rel="noopener" title="Support Lootsmith on Ko-fi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/></svg><span>Buy me a coffee</span></a>
-  <div class="fbwrap"><button id="openFeedback" class="hbtn" aria-haspopup="menu" aria-expanded="false" title="Report a problem or suggest an idea on GitHub"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Feedback</span></button>
+  <div class="fbwrap"><button id="openFeedback" class="hbtn" aria-haspopup="menu" aria-expanded="false" title="Report a problem or suggest an idea on GitHub"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Feedback</span></button>
     <div id="fbMenu" role="menu" hidden>
       <a role="menuitem" data-form="bug.yml" target="_blank" rel="noopener"><b>🐞 Report a problem</b><small>Something isn't working as it should</small></a>
       <a role="menuitem" data-form="idea.yml" target="_blank" rel="noopener"><b>💡 Suggest an idea</b><small>A feature or change you'd like to see</small></a>
@@ -839,16 +834,17 @@
   <button id="apply" class="primary">Save to Path of Exile 2</button>
 </div>
 <div id="strip">
-  <div class="srowline"><span class="hint">Strictness</span>
+  <div class="srowline"><label class="fname">Filter<select id="fpick" aria-label="Filter" title="Your filters. Each keeps its own strictness, tier moves, game mode and gear, and saves to its own file. Colours and sounds are shared."></select></label>
+  <span class="hint">Strictness</span>
   <span class="seg" id="seg" role="group" aria-label="Strictness"></span>
   <select id="autoMode" aria-label="Auto mode" title="How strict Auto gets"></select>
-  <button id="optToggle" aria-expanded="false" aria-controls="modebar" title="Filter name, game mode and Your gear"></button></div>
-  <div id="modebar" hidden><label class="fname">Filter name<input type="text" id="fname"></label><span class="hint" style="margin-left:14px">Game mode</span><span class="seg" id="modeSeg" role="group" aria-label="Game mode"></span>
+  <button id="optToggle" aria-expanded="false" aria-controls="modebar" title="Game mode and Your gear"></button></div>
+  <div id="modebar" hidden><span class="hint">Game mode</span><span class="seg" id="modeSeg" role="group" aria-label="Game mode"></span>
     <span class="hint" style="margin-left:14px">Your gear</span><label class="ck" title="Switch Your gear off to treat all gear alike"><input type="checkbox" class="sw" id="gearOn"> On</label><span id="gearSum"></span><button id="gearEdit" aria-expanded="false">Change…</button>
     <div id="gearbar" hidden></div></div>
   <p id="sinfo" class="hint"></p>
   <div id="stopped" class="note" role="alert" hidden><b>Lootsmith has stopped.</b> <span>Close this window and open Lootsmith again. Until then your filter can’t be saved.</span></div>
-  <div id="reloadNote" class="note" role="status" hidden><b>Saved.</b> <span>The game keeps using the old filter until you reload it: in Path of Exile 2, open Options › Game › Item Filter and press the reload button next to it.</span>
+  <div id="reloadNote" class="note" role="status" hidden><b>Saved.</b> <span>The game keeps using the old filter until you reload it: in Path of Exile 2, open Options › Game › Item Filter, pick <b class="fgame" translate="no">Lootsmith</b> and press the reload button next to it.</span>
     <span class="spacer"></span><button id="reloadOk">Got it</button><button id="reloadNever" class="link">Don't remind me</button></div>
 </div>
 <div class="view on" id="board">
@@ -856,7 +852,6 @@
   <div class="board">
     <section id="scene" aria-label="In-game preview">
       <div class="shead"><b>In-game preview</b><div id="game"></div>
-        <label class="ck" id="charUse" hidden title="Lootsmith switches by itself when the game log names another character: when they level up or die. Pick one here to switch now.">Filter for <select aria-label="Filter for this character"></select></label>
         <label class="ck" title="The zone the preview, and the crossed-out items in the tiers below, are shown for. Auto strictness and some rules change between the campaign and maps.">in <select id="previewAt" aria-label="Preview the filter in"></select></label>
         <span class="hint" id="sceneInfo"></span><span class="spacer"></span>
         <span class="hint"><s class="skey">Crossed out</s> = hidden</span>
@@ -1054,6 +1049,7 @@
 <section class="area" id="area-character" role="tabpanel" aria-label="Character">
 <div class="toolbar">
   <label class="fname" data-desk>Character<select id="charPick" aria-label="Character"></select></label>
+  <label class="fname" data-desk>Game log<select id="logPick" aria-label="Game log"></select></label>
 </div>
 <div class="charview" id="charView"><p class="hint" style="grid-column:1 / -1">Reading your game log…</p></div>
 </section>
@@ -1094,8 +1090,8 @@
           <div class="oo off"><i>Off</i><div>It searches once. A button in the price check still looks for similar items when you want.</div></div></div>
           <input type="checkbox" class="sw" id="setSimilar" aria-label="Look for similar items"></label>
         <label class="srow" data-desk><div><span class="sl">A filter for each character</span>
-          <div class="oo"><i>On</i><div>Each character keeps its own strictness and tier moves. Lootsmith switches when another one levels up or dies, or when you pick it above your filter.</div></div>
-          <div class="oo off"><i>Off</i><div>All your characters share one filter.</div></div></div>
+          <div class="oo"><i>On</i><div>Each character uses its own filter. Lootsmith switches when another one levels up or dies, or when you pick its filter yourself.</div></div>
+          <div class="oo off"><i>Off</i><div>Lootsmith stays on the filter you pick.</div></div></div>
           <input type="checkbox" class="sw" id="setPerChar" aria-label="A filter for each character"></label>
         <label class="srow" data-desk><div><span class="sl">AFK screen</span>
           <div class="oo"><i>On</i><div>When the game marks you AFK, you see your session so far and a tip. Move the mouse to close it.</div></div>
@@ -1164,6 +1160,13 @@
   <p class="hint" id="sources"></p>
   <details><summary class="hint">Show the filter text</summary><textarea id="output" readonly aria-label="Filter text"></textarea></details>
   <p><button onclick="dlgMenu.close()">Close</button></p>
+</dialog>
+<dialog id="dlgName" aria-labelledby="nameTitle" style="max-width:460px"><form method="dialog">
+  <h3 id="nameTitle" style="margin-top:0"></h3>
+  <p class="hint" id="nameHint"></p>
+  <p><input type="text" id="nameIn" maxlength="60" aria-label="Filter name" style="width:100%"></p>
+  <p class="hint" id="nameErr" role="alert"></p>
+  <p style="text-align:right;margin-bottom:0"><button type="button" onclick="dlgName.close()">Cancel</button> <button class="primary" id="nameOk"></button></p></form>
 </dialog>
 <dialog id="dlgWelcome" aria-labelledby="welTitle">
   <h3 id="welTitle" style="margin-top:0">Welcome to Lootsmith</h3>
@@ -1293,7 +1296,7 @@ addEventListener('pagehide', () => { if (diskTimer) { clearTimeout(diskTimer); d
 // Without Keep filter updated, a change stays in Lootsmith until Save: mark the button so it's clear the game doesn't have it yet.
 const unsaved = on => { const b = $('#apply'); if (on && !b.classList.contains('pending')) toast('Not in the game yet: press Save to Path of Exile 2, then reload the filter in game.', 6000);
   localStorage.setItem('lootsmith.unsaved', on ? '1' : '0'); b.classList.toggle('pending', on); b.title = on ? 'You have changes the game doesn’t have yet' : ''; };
-const save = () => { keep(); if (!TOKEN) return; if (profile.autoSave) { clearTimeout(autoTimer); autoTimer = setTimeout(() => saveToGame(true), 2500); } else unsaved(true); };
+const save = () => { keep(); if (!TOKEN) return; if (profile.autoSave) { clearTimeout(autoTimer); autoTimer = setTimeout(() => { autoTimer = 0; saveToGame(true); }, 2500); } else unsaved(true); };
 if (localStorage.getItem('lootsmith.unsaved') === '1') { $('#apply').classList.add('pending'); $('#apply').title = 'You have changes the game doesn’t have yet'; } // from before you last closed Lootsmith
 const tierOf = it => Core.tierOf(profile, it);
 const A = () => profile.assign; // tier moves
@@ -1519,9 +1522,9 @@ const RC = { currency: '#aa9e82', gem: '#1ba29b', unique: '#af6025', normal: '#c
 async function showTip(c) {
   if (tipPinned) return; // a pinned card stays until it's closed
   const boss = c.dataset.boss; $('#tip').classList.toggle('boss', !!boss);
-  if (boss) { // a boss's picture; it comes from its site, so without a connection there is simply no card
+  if (boss) { // a boss's or an area's picture; it comes from its site, so without a connection there is simply no card
     const tip = $('#tip'); tip.style.setProperty('--rc', '#e6cf9a');
-    tip.innerHTML = `<div class="hd">${esc(c.textContent)}</div><div class="pic"><img src="${esc(boss)}" alt="" onerror="closeTip()"></div><div class="ft"><div>Click to open it on poe2db.</div><div>Picture: ${esc(new URL(boss).hostname.replace(/^(www|img)\./, ''))}</div><div class="kwh">Press Shift to keep this card open.</div></div><button class="x" type="button" aria-label="Close this card" title="Close (Esc)">×</button>`;
+    tip.innerHTML = `<div class="hd">${esc(c.textContent)}</div><div class="pic"><img src="${esc(boss)}" alt="" onerror="closeTip()"></div><div class="ft">${c.matches('a') ? '<div>Click to open it on poe2db.</div>' : ''}<div>Picture: ${esc(new URL(boss).hostname.replace(/^(www|img)\./, ''))}</div><div class="kwh">Press Shift to keep this card open.</div></div><button class="x" type="button" aria-label="Close this card" title="Close (Esc)">×</button>`;
     tip.style.display = 'block'; tipOwner = c; placeTip(c); return;
   }
   // Guide entries (Market > Guides): a unique (data-tipu, with its base and price) or a white base (data-tipb).
@@ -1626,9 +1629,9 @@ $('#gBody').addEventListener('mouseout', e => { const c = e.target.closest('[dat
 // Market: hovering an item's picture opens its card.
 $('#mbody').addEventListener('mouseover', e => { const c = e.target.closest('img[data-tipu],img[data-tipm]'); if (!c) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
 $('#mbody').addEventListener('mouseout', e => { if (e.target.closest('img[data-tipu],img[data-tipm]')) hideTip(); });
-for (const box of [$('#bBody'), $('#mBody')]) {
-  box.addEventListener('mouseover', e => { const c = e.target.closest('tr[data-tipu],tr[data-tipm],a[data-boss]'); if (!c || c.contains(e.relatedTarget)) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
-  box.addEventListener('mouseout', e => { const c = e.target.closest('tr[data-tipu],tr[data-tipm],a[data-boss]'); if (c && !c.contains(e.relatedTarget)) hideTip(); });
+for (const box of [$('#bBody'), $('#mBody'), $('#charView')]) {
+  box.addEventListener('mouseover', e => { const c = e.target.closest('tr[data-tipu],tr[data-tipm],[data-boss]'); if (!c || c.contains(e.relatedTarget)) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
+  box.addEventListener('mouseout', e => { const c = e.target.closest('tr[data-tipu],tr[data-tipm],[data-boss]'); if (c && !c.contains(e.relatedTarget)) hideTip(); });
 }
 BOARD.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { e.stopPropagation(); openPop(c); } });
 BOARD.addEventListener('keydown', e => { if (e.target.closest('button, a')) return; const c = e.target.closest('.chip'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPop(c); } });
@@ -2724,16 +2727,51 @@ $('#mbody').onkeydown = e => { if (e.target.closest('button, a')) return; const 
 let charName = '', charTimer, charTurn = 0;
 const hm = s => { if (s > 0 && s < 60) return '<1m'; s = Math.round(s / 60); return s < 60 ? s + 'm' : Math.floor(s / 60) + 'h ' + String(s % 60).padStart(2, '0') + 'm'; };
 const when = t => new Date(t * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-// Where time goes: five groups, fixed colour each (palette slots 1-5).
-const PLACE_GROUPS = [['Campaign', 'var(--c1)', p => /^(Act|Interlude)/.test(p)], ['Maps', 'var(--c2)', p => p === 'Maps'], ['Hideout', 'var(--c3)', p => p === 'Hideout'],
-  ['Towns', 'var(--c4)', p => p === 'Towns'], ['League content', 'var(--c5)', p => /League/.test(p)]];
-// My gear can be shrunk to its title line, and stays that way
-function foldGear() {
-  const shut = localStorage.getItem('lootsmith.gearShut') === '1', b = $('#gearFold');
-  $('#myGear').hidden = shut; $('#myGear').parentElement.classList.toggle('shut', shut);
-  b.textContent = shut ? '+' : '−'; b.title = shut ? 'Show My gear' : 'Shrink My gear'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', !shut);
-  b.onclick = () => { localStorage.setItem('lootsmith.gearShut', shut ? '0' : '1'); foldGear(); };
+const PLACE_GROUPS = [['Campaign', p => /^(Act|Interlude)/.test(p)], ['Maps', p => p === 'Maps'], ['Hideout', p => p === 'Hideout'], ['Towns', p => p === 'Towns'], ['League content', p => /League/.test(p)]];
+// Which game log to read: the one written to last, or the one you pick (Steam, standalone, or any folder)
+async function renderLogs() {
+  const { logs, picked } = await api('gamelogs'), day = t => new Date(t * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' }), on = logs.find(l => l.path === picked);
+  setHtml($('#logPick'), `<option value="">Automatic, the game played last</option>${logs.map(l => `<option value="${esc(l.path)}" ${l === on ? 'selected' : ''}>${l.from}, last played ${day(l.last)}</option>`).join('')}${window.lootsmith?.pickGame ? '<hr><option value="pick">Choose the game’s folder…</option>' : ''}`);
+  $('#logPick').value = on ? on.path : ''; $('#logPick').title = on ? on.path : '';
 }
+$('#logPick').onchange = async e => {
+  const v = e.target.value, p = v === 'pick' ? await lootsmith.pickGame() : v || null;
+  if (v !== 'pick' || p) try { settings = await api('settings', { gameLog: p }); charName = ''; toast(p ? 'Reading this game log now.' : 'Reading the log of the game played last.'); } catch (x) { toast(x.message, 8000); }
+  await renderLogs(); renderCharacter();
+};
+// The campaign and endgame card: pick an act or the endgame, see every area in it
+let charData = null, areaGroup = null, areaSort = null, areaOpen = new Set();
+const areaKey = a => a.kind + '|' + a.act + '|' + a.name;
+function renderAreas() {
+  const r = charData, sum = (l, f) => l.reduce((n, a) => n + f(a), 0);
+  const groups = [...r.campaign.acts.map(a => ({ id: a.act, list: r.areas.filter(x => x.act === a.act) })), { id: 'Endgame', list: r.areas.filter(a => a.kind === 'map') }, { id: 'League areas', list: r.areas.filter(a => a.kind === 'other') }].filter(g => g.id !== 'League areas' || g.list.length);
+  const g = groups.find(x => x.id === areaGroup && x.list.length) || groups.find(x => x.id === 'Endgame' && x.list.length) || groups.filter(x => x.list.length).pop();
+  const held = $('#charAreas').contains(document.activeElement) && document.activeElement.id, top = $('#charAreas .c-scroll')?.scrollTop || 0;
+  const maps = g?.id === 'Endgame', COLS = [['name', maps ? 'Map' : 'Area', a => a.name], ['high', 'Area level', a => a.high], ['visits', maps ? 'Runs' : 'Visits', a => a.visits], ['time', 'Time there', a => a.time], ...(maps ? [['avg', 'Average', a => a.time / a.visits], ['best', 'Fastest', a => a.best ?? 1e9]] : []), ['levels', 'Levels gained', a => a.levels], ['deaths', 'Deaths', a => a.deaths.length], ['last', 'Last there', a => a.last]];
+  const s = areaSort && COLS.some(c => c[0] === areaSort.k) ? areaSort : maps ? { k: 'last', dir: -1 } : null, by = s && COLS.find(c => c[0] === s.k)[2]; // an act starts in the order you played it
+  const rows = !g ? [] : s ? [...g.list].sort((a, b) => (typeof by(a) === 'string' ? by(a).localeCompare(by(b)) : by(a) - by(b)) * s.dir) : g.list;
+  $('#charAreas').innerHTML = `<div class="c-grps">${groups.map((x, i) => `<button id="cg${i}" data-grp="${x.id}" aria-pressed="${x === g}" ${x.list.length ? '' : 'disabled'}><span>${x.id}</span>${x.list.length ? `<small>${hm(sum(x.list, a => a.time))}</small><small>Deaths: ${sum(x.list, a => a.deaths.length)}</small>` : '<small>Not reached yet</small>'}</button>`).join('')}</div>` +
+    (!g ? '<p class="hint">No areas yet. They appear here as you play.</p>' : `<div class="c-scroll"><table class="c-table"><thead><tr>${COLS.map(([k, l], i) => `<th ${i ? 'class="n"' : ''} ${s?.k === k ? `aria-sort="${s.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button id="cs-${k}" data-by="${k}" title="Sort by this">${l}</button></th>`).join('')}</tr></thead><tbody>
+    ${rows.map((a, i) => { const open = areaOpen.has(areaKey(a)); return `<tr><td>${placeName(a.name, a.pic)}</td><td class="n">${a.low === a.high ? a.high : a.low + '–' + a.high}</td><td class="n">${a.visits}</td><td class="n">${hm(a.time)}</td>${maps ? `<td class="n">${hm(a.time / a.visits)}</td><td class="n">${a.best ? hm(a.best) : '—'}</td>` : ''}<td class="n">${a.levels || ''}</td><td class="n">${a.deaths.length ? `<button class="dd" id="cd${i}" data-dead="${esc(areaKey(a))}" aria-expanded="${open}" title="Show when">${a.deaths.length}</button>` : ''}</td><td class="n">${when(a.last)}</td></tr>${open && a.deaths.length ? `<tr><td class="whens" colspan="${COLS.length}"><span>You died here:</span> ${a.deaths.slice().reverse().map(when).join(' · ')}</td></tr>` : ''}`; }).join('')}</tbody></table></div>`);
+  if ($('#charAreas .c-scroll')) $('#charAreas .c-scroll').scrollTop = top; if (held) document.getElementById(held)?.focus();
+}
+$('#charView').addEventListener('click', e => {
+  const b = e.target.closest('[data-grp], [data-by], [data-dead]'); if (!b) return; const d = b.dataset;
+  if (d.grp) { areaGroup = d.grp; $('#charAreas .c-scroll')?.scrollTo(0, 0); }
+  else if (d.by) { const on = b.closest('th').getAttribute('aria-sort'); areaSort = { k: d.by, dir: on ? (on === 'ascending' ? -1 : 1) : d.by === 'name' ? 1 : -1 }; }
+  else areaOpen.has(d.dead) ? areaOpen.delete(d.dead) : areaOpen.add(d.dead);
+  renderAreas();
+});
+// Boxes that shrink to their title line, and stay that way. My gear starts open, the others shut.
+function foldCards() {
+  for (const b of $$('#charView [data-fold]')) {
+    const k = 'lootsmith.' + b.dataset.fold + 'Shut', shut = (localStorage.getItem(k) ?? (b.dataset.fold === 'gear' ? '0' : '1')) === '1', card = b.closest('.c-card');
+    card.classList.toggle('shut', shut); b.textContent = shut ? '+' : '−'; b.title = shut ? 'Open this box' : 'Shrink this box'; b.setAttribute('aria-expanded', !shut);
+    card.querySelector('h3').onclick = () => { localStorage.setItem(k, shut ? '0' : '1'); foldCards(); };
+  }
+}
+const foldBtn = (id, name) => `<button class="c-fold" id="fold-${id}" data-fold="${id}" aria-label="${name}"></button>`;
+const placeName = (name, pic) => pic ? `<span class="apic" data-boss="${esc(pic)}">${esc(name)}</span>` : `<span>${esc(name)}</span>`; // hover for its picture
 async function renderCharacter() {
   clearTimeout(charTimer);
   if (!$('#area-character').classList.contains('on')) return;
@@ -2744,61 +2782,49 @@ async function renderCharacter() {
     <img src="../shot-character.jpg" alt="The Lootsmith character page: play time, deaths, maps per hour and saved gear"></div>`; return; }
   if (!TOKEN) { $('#charView').innerHTML = '<p class="hint">Start Lootsmith from its shortcut or Launch.bat to read your game log.</p>'; return; }
   charTimer = setTimeout(renderCharacter, 15000); // follows your game while this tab is open
+  renderLogs().catch(() => {});
   const turn = ++charTurn; // a slower answer for the character you just left is dropped
   let r; try { r = await api('journal' + (charName ? '?char=' + encodeURIComponent(charName) : '')); } catch (e) { if (turn === charTurn) $('#charView').innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
   if (turn !== charTurn) return;
-  if (r.none) { $('#charView').innerHTML = '<p class="hint">Lootsmith couldn’t find Path of Exile 2’s game log (the file logs\\Client.txt in the game’s folder). Start the game once with this PC’s Steam or standalone client, then come back here.</p>'; return; }
+  if (r.none) { $('#charView').innerHTML = '<p class="hint">Lootsmith couldn’t find Path of Exile 2’s game log (the file logs\\Client.txt in the game’s folder). Start the game once with this PC’s Steam or standalone client, then come back here. If it’s somewhere else, pick the folder under Game log above.</p>'; return; }
   if (!r.character) { $('#charView').innerHTML = '<p class="hint">The game log was found, but no character in it yet. Log in to a character and level up once, then come back here. (Lootsmith can read the log in English, Russian or Spanish.)</p>'; return; }
   setHtml($('#charPick'), r.characters.map(c => `<option value="${esc(c.name)}" ${c.name === r.character.name ? 'selected' : ''}>${esc(c.name)}, level ${c.level} ${esc(c.cls)}</option>`).join(''));
   const c = r.character, m = r.maps, se = r.session, t = r.totals, maxLv = Math.max(...r.perLevel.map(l => l.time), 1);
-  const groups = PLACE_GROUPS.map(([name, col, test]) => ({ name, col, time: r.places.filter(p => test(p.place)).reduce((n, p) => n + p.time, 0) })).filter(g => g.time > 0);
-  const acts = r.places.filter(p => /^(Act|Interlude)/.test(p.place)), maxAct = Math.max(...acts.map(a => a.time), 1), all = groups.reduce((n, g) => n + g.time, 0) || 1;
-  const tile = (g, a, v, l) => `<div class="c-tile" data-g="${g}" style="--a:var(${a})"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  const groups = PLACE_GROUPS.map(([name, test]) => ({ name, time: r.places.filter(p => test(p.place)).reduce((n, p) => n + p.time, 0) })).filter(g => g.time > 0), all = groups.reduce((n, g) => n + g.time, 0) || 1, most = Math.max(...groups.map(g => g.time), 1);
+  const tile = (v, l, more, k) => `<div class="c-tile"${k ? ` style="--a:var(--${k})"` : ''}><div class="v">${v}</div><div>${l}</div>${more.filter(Boolean).map(x => `<small>${x}</small>`).join('')}</div>`;
+  charData = r;
   const gearBox = $('#myGear'), gearFocus = document.activeElement, gearAt = gearBox?.contains(gearFocus); // the card is kept over a refresh, so it doesn't flicker or lose your place
   $('#charView').innerHTML = `
     <div class="c-hero"><div class="c-ring" title="Level ${c.level}"><b>${c.level}</b></div>
       <div><h2>${esc(c.name)}</h2><div class="cls">Level ${c.level} ${esc(c.cls)}</div>
-</div>
+      <div class="lv"><span>Last level-up seen ${when(c.up)}</span> · <button class="link" onclick="LootsmithHelp.open('character')">Level not right?</button></div></div>
       ${r.now ? `<div class="where">Last zone <b>${esc(r.now.area)}</b>, area level ${r.now.areaLevel}<br>entered ${when(r.now.since)}${r.afkSince ? `<br><b class="afk">AFK now</b>, since ${when(r.afkSince)}` : ''}</div>` : ''}</div>
     <div class="c-tiles">
-      ${tile('⧗', '--c1', hm(r.played), 'Played in total')}
-      ${tile('☀', '--c3', se ? hm(se.time) : '—', 'This session')}
-      ${tile('☾', '--c6', hm(r.afk), `AFK in total${se ? `, ${hm(se.afk)} this session` : ''}`)}
-      ${tile('✖', '--c7', r.deaths, `Deaths${se ? `, ${se.deaths} this session` : ''}, ${t.deathsPerHour.toFixed(1)} an hour`)}
-      ${tile('▲', '--c5', se ? se.levels : '—', 'Levels gained this session')}
-      ${tile('⌖', '--c1', m.count, 'Maps run')}
-      ${tile('◷', '--c3', m.count ? hm(m.avg) : '—', 'Average map time')}
-      ${tile('»', '--c6', m.count ? m.perHour.toFixed(1) : '—', 'Maps per hour')}
-      ${tile('⇄', '--c5', t.trades, 'Trades')}
-      ${tile('✧', '--c1', t.identified.toLocaleString(), 'Items identified')}
-      ${tile('✦', '--c3', t.passives, 'Passive points allocated')}
-      ${tile('⏱', '--c7', t.levelPace ? hm(t.levelPace) : '—', 'Per level, last 10 levels')}
+      ${tile(hm(r.played), 'Played in total', [se && `${hm(se.time)} this session`, r.afk && `${hm(r.afk)} AFK, not counted`], 'k-time')}
+      ${tile(m.count, 'Maps run', [m.count && `${hm(m.avg)} on average`, m.count && `${m.perHour.toFixed(1)} an hour`], 'k-map')}
+      ${tile(r.deaths, 'Deaths', [se && `${se.deaths} this session`, `${t.deathsPerHour.toFixed(1)} an hour`], 'dead')}
+      ${tile(t.levelPace ? hm(t.levelPace) : '—', 'Per level, last 10 levels', [se && `This session: ${se.levels}`], 'k-lvl')}
+      ${tile(t.identified.toLocaleString(), 'Items identified', [`Trades: ${t.trades}`])}
+      ${tile(t.zones, 'Zones visited', [`Passive points allocated: ${t.passives}`])}
     </div>
-    <div class="c-card c-full" style="--a:var(--c6)"><h3>My gear<button class="c-fold" id="gearFold"></button></h3><div id="myGear"></div></div>
-    <div class="c-card c-two" style="--a:var(--c1)"><h3>Where your time went</h3>
-      <div class="stack" role="img" aria-label="Time by place">${groups.map(g => `<span style="flex:${g.time};background:${g.col}" title="${g.name}: ${hm(g.time)}"></span>`).join('')}</div>
-      <div class="legend">${groups.map(g => `<span><i style="background:${g.col}"></i>${g.name}<b>${hm(g.time)}</b> <span class="hint">${Math.round(g.time / all * 100)}%</span></span>`).join('')}</div>
-      ${acts.length ? acts.sort((a, b) => a.place.localeCompare(b.place)).map(a => `<div class="hbar" title="${esc(a.place)}: ${hm(a.time)}"><span>${esc(a.place)}</span><div class="track"><div class="fill" style="width:${(a.time / maxAct * 100).toFixed(1)}%"></div></div><span class="n">${hm(a.time)}</span></div>`).join('') : ''}</div>
-    <div class="c-card c-third" style="--a:var(--c3)"><h3>Campaign progress</h3>
-      <div class="steps">${r.campaign.acts.map(a => `<span class="${a.reached ? 'on' : ''}">${a.reached ? '✓ ' : ''}${a.act}</span>`).join('')}<span class="end ${r.campaign.endgame ? 'on' : ''}">${r.campaign.endgame ? '✓ ' : ''}Endgame maps</span></div>
-      <p class="hint" style="margin:12px 0 0">${t.zones} different zones visited.</p>
-      <h3 style="margin-top:18px">Deaths <span class="hint" style="font:400 13px var(--text)">${r.recentDeaths.length ? 'all ' + r.recentDeaths.length + ', newest first' : ''}</span></h3>
-      ${r.recentDeaths.length ? `<ul class="deaths">${r.recentDeaths.map(d => `<li>${esc(d.area)}${d.level ? ` <span class="hint">level ${d.level}</span>` : ''}<span class="w">${when(d.t)}</span></li>`).join('')}</ul>` : '<p class="hint">No deaths. Nicely done.</p>'}</div>
-    <div class="c-card c-half" style="--a:var(--c6)"><h3>Time spent on each level</h3>${r.perLevel.length ? `<div class="cols" role="img" aria-label="Time per level">${r.perLevel.map(l => `<div class="col" style="height:${Math.max(2, l.time / maxLv * 100).toFixed(1)}%" title="Level ${l.level}: ${hm(l.time)}"></div>`).join('')}</div>
+    <div class="c-card c-full"><h3>My gear${foldBtn('gear', 'My gear')}</h3><div id="myGear"></div></div>
+    <div class="c-card c-half" style="--a:var(--k-map)"><h3>Recent maps</h3>${m.recent.length ? `<div class="c-scroll"><table class="c-table"><thead><tr><th>Map</th><th class="n">Area level</th><th class="n">Time</th><th class="n">Deaths</th><th>When</th></tr></thead><tbody>
+      ${m.recent.map(x => `<tr><td>${placeName(x.name, x.pic)}</td><td class="n">${x.level}</td><td class="n">${hm(x.time)}</td><td class="n">${x.deaths || ''}</td><td class="hint">${when(x.at)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">No maps yet. They appear here once you reach the endgame.</p>'}</div>
+    <div class="c-card c-half" style="--a:var(--dead)"><h3>Deaths ${r.recentDeaths.length ? '<small>Newest first</small>' : ''}</h3>
+      ${r.recentDeaths.length ? `<ul class="deaths">${r.recentDeaths.map(d => `<li>${placeName(d.area, d.pic)}${d.level ? ` <span class="hint">level ${d.level}</span>` : ''}<span class="w">${when(d.t)}</span></li>`).join('')}</ul>` : '<p class="hint">No deaths. Nicely done.</p>'}</div>
+    <div class="c-card c-third" style="--a:var(--k-time)"><h3>Where your time went</h3>${groups.map(g => `<div class="hbar"><span>${g.name}</span><div class="track"><div class="fill" style="width:${(g.time / most * 100).toFixed(1)}%" title="${Math.round(g.time / all * 100)}%"></div></div><span class="n">${hm(g.time)}</span></div>`).join('')}</div>
+    <div class="c-card c-third" style="--a:var(--k-lvl)"><h3>Time spent on each level</h3>${r.perLevel.length ? `<div class="cols" role="img" aria-label="Time per level">${r.perLevel.map(l => `<div class="col" style="height:${Math.max(2, l.time / maxLv * 100).toFixed(1)}%" title="Level ${l.level}: ${hm(l.time)}"></div>`).join('')}</div>
       <div class="cols-x"><span>Level ${r.perLevel[0].level}</span><span>Level ${r.perLevel[r.perLevel.length - 1].level}</span></div>
       <p class="hint" style="margin:8px 0 0">Slowest: level ${r.perLevel.reduce((a, b) => b.time > a.time ? b : a).level} (${hm(Math.max(...r.perLevel.map(l => l.time)))}). Hover a bar for details.</p>` : '<p class="hint">Level up a few times and your pace shows here.</p>'}</div>
-    <div class="c-card c-half" style="--a:var(--c5)"><h3>Recent maps</h3>${m.recent.length ? `<table class="c-table"><thead><tr><th>Map</th><th class="n">Area level</th><th class="n">Time</th><th class="n">Deaths</th><th>When</th></tr></thead><tbody>
-      ${m.recent.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.level}</td><td class="n">${hm(x.time)}</td><td class="n">${x.deaths || ''}</td><td class="hint">${when(x.at)}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No maps yet. They appear here once you reach the endgame.</p>'}</div>
-    <div class="c-card c-half" style="--a:var(--c1)"><h3>Play time, last 14 days</h3>
+    <div class="c-card c-third" style="--a:var(--k-time)"><h3>Play time, last 14 days</h3>
       <div class="daycols" role="img" aria-label="Play time per day">${r.daily.map(d => `<div class="col ${d.time ? '' : 'zero'}" style="height:${d.time ? Math.max(3, d.time / Math.max(...r.daily.map(x => x.time), 1) * 100).toFixed(1) : 2}%" title="${new Date(d.day + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}: ${d.time ? hm(d.time) : window.Lang ? Lang.T('not played') : 'not played'}"></div>`).join('')}</div>
       <div class="cols-x"><span>${new Date(r.daily[0].day + 'T12:00').toLocaleDateString([], { day: 'numeric', month: 'short' })}</span><span>Today, ${hm(r.daily[13].time)}</span></div></div>
-    <div class="c-card c-half" style="--a:var(--c7)"><h3>Deadliest zones</h3>${r.deadliest.length ? r.deadliest.map(d => `<div class="deadbar"><span>${esc(d.place)}</span><div class="track"><div class="fill" style="width:${(d.n / r.deadliest[0].n * 100).toFixed(1)}%"></div></div><span class="n">${d.n}</span></div>`).join('') : '<p class="hint">No deaths yet.</p>'}</div>
-    <div class="c-card c-full" style="--a:var(--c3)"><h3>Most-run maps</h3>${r.topMaps.length ? `<table class="c-table"><thead><tr><th>Map</th><th class="n">Runs</th><th class="n">Average</th><th class="n">Fastest</th><th class="n">Deaths</th></tr></thead><tbody>
-      ${r.topMaps.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.runs}</td><td class="n">${hm(x.avg)}</td><td class="n">${x.best ? hm(x.best) : '—'}</td><td class="n">${x.deaths || ''}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No maps yet. They appear here once you reach the endgame.</p>'}</div>
-    <div class="c-card c-full" style="--a:var(--c6)"><h3>Sessions</h3><table class="c-table"><thead><tr><th>Started</th><th class="n">Played</th><th class="n">AFK</th><th class="n">Levels</th><th class="n">Maps</th><th class="n">Deaths</th><th class="n">Trades</th><th class="n">Identified</th></tr></thead><tbody>
+    <div class="c-card c-full"><h3>Campaign and endgame <small>Pick an act or the endgame to see every area in it.</small>${foldBtn('areas', 'Campaign and endgame')}</h3><div id="charAreas"></div></div>
+    <div class="c-card c-full"><h3>Sessions${foldBtn('sessions', 'Sessions')}</h3><table class="c-table"><thead><tr><th>Started</th><th class="n">Played</th><th class="n">AFK</th><th class="n">Levels</th><th class="n">Maps</th><th class="n">Deaths</th><th class="n">Trades</th><th class="n">Identified</th></tr></thead><tbody>
       ${r.sessions.map(x => `<tr><td>${when(x.start)}</td><td class="n">${hm(x.time)}</td><td class="n">${x.afk ? hm(x.afk) : ''}</td><td class="n">${x.levels}</td><td class="n">${x.maps}</td><td class="n">${x.deaths}</td><td class="n">${x.trades}</td><td class="n">${x.identified}</td></tr>`).join('')}</tbody></table></div>`;
+  renderAreas();
   if (gearBox) { $('#myGear').replaceWith(gearBox); if (gearAt) gearFocus?.focus(); }
-  foldGear(); PC.minePage($('#myGear'), c.name);
+  foldCards(); PC.minePage($('#myGear'), c.name);
 }
 $('#charPick').onchange = e => { charName = e.target.value; renderCharacter(); };
 
@@ -2881,8 +2907,8 @@ $('#setSimilar').onchange = e => saveSettings({ similar: e.target.checked });
 $('#setAutoUpd').onchange = e => saveSettings({ autoUpdate: e.target.checked });
 $('#setAfk').onchange = e => saveSettings({ afkScreen: e.target.checked });
 $('#setPerChar').onchange = e => {
-  profile.perChar = e.target.checked; if (profile.perChar && player?.name) profile.char = player.name;
-  save(); poll(); toast(profile.perChar ? 'Each character now keeps its own filter settings.' : 'All characters now share one set of filter settings.', 5000);
+  profile.perChar = e.target.checked; profile.char = ''; profile.charSeen = 0; // the next look at the game log finds who you play and their filter
+  save(); toast(profile.perChar ? 'Each character now uses its own filter.' : 'Lootsmith now stays on the filter you pick.', 5000); poll();
 };
 $('#setEmbers').onchange = e => { localStorage.setItem('lootsmith.embers', e.target.checked ? 'on' : 'off'); embers.start(); };
 $('#setPName').oninput = e => { profile.pName = e.target.value.replace(/["<>&\r\n]/g, '').trim().slice(0, 24) || null; save(); renderBoard(); if ($('#looks').classList.contains('on')) renderLooks(); };
@@ -2942,10 +2968,48 @@ $$('nav.sub [data-view]').forEach(b => b.onclick = () => {
   $$('nav.sub [data-view]').forEach(x => x.setAttribute('aria-selected', x === b)); $$('#area-filter .view').forEach(v => v.classList.toggle('on', v.id === b.dataset.view));
   b.dataset.view === 'looks' ? renderLooks() : renderBoard();
 });
-$('#fname').oninput = e => { profile.name = Core.clean(e.target.value) || 'Lootsmith'; save(); };
-// Only what server.js accepts in a file name: accents become plain letters (é -> e), other symbols go.
-const fileName = () => (profile.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^\w\- .'()]/g, '').replace(/\s+/g, ' ').replace(/\.{2,}/g, '.')
-  .slice(0, 80).replace(/^[\s.]+|[\s.]+$/g, '') || 'Lootsmith') + '.filter';
+// ---------- your filters ----------
+const FILTER_ACTS = { new: '＋ New filter…', rename: 'Rename this filter…', del: 'Delete this filter…' };
+const filterNames = () => [profile.name, ...Object.keys(profile.filters)].sort((a, b) => a.localeCompare(b));
+function renderFilters() {
+  const names = filterNames(), who = n => Object.keys(profile.links).filter(c => profile.links[c] === n && c !== n);
+  const mine = profile.perChar && player?.name && profile.links[player.name] !== profile.name; // the character you play uses another filter
+  setHtml($('#fpick'), names.map((n, i) => `<option value="${i}" translate="no">${esc(n)}${profile.perChar && who(n).length ? esc(` (${who(n).join(', ')})`) : ''}</option>`).join('') + '<hr>' +
+    (mine ? `<option value="link">Use this filter for ${esc(player.name)}</option>` : '') + Object.entries(FILTER_ACTS).filter(([k]) => k !== 'del' || names.length > 1).map(([k, t]) => `<option value="${k}">${t}</option>`).join(''));
+  $('#fpick').value = names.indexOf(profile.name); for (const b of $$('.fgame')) b.textContent = fileName().slice(0, -7);
+}
+// Another filter opens. Changes to the last one that were about to be saved are saved first.
+function openFilter(next, say) {
+  if (autoTimer) { clearTimeout(autoTimer); autoTimer = 0; if (profile.autoSave) saveToGame(true); }
+  profile = next; start(); save(); applyLeague(); if (say) toast(say, 6000);
+}
+function pickFilter(name) { // your own choice, kept until the game log names someone again
+  const chars = Object.keys(profile.links).filter(c => profile.links[c] === name);
+  openFilter({ ...Core.pickFilter(profile, name), pickedAs: player?.name || '', charSeen: logChars[0]?.last || 0, char: chars.includes(player?.name) ? player.name : chars[0] || '' },
+    WEB ? `Now using “${name}”.` : `Now using “${name}”. In the game, pick it under Options › Game › Item Filter.`);
+}
+$('#fpick').onchange = e => {
+  const v = e.target.value; $('#fpick').value = filterNames().indexOf(profile.name);
+  if (v === 'new' || v === 'rename') return askName(v);
+  if (v === 'link') { profile.links[player.name] = profile.name; profile.char = player.name; save(); renderStrip(); return toast(`${player.name} now uses “${profile.name}”.`, 5000); }
+  if (v !== 'del') return pickFilter(filterNames()[v]);
+  const was = profile.name; if (!confirm(`Delete “${was}”? Its strictness, tier moves, game mode and gear are gone for good. Its file stays in your game folder.`)) return;
+  openFilter({ ...Core.removeFilter(profile, filterNames().find(n => n !== was)), pickedAs: player?.name || '', charSeen: logChars[0]?.last || 0 }, `“${was}” is deleted.`);
+};
+function askName(act) {
+  if (act === 'new' && filterNames().length >= 50) return toast('You have 50 filters, the most Lootsmith keeps. Delete one first.', 6000);
+  $('#nameTitle').textContent = act === 'new' ? 'New filter' : 'Rename this filter'; $('#nameOk').textContent = act === 'new' ? 'Create' : 'Rename';
+  $('#nameHint').textContent = act === 'new' ? 'It starts as a copy of the filter you have open.' : 'The next save makes a file with the new name. The old file stays in your game folder.';
+  $('#nameErr').textContent = ''; $('#nameIn').value = act === 'new' ? '' : profile.name; dlgName.dataset.act = act; dlgName.showModal(); $('#nameIn').select();
+}
+dlgName.querySelector('form').onsubmit = e => {
+  e.preventDefault(); const act = dlgName.dataset.act, typed = Core.clean($('#nameIn').value); if (!typed) return $('#nameIn').focus();
+  const name = Core.filterName(typed), same = Core.sameFile(name, act === 'new' ? filterNames() : Object.keys(profile.filters));
+  if (same) { $('#nameErr').textContent = `That would use the same file as “${same}”. Pick another name, with letters from A to Z or numbers.`; return; }
+  dlgName.close(); if (act === 'new') return pickFilter(name);
+  if (name !== profile.name) { profile = Core.renameFilter(profile, name); save(); renderFilters(); }
+};
+const fileName = () => Core.fileName(profile.name);
 // A downloaded filter comes without the sound files; the game loads it, but those drops are silent.
 const soundNote = text => /CustomAlertSound/.test(text) ? ' Lootsmith’s own sounds only play when the desktop app saves the filter; the game’s sounds work either way.' : '';
 function download(name, text, type = 'text/plain') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
@@ -2982,9 +3046,7 @@ function renderStrip() {
   setHtml($('#autoMode'), Object.entries(Core.AUTO_MODES).map(([v, n]) => `<option value="${v}" ${+v === profile.autoOffset ? 'selected' : ''}>${n}</option>`).join(''));
   $('#sinfo').textContent = auto ? Core.autoBands(profile.autoOffset).map(b => `${b.label}: ${Core.STRICTNESS[b.s]}`).join(', ') + '.' : Core.STRICT_INFO[profile.strictness];
   $('#stopped').hidden = WEB || !TOKEN || !offline;
-  const names = [...new Set([profile.char, ...logChars.map(c => c.name), ...Object.keys(profile.chars)])].filter(Boolean);
-  $('#charUse').hidden = !TOKEN || !profile.perChar || names.length < 2;
-  setHtml($('#charUse select'), names.sort().map(n => `<option value="${esc(n)}" ${n === profile.char ? 'selected' : ''}>${esc(n)}</option>`).join('')); $('#charUse select').value = profile.char;
+  renderFilters();
   const g = $('#game'), who = me();
   if (WEB) { g.innerHTML = '<span class="dot"></span> Following your game ' + GET_APP; return; }
   if (!TOKEN) { g.innerHTML = '<span class="dot"></span> Start with Launch.bat to follow your game'; return; }
@@ -3029,15 +3091,14 @@ function renderMode() {
 let logChars = [];
 const me = () => { const c = profile?.perChar && player?.name !== profile.char && logChars.find(c => c.name === profile.char); return c ? { ...player, name: c.name, cls: c.cls, level: c.level } : player; };
 function useChar(name) {
-  const first = !profile.chars[name], was = profile.char; if (name === was) return;
-  profile = Core.switchChar(profile, name); start(); save(); applyLeague(); applyClass();
-  if (was) toast(first ? `New character ${name}: starting from ${was}'s filter settings.` : `Switched to ${name}'s filter settings.`, 6000);
+  if (name === profile.char) return;
+  const was = profile.name, next = { ...Core.playChar(profile, name), pickedAs: '' };
+  if (next.name === was) { profile = next; keep(); renderStrip(); } else openFilter(next, `Playing ${name}: now using “${next.name}”. In the game, pick it under Options › Game › Item Filter.`);
 }
-$('#charUse select').onchange = e => { profile.charSeen = logChars[0]?.last || 0; useChar(e.target.value); }; // yours until the log names someone again
 function applyClass(force) {
   if (!profile) return;
   const g = profile.gear, cls = me()?.cls, f = g.on && g.follow && cls && Core.gearFor(cls);
-  if (!f || (!force && f.cls === g.cls)) return;
+  if (!f || (!force && (f.cls === g.cls || profile.pickedAs === player?.name))) return; // a filter you picked yourself keeps its gear until the log names someone else
   Object.assign(g, f); save(); renderMode(); toast(`Your gear is set for your ${f.cls}. Change it under Your gear.`, 6000);
 }
 // Hardcore uses the Hardcore league's prices (the league in Settings); Softcore and SSF go back from a Hardcore league.
@@ -3112,7 +3173,7 @@ $('#exp').onclick = () => download(profile.name + '.lootsmith.json', JSON.string
 $('#imp').onclick = () => $('#impFile').click();
 // Share codes: your strictness, tiers and looks, packed into one line of text a friend can paste. Your own per-character
 // list, name and auto-save stay yours.
-const SHARE_SKIP = ['chars', 'char', 'charSeen', 'perChar', 'autoSave', 'savedAt', 'name', 'mode', 'gear', 'pName']; // yours: a friend's code never changes them
+const SHARE_SKIP = ['filters', 'links', 'pickedAs', 'char', 'charSeen', 'perChar', 'autoSave', 'savedAt', 'name', 'mode', 'gear', 'pName']; // yours: a friend's code never changes them
 const b64 = { to: u => btoa(u.reduce((t, c) => t + String.fromCharCode(c), '')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), from: s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) };
 const pack = async (bytes, how) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(how)).arrayBuffer());
 $('#shareCopy').onclick = async () => {
@@ -3138,11 +3199,10 @@ $('#impFile').onchange = async e => {
   try { const p = JSON.parse(await f.text()); if (!p || typeof p !== 'object' || !p.styles) throw new Error('not a Lootsmith backup'); profile = Core.normalizeProfile(p, db); start(); save(); applyLeague(); dlgMenu.close(); toast('Backup restored.'); }
   catch (err) { toast('Could not restore: ' + err.message, 6000); }
 };
-$('#resetAll').onclick = () => { if (!confirm('Reset everything to the defaults? This clears your tiers, looks, sounds, added items, game mode and gear, for every character. It can’t be undone: use Back up first if you want to keep them.')) return; profile = Core.normalizeProfile({ name: profile.name, autoSave: profile.autoSave }, db); start(); save(); applyLeague(); dlgMenu.close(); };
+$('#resetAll').onclick = () => { if (!confirm('Reset everything to the defaults? This clears your tiers, looks, sounds, added items, game mode and gear, for every filter. It can’t be undone: use Back up first if you want to keep them.')) return; profile = Core.normalizeProfile({ name: profile.name, autoSave: profile.autoSave }, db); start(); save(); applyLeague(); dlgMenu.close(); };
 function start() {
   syncCurrencies();
   keep();
-  $('#fname').value = profile.name;
   $('#autoSave').checked = profile.autoSave;
   $('#autoSave').parentElement.style.display = TOKEN ? '' : 'none';
   if (WEB) { $('#apply').textContent = 'Download filter'; $('#toConsole').hidden = false; }

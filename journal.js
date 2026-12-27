@@ -6,7 +6,7 @@
 const XP = [0, 0, 525, 1760, 3781, 7184, 12186, 19324, 29377, 43181, 61693, 85990, 117506, 157384, 207736, 269997, 346462, 439268, 551295, 685171, 843709, 1030734, 1249629, 1504995, 1800847, 2142652, 2535122, 2984677, 3496798, 4080655, 4742836, 5490247, 6334393, 7283446, 8348398, 9541110, 10874351, 12361842, 14018289, 15859432, 17905634, 20171471, 22679999, 25456123, 28517857, 31897771, 35621447, 39721017, 44225461, 49176560, 54607467, 60565335, 67094245, 74247659, 82075627, 90631041, 99984974, 110197515, 121340161, 133497202, 146749362, 161191120, 176922628, 194049893, 212684946, 232956711, 255001620, 278952403, 304972236, 333233648, 363906163, 397194041, 433312945, 472476370, 514937180, 560961898, 610815862, 664824416, 723298169, 786612664, 855129128, 929261318, 1009443795, 1096169525, 1189918242, 1291270350, 1400795257, 1519130326, 1646943474, 1784977296, 1934009687, 2094900291, 2268549086, 2455921256, 2658074992, 2876116901, 3111280300, 3364828162, 3638186694, 3932818530, 4250334444];
 // The game usually writes this as it closes. After a crash it can't: then play time stops this long after the log's
 // last line (the longest quiet spell while playing, in a year of real log, was 27 minutes).
-const CLOSED = /^\S+ \S+ \d+ \w+ \[INFO Client \d+\] Closing game gracefully\s*$/, QUIET = 30 * 60;
+const CLOSED = /^\S+ \S+ \d+ \w+ \[INFO Client (\d+)\] Closing game gracefully\s*$/, QUIET = 30 * 60;
 // What a log line says, without its "date time number hash [INFO Client 123] " start. The game's own messages then begin
 // with ": "; chat begins with a channel sign or a name, so nothing another player types can pass for one.
 const said = l => (l.match(/^\S+ \S+ \d+ \w+ \[(?:INFO|DEBUG) Client \d+\] (.*)$/) || [])[1] || '';
@@ -28,7 +28,7 @@ const own = (pool, s) => s == null ? s : pool.get(s) ?? (pool.set(s, s = Buffer.
 function createJournal() {
   const pool = new Map(), keep = s => own(pool, s);
   const sessions = [], visits = [], levels = [], deaths = [], afk = [], chars = Object.create(null), others = new Set(); // others: players who joined your area, so never you
-  let partial = '', session = null, visit = null, afkStart = null, char = null, lastT = 0, closed = false;
+  let partial = '', session = null, visit = null, afkStart = null, char = null, lastT = 0, closed = null; // closed: the number of the game window that did
 
   const close = t => { if (visit) { visit.t1 = t; visit = null; } };
   const endSession = () => { if (!session) return; close(lastT); if (afkStart) { afk.push([afkStart, lastT]); afkStart = null; } session.end = lastT; session = null; };
@@ -39,12 +39,14 @@ function createJournal() {
   };
 
   function line(l) {
-    if (/^\S+ \S+ \*{5} LOG FILE OPENING/.test(l)) { endSession(); closed = false; const t = time(l); if (t) lastT = t; session = { start: lastT, end: lastT, char: null, slain: [], trades: 0, identified: 0, passives: 0 }; sessions.push(session); char = null; return; }
-    const t = time(l); if (!t || closed) return; lastT = t;
-    if (CLOSED.test(l)) { endSession(); closed = true; return; }
+    if (/^\S+ \S+ \*{5} LOG FILE OPENING/.test(l)) { endSession(); closed = null; const t = time(l); if (t) lastT = t; session = { start: lastT, end: lastT, char: null, slain: [], trades: 0, identified: 0, passives: 0 }; sessions.push(session); char = null; return; }
+    const t = time(l); if (!t) return;
+    if (closed) { const w = l.match(/^\S+ \S+ \d+ \w+ \[\w+ Client (\d+)\]/); if (!w || w[1] === closed) return; closed = null; } // a second game window is still open
+    lastT = t; let m = l.match(CLOSED);
+    if (m) { endSession(); closed = m[1]; return; }
     if (!session) { session = { start: t, end: t, char: null, slain: [], trades: 0, identified: 0, passives: 0 }; sessions.push(session); }
     session.end = t;
-    let m; const s = said(l);
+    const s = said(l);
     if ((m = s.match(/^Generating level (\d+) area "([^"]+)"(?: with seed (\d+))?/))) {
       close(t);
       visit = { t0: t, t1: null, id: keep(m[2]), level: +m[1], seed: keep(m[3]), kind: kindOf(m[2]), name: null, char, session, trades: 0, identified: 0, passives: 0 };
@@ -62,8 +64,8 @@ function createJournal() {
       m[1] = keep(m[1]); m[2] = keep(m[2]);
       setChar(m[1], t);
       const c = chars[m[1]] = chars[m[1]] || { name: m[1], first: t };
-      Object.assign(c, { cls: heroClass(m), level: +m[3], last: t });
-      levels.push({ t, name: m[1], level: +m[3] });
+      Object.assign(c, { cls: heroClass(m), level: +m[3], last: t, up: t });
+      levels.push({ t, name: m[1], level: +m[3], visit });
     } else if ((m = s.match(/^: (\S+) (?:has been slain|был повержен|ha muerto)\.$/))) {
       m[1] = keep(m[1]);
       // Another player's death in your party doesn't count. Before your name is known this session it could be either:
@@ -113,13 +115,14 @@ function createJournal() {
     const by = {}; // time per place: Act 1..., Maps, Hideout, Town, Other
     for (const v of mine) { const k = v.kind === 'campaign' ? actOf(v.id) : { map: 'Maps', hideout: 'Hideout', town: 'Towns', other: 'League & special areas' }[v.kind]; by[k] = (by[k] || 0) + dur(v); }
 
+    const area = v => !v ? 'Unknown area' : v.name && v.name !== '(null)' ? v.name : v.kind === 'map' ? prettyMap(v.id) : v.id;
     // One map run = visits to the same map instance (same seed) with only hideout/town trips in between (portals out and back).
     const runs = [];
     let run = null;
     for (const v of mine) {
       if (v.kind === 'map') {
         if (run && run.id === v.id && run.seed === v.seed) { run.time += dur(v); run.deaths += diedIn.get(v) || 0; continue; }
-        run = { id: v.id, seed: v.seed, name: v.name && v.name !== '(null)' ? v.name : prettyMap(v.id), level: v.level, at: v.t0, time: dur(v), deaths: diedIn.get(v) || 0 };
+        run = { id: v.id, seed: v.seed, name: area(v), level: v.level, at: v.t0, time: dur(v), deaths: diedIn.get(v) || 0 };
         runs.push(run);
       } else if (v.kind !== 'hideout' && v.kind !== 'town') run = null;
     }
@@ -151,28 +154,27 @@ function createJournal() {
     }
     const last = mine[mine.length - 1];
     const sum = k => mine.reduce((n, v) => n + v[k], 0);
-    const area = v => !v ? 'Unknown area' : v.name && v.name !== '(null)' ? v.name : v.kind === 'map' ? prettyMap(v.id) : v.id;
     const myDeaths = deaths.filter(d => !who || d.name === who.name);
     // Campaign: which acts and interludes this character has entered, in game order.
     const seen = new Set(mine.filter(v => v.kind === 'campaign').map(v => actOf(v.id)));
     // Path of Exile 2 1.0 replaced the three Interludes with Acts 5 and 6. Interludes still show for a character that
     // played them before that patch.
     const ACTS = ['Act 1', 'Act 2', 'Act 3', 'Act 4', 'Act 5', 'Act 6', ...['Interlude 1', 'Interlude 2', 'Interlude 3'].filter(a => seen.has(a))];
+    // Every area this character has been in (not towns or hideouts): each map, campaign zone and league area once.
+    const areaBy = new Map(), key = v => [v.kind, v.kind === 'campaign' ? actOf(v.id) : '', area(v)].join('|'), spot = v => { const k = key(v); let a = areaBy.get(k); if (!a) areaBy.set(k, a = { id: v.id, name: area(v), kind: v.kind, act: v.kind === 'campaign' ? actOf(v.id) : null, low: v.level, high: v.level, visits: 0, time: 0, best: null, levels: 0, deaths: [], last: 0 }); return a; };
+    for (const v of mine) if (v.kind !== 'town' && v.kind !== 'hideout') { const a = spot(v); a.low = Math.min(a.low, v.level); a.high = Math.max(a.high, v.level); a.time += dur(v); a.last = v.t0; if (v.kind !== 'map') a.visits++; }
+    for (const r of runs) { const a = areaBy.get('map||' + r.name); if (a) { a.visits++; if (r.time > 60) a.best = Math.min(a.best ?? Infinity, r.time); } }
+    for (const d of deaths) if (d.visit && (!who || d.name === who.name)) areaBy.get(key(d.visit))?.deaths.push(d.t);
+    for (const l of lv) if (l.visit) { const a = areaBy.get(key(l.visit)); if (a) a.levels++; }
     const recentLv = perLevel.slice(-10);
-    // Play time per day for the last 14 days (local dates), most-run maps, and where you die most.
+    // Play time per day for the last 14 days (local dates).
     const dayKey = t => { const d = new Date(t * 1000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
     const byDay = {};
     for (const v of mine) { const k = dayKey(v.t0); byDay[k] = (byDay[k] || 0) + dur(v); }
     const daily = Array.from({ length: 14 }, (_, i) => { const k = dayKey(clock - (13 - i) * 86400); return { day: k, time: byDay[k] || 0 }; });
-    const mapStats = {};
-    for (const r of runs) { const m = mapStats[r.name] = mapStats[r.name] || { name: r.name, runs: 0, time: 0, best: Infinity, deaths: 0 }; m.runs++; m.time += r.time; m.deaths += r.deaths; if (r.time > 60) m.best = Math.min(m.best, r.time); }
-    const topMaps = Object.values(mapStats).sort((a, b) => b.runs - a.runs).slice(0, 6).map(m => ({ ...m, avg: m.time / m.runs, best: m.best === Infinity ? null : m.best }));
-    const deathsAt = {};
-    for (const d of myDeaths) { const k = area(d.visit); deathsAt[k] = (deathsAt[k] || 0) + 1; }
-    const deadliest = Object.entries(deathsAt).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([place, n]) => ({ place, n }));
     return {
       characters: names,
-      character: who && { name: who.name, cls: who.cls, level: who.level, first: who.first, last: who.last },
+      character: who && { name: who.name, cls: who.cls, level: who.level, first: who.first, last: who.last, up: who.up },
       now: last && { area: last.name && last.name !== '(null)' ? last.name : last.kind === 'map' ? prettyMap(last.id) : last.id, areaLevel: last.level, kind: last.kind, since: last.t0 },
       played: total, afk: afkTotal, afkSince: afkStart && session && (!who || (char || guess.get(session)) === who.name) ? afkStart : null, deaths: deaths.filter(d => !who || d.name === who.name).length,
       places: Object.entries(by).map(([place, time]) => ({ place, time })).filter(p => p.time > 0).sort((a, b) => b.time - a.time),
@@ -181,8 +183,8 @@ function createJournal() {
       totals: { trades: sum('trades'), identified: sum('identified'), passives: sum('passives'), deathsPerHour: total ? myDeaths.length / (total / 3600) : 0,
         levelPace: recentLv.length ? recentLv.reduce((n, l) => n + l.time, 0) / recentLv.length : 0, zones: new Set(mine.map(v => v.id)).size },
       campaign: { acts: ACTS.map(a => ({ act: a, reached: seen.has(a) })), endgame: mine.some(v => v.kind === 'map') },
-      recentDeaths: myDeaths.slice(-500).reverse().map(d => ({ t: d.t, area: area(d.visit), level: d.visit ? d.visit.level : null })),
-      daily, topMaps, deadliest,
+      recentDeaths: myDeaths.slice(-500).reverse().map(d => ({ t: d.t, id: d.visit?.id, area: area(d.visit), level: d.visit ? d.visit.level : null })),
+      daily, areas: [...areaBy.values()],
       // XP the levels gained this session are worth. The log only records level-ups, so progress within a level and
       // XP lost on death aren't counted.
       session: cur && { ...cur, places: curPlaces, levelLine, xp: levelLine.length ? (XP[levelLine[levelLine.length - 1][1]] || 0) - (XP[levelLine[0][1]] || 0) : 0, xpLine: levelLine.map(([t, l]) => [t, XP[l] || 0]) },
