@@ -22,7 +22,12 @@ const SHARDS = { 'Transmutation Shard': 'Orb of Transmutation', 'Regal Shard': '
 
 const read = () => { try { return JSON.parse(fs.readFileSync(FILE(), 'utf8')); } catch { return { hours: {} }; } };
 // Write to a temporary file, then rename it over the old one: a power cut can't leave a half-written file.
-function writeSafe(file, text) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.tmp', text); fs.renameSync(file + '.tmp', file); }
+// An antivirus may hold the old file for a moment: then it tries again, for up to a third of a second.
+function writeSafe(file, text) {
+  const tmp = file + '.' + process.pid + '.tmp'; fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(tmp, text);
+  for (let i = 0; ; i++) try { return fs.renameSync(tmp, file); }
+    catch (e) { if (i < 6 && ['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); continue; } try { fs.unlinkSync(tmp); } catch {} throw e; }
+}
 const write = s => writeSafe(FILE(), JSON.stringify(s));
 
 // One hour's digest -> { rates: {divine, chaos} in ex, items: { name: [exPaid, qty] } } for one league.

@@ -17,7 +17,7 @@ jobs:
       - id: age
         run: |
           at=$(curl -fsS -m 20 https://lootsmith.app/app/data/prices/leagues.json | jq -r .at) || at=
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ -n "$at" ] && [ $(( $(date +%s) - $(date -d "$at" +%s) )) -lt 2700 ]; then echo "Prices from $at: still fresh."; else echo yes=1 >> "$GITHUB_OUTPUT"; fi
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ -n "$at" ] && [ $(( $(date +%s) - $(date -d "$at" +%s || echo 0) )) -lt 2700 ]; then echo "Prices from $at: still fresh."; else echo yes=1 >> "$GITHUB_OUTPUT"; fi
   build:
     needs: due
     if: needs.due.outputs.yes == '1'

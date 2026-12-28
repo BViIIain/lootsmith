@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { writeSafe } = require('./exchange.js');
-const pc = require('./pricecheck.js');
+const pc = require('./pricecheck.js'), { gearFits } = require('./craft.js');
 
 const FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'my-gear.json');
 const SETS = [1, 2, 3]; // weapon sets; the third is the Master at Arms'
@@ -41,9 +41,10 @@ function statsOf(text) {
   // "reduced", "less" and "taken" can be good or bad, so those changes get no colour
   return [[text.replace(/[+-]?\d+(?:\.\d+)?/g, '#').toLowerCase(), label.charAt(0).toUpperCase() + label.slice(1), nums, /^[+-]?[\d.]+%/.test(text) ? '%' : '', /\b(reduced|less|taken|fewer)\b/i.test(text)]];
 }
-// Lines already counted in the item's own numbers (its DPS or its armour, evasion and energy shield)
+// Lines already counted in the item's own numbers (its DPS or its armour, evasion, energy shield and block)
 const isLocal = (item, t) => item.props.aps ? /^(\d+% increased (Physical Damage|Attack Speed|Critical Hit Chance)|Adds \d+ to \d+ \w+ Damage|\+[\d.]+% to Critical Hit Chance)$/i.test(t)
-  : !!(item.props.ar || item.props.ev || item.props.es || item.props.ward) && /^(\+\d+ to maximum|\d+% increased) Runic Ward$|^(\+\d+ to|\d+% increased) (maximum )?(Armour|Evasion( Rating)?|Energy Shield)((,| and|, and) (maximum )?(Armour|Evasion( Rating)?|Energy Shield))*$/i.test(t);
+  : (item.props.ar || item.props.ev || item.props.es || item.props.ward) && /^(\+\d+ to maximum|\d+% increased) Runic Ward$|^(\+\d+ to|\d+% increased) (maximum )?(Armour|Evasion( Rating)?|Energy Shield)((,| and|, and) (maximum )?(Armour|Evasion( Rating)?|Energy Shield))*$/i.test(t) && !/^\d+% increased maximum/i.test(t) // "increased maximum Energy Shield" is yours, not the item's
+    || item.props.block > 0 && /^\d+% increased Block chance$/i.test(t);
 // Catalyst quality: the game copies the bare roll and "40% Increased" beside it, decimals cut off. shortcut: raises every number in the line, look closer if one with "per 10 …" turns up
 const boosted = m => !m.incr ? m.text : m.text.replace(/\d+(?:\.(\d+))?/g, (x, d) => { const by = 10 ** (d || '').length; return String(Math.floor(Math.round(x * by) * (100 + m.incr) / 100) / by); });
 const r1 = n => Math.round(n * 100) / 100;
@@ -78,9 +79,9 @@ function unfinished(a, b) {
 
 // ---------- what sits in the sockets ----------
 // The game only writes what the runes add up to, so this finds which ones give exactly that. augs: name -> [[kind of gear, lines]].
-const one = s => s.replace(/staves$/i, 'staff').replace(/s$/, '').toLowerCase(), SHIELD = /^(Shields|Bucklers|Targes|Tower Shields|Crest Shields)$/;
-const fits = (kind, cls) => kind.split(/, | or /).some(k => k === 'All Equipment' || (k === 'Weapon' && WEAPON.test(cls)) || (k === 'Armour' && (/^(Helmets|Body Armours|Gloves|Boots|Foci)$/.test(cls) || SHIELD.test(cls))) || (k === 'Caster Weapon' && /^(Wands|Staves|Sceptres)$/.test(cls))
-  || (k === 'Martial Weapon' && WEAPON.test(cls) && !/^(Wands|Staves|Sceptres)$/.test(cls)) || (k === 'Shields' && SHIELD.test(cls)) || (k === 'Sword' && / Swords$/.test(cls)) || one(k) === one(cls));
+// The game's class names as craft.js writes them. "Shields" are the big ones, whichever kind; a Buckler is a class of its own.
+const KIND = { Foci: 'Focus', Staves: 'Staff', Quarterstaves: 'Warstaff', Traps: 'TrapTool', Shields: 'TowerShield', 'Tower Shields': 'TowerShield', 'Crest Shields': 'CrestShield', Gloves: 'Gloves', Boots: 'Boots' };
+const fits = (kind, cls) => gearFits(kind, KIND[cls] || cls.replace(/s$/, ''));
 const add = (sum, lines) => { for (const t of lines) { const k = t.toLowerCase().replace(/[+-]?\d+(?:\.\d+)?/g, '#'), n = (t.match(/[+-]?\d+(?:\.\d+)?/g) || []).map(Number); sum[k] = sum[k] ? sum[k].map((x, i) => r1(x + n[i])) : n; } return sum; };
 // shortcut: bonded lines aren't tried, so an item using one shows plain rune sockets
 function runesIn(item, augs) { // { names, sure } or null
@@ -109,20 +110,20 @@ function load() {
   return data;
 }
 const gearOf = name => { const c = load().chars; return Object.prototype.hasOwnProperty.call(c, name) ? c[name] : {}; };
-// What is really worn: a two-handed weapon and an older offhand can't both be (a bow keeps its quiver, and some characters
+// What is really worn: a two-handed weapon and an older offhand can't both be (only a bow goes with a quiver, and some characters
 // hold a two-hander with something else, so an offhand saved after one stays). Nothing is deleted, so Undo brings both back.
 function wornBy(name) {
   const gear = { ...gearOf(name) };
   for (const n of SETS) { const w = gear['w' + n], o = gear['o' + n]; if (!w || !o) continue;
-    const a = safe(w.text, i => i.cls), b = safe(o.text, i => i.cls); if (!a || !b || !TWO.test(a) || (a === 'Bows' && b === 'Quivers')) continue;
-    if (o.at <= w.at) { if (!(/^Two Hand/.test(a) && /^Two Hand/.test(b))) delete gear['o' + n]; } else if (!/^Two Hand/.test(a)) delete gear['w' + n]; }
+    const a = safe(w.text, i => i.cls), b = safe(o.text, i => i.cls); if (!a || !b || (b === 'Quivers' ? a === 'Bows' : !TWO.test(a))) continue;
+    if (o.at <= w.at) { if (!(/^Two Hand/.test(a) && /^Two Hand/.test(b))) delete gear['o' + n]; } else if (b === 'Quivers' || !/^Two Hand/.test(a)) delete gear['w' + n]; }
   return gear;
 }
 // The character on screen: the one asked for, else the one you picked, else the one the game log names ('' before it names any)
 function current(player, ask) {
   const live = player?.name || '';
   if (picked && picked.over !== live) picked = null;
-  if (live && load().chars[''] && !load().chars[live]) { data.chars[live] = data.chars['']; delete data.chars['']; writeSafe(FILE, JSON.stringify(data)); } // saved before the log named you
+  if (live && load().chars[''] && !Object.prototype.hasOwnProperty.call(load().chars, live)) { data.chars[live] = data.chars['']; delete data.chars['']; writeSafe(FILE, JSON.stringify(data)); } // saved before the log named you
   return ask ?? (picked ? picked.name : live);
 }
 const pick = (name, player) => { picked = { name, over: player?.name || '' }; };

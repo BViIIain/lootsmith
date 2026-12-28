@@ -27,13 +27,13 @@
   }
 
   function make(game, ui = {}, code = 'ru') {
-    const es = code === 'es', names = new Map(Object.entries(game.names)), tidy = s => squash(s.replace(/["“”]/g, '')), texts = new Map(Object.entries(game.texts).map(([k, v]) => [tidy(k), v])), affixes = game.affixes, line = lines([...game.shown, ...game.stats], 0, 1);
+    const es = code === 'es', names = new Map(Object.entries(game.names)), tidy = s => squash(s.replace(/["“”]/g, '')), texts = new Map(Object.entries(game.texts).map(([k, v]) => [tidy(k), v])), line = lines([...game.shown, ...game.stats], 0, 1);
     // placeholders that touch: [index of the first mark, how many]
     const runs = k => { const out = []; let i = 0; for (const m of k.matchAll(/((?:\{\d+\})+)|<\d+\/?>/g)) { const n = m[1] ? m[1].split('}').length - 1 : 1; if (n > 1) out.push([i, n]); i += n; } return out; };
     const own = new Map(), own2 = [], cache = new Map(), missed = new Set();
     for (const [k, v] of Object.entries(ui)) {
       if (!/\{\d/.test(k)) { own.set(squash(k), v); continue; }
-      const order = [], bits = squash(k).split(/\{(\d+)\}/), lit = bits.filter((b, i) => !(i % 2)), any = /[A-Za-z]{3}/.test(k.replace(/\{\d+\}/g, ' ')) ? '(.*?)' : '([^A-Za-z]*?)' /* "{0}h" is only for numbers */, re = bits.map((b, i) => i % 2 ? (order.push(+b), any) : b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/<(\/?)(\d+)(\/?)>/g, (m, a, n, z) => a ? `</\\k<t${n}>>` : `<(?<t${n}>\\d+)${z}>`)).join('');
+      const bits = squash(k).split(/\{(\d+)\}/), lit = bits.filter((b, i) => !(i % 2)), any = /[A-Za-z]{3}/.test(k.replace(/\{\d+\}/g, ' ')) ? '(.*?)' : '([^A-Za-z]*?)' /* "{0}h" is only for numbers */, re = bits.map((b, i) => i % 2 ? any : b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/<(\/?)(\d+)(\/?)>/g, (m, a, n, z) => a ? `</\\k<t${n}>>` : `<(?<t${n}>\\d+)${z}>`)).join('');
       own2.push({ re: new RegExp('^' + re + '$'), order: k.match(/\{\d+\}|<\d+\/?>/g).map(x => x[0] === '{' ? +x.slice(1, -1) : null), v, runs: runs(k), size: lit.join('').length, has: lit.flatMap(b => b.split(/<[^>]*>/)).reduce((a, b) => b.length > a.length ? b : a, '') });
     }
     own2.sort((a, b) => b.size - a.size); // the most exact wording first
@@ -69,11 +69,12 @@
     function T(s, deep = 0) {
       if (typeof s !== 'string' || !LATIN.test(s)) return s;
       const hit = cache.get(s); if (hit != null) return hit;
+      const keep = out => { if (cache.size > 20000) cache.clear(); cache.set(s, out); if (es && !cache.has(out)) cache.set(out, out); return out; }; // Spanish is written in Latin letters too: its own words must not be translated again
       const [, a, m, b] = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), q = squash(m), list = m.includes('\n') && !own.has(q) && !names.has(q) && !texts.has(tidy(q)) && !line(q); // a list of lines, or one sentence wrapped in the page's code
-      if (list) { const l = m.split('\n').map(x => LATIN.test(x) ? look(squash(x), deep + 1) : x); if (l.every(x => x != null)) return a + l.join('\n') + b; }
+      if (list) { const l = m.split('\n').map(x => LATIN.test(x) ? look(squash(x), deep + 1) : x); if (l.every(x => x != null)) return keep(a + l.join('\n') + b); }
       const r = look(q, deep); if (r == null && list) return s.split('\n').map(x => T(x, deep)).join('\n');
-      const out = r == null ? s : a + r + b; if (r == null && !deep) missed.add(q);
-      if (cache.size > 20000) cache.clear(); cache.set(s, out); if (es && !cache.has(out)) cache.set(out, out); return out; // Spanish is written in Latin letters too: its own words must not be translated again
+      if (r == null && !deep) missed.add(q);
+      return keep(r == null ? s : a + r + b);
     }
     const known = s => look(squash(s), 0) != null;
 
@@ -116,7 +117,7 @@
   // Called in the page's head once the dictionaries are in: from here on the page speaks that language.
   function start(code) {
     const L = make(root.LANG_GAME, root.LANG_UI, code); document.documentElement.lang = code; page(L, document);
-    const ask = root.confirm.bind(root), Note = root.Notification; root.confirm = m => ask(L.T(m));
+    const Note = root.Notification; for (const f of ['confirm', 'alert']) { const say = root[f].bind(root); root[f] = m => say(L.T(m)); }
     if (Note) root.Notification = class extends Note { constructor(t, o) { super(L.T(t), { ...o, body: L.T(o?.body) }); } };
     // Dates in that language; numbers as its game writes them: 1 956 in Russian, 1,956 in Spanish, and 2.74 in both
     for (const [P, f] of [[Date, 'toLocaleString'], [Date, 'toLocaleDateString'], [Date, 'toLocaleTimeString']]) { const was = P.prototype[f]; P.prototype[f] = function (l, o) { return was.call(this, Array.isArray(l) || !l ? code : l, o); }; }

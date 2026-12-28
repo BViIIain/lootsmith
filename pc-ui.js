@@ -92,11 +92,11 @@
     .pc-sec > span:first-child { margin-right:auto; }
     .pc-seg { display:inline-flex; padding:2px; border-radius:9px; background:var(--well); }
     .pc-seg button { border:0; border-radius:7px; padding:2px 9px; font:500 12px var(--text); color:#c9beae; background:none; cursor:pointer; } .pc-seg button:hover { color:#fff3dc; background:#ffffff14; }
-    .pc-pick { margin:2px 0 6px; border-radius:12px; background:var(--card); overflow:hidden; }
+    .pc-pick { margin:2px 0 6px; border-radius:12px; background:#1c1714; overflow:hidden; }
     .pc-pick input { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); padding:8px 11px; background:var(--well); color:#f0e6d8; font:500 12px var(--text); outline:none; }
     .pc-pick ul { list-style:none; margin:0; padding:0; max-height:180px; overflow-y:auto; }
     .pc-pick li { padding:3px 8px; font:12px var(--text); color:#d8d4dc; cursor:pointer; } .pc-pick li:hover, .pc-pick li.back { color:#f0c878; } .pc-pick li:hover { background:#2a1f14; }
-    .pc-pick { background:#1c1714; } .pc-pick p { margin:0; padding:5px 8px; font:12px var(--text); color:#9a8f80; }
+    .pc-pick p { margin:0; padding:5px 8px; font:12px var(--text); color:#9a8f80; }
     .pc-r.sw .tx { font-style:italic; }
     /* what can still roll: closed until asked for, then a list that scrolls inside its own box */
     .pc-guides { display:contents; }
@@ -282,12 +282,13 @@
     .pc-l:is(:hover, :focus-visible) .pc-peek { display:block; } .pc-l.loose .pc-peek { display:none; } .pc-l.loose { background:#ffffff12; } button.pc-closeall { position:fixed; right:22px; bottom:22px; z-index:60; box-shadow:0 6px 18px #000a; }
     .pc-peek .x { display:none; position:absolute; top:4px; right:5px; padding:2px 8px; border:0; background:none; font-size:15px; }
     .pc-peek em { display:inline-block; padding:0 6px; border:1px solid; border-radius:6px; font:600 10.5px/15px var(--text); text-transform:capitalize; vertical-align:1px; } .pc-peek em.fractured { color:#e0b872; } .pc-peek em.desecrated { color:#5fd3a8; } .pc-peek em.crafted { color:#a9cdf5; }
+    .pc-r .tx small.wi, .pc-pick small { display:block; margin:0; padding:0; background:none; color:#a89f94; font-size:11px; white-space:normal; } .wi i { font-style:normal; }
     .pc-r .tx small { margin-left:5px; padding:0 6px; border-radius:6px; background:#ffffff14; color:#a89f94; font-size:11px; white-space:nowrap; }
     .pc-r.joined { border-top-color:transparent; } .pc-r.joined .tg { position:relative; background:none; color:transparent; box-shadow:none; }
     .pc-r.joined .tg::before { content:''; position:absolute; left:50%; top:-15px; bottom:7px; width:calc(50% + 2px); border:solid #dcc05e; border-width:0 0 2px 2px; border-radius:0 0 0 6px; } .pc-r.joined .tg.S::before { border-color:#86bd7c; }
     .pc-peek .two { display:inline-block; vertical-align:middle; margin:2px 0; padding-left:7px; border-left:2px solid; text-align:left; }
     .pc-peek footer { padding:3px 10px 7px; color:#8f867c; font-size:11px; height:26px; box-sizing:border-box; } .pc-peek footer b { color:var(--gold-hi); font-size:12.5px; } .pc-peek footer img { width:16px; height:16px; margin-left:3px; vertical-align:-3px; } .pc-peek .free { opacity:.75; font-style:italic; }
-    .pc-l[data-l] { cursor:pointer; } .pc-l[data-l] { scroll-margin-bottom:56px; } .pc-l.cm { background:#e3bd791f; box-shadow:inset 3px 0 #e3bd79; }
+    .pc-l[data-l] { cursor:pointer; scroll-margin-bottom:56px; } .pc-l.cm { background:#e3bd791f; box-shadow:inset 3px 0 #e3bd79; }
     .pc-bar { position:sticky; bottom:0; display:flex; align-items:center; gap:8px; margin-top:6px; padding:7px 8px; border-radius:12px; background:#26201c; box-shadow:0 -6px 14px #0008; } .pc-bar[hidden] { display:none; } .pc-bar button { margin:0; align-self:center; }
     .pc.cmp > :not(.pc-cmp) { display:none; } .pc-cmp { border-radius:12px; background:var(--card); font-size:12.5px; } .pc-cmp > .pc-msg { padding:6px 11px 9px; font-size:11.5px; }
     .pc-cmp .cr { display:grid; grid-template-columns:minmax(0, 1fr) repeat(var(--n), 64px); gap:4px; align-items:center; padding:4px 10px; color:#d8d0c4; } .pc-cmp .cr + .cr { border-top:1px solid var(--line); } .pc-cmp .cut { border-top-color:#ffffff40 !important; } .pc-cmp .hd { color:#f2ece2; font-weight:700; } .pc-cmp .hd button { justify-self:start; }
@@ -502,7 +503,7 @@
     const range = t => (t.match(/\(-?[\d.]+--?[\d.]+\)%?|\d[\d.]*%?/g) || [t]).join(', ');
     const odds = { exact: '% is the chance that the next random modifier is this one, at any tier.', about: '≈ is roughly the chance that the next random modifier is this one, at any tier. A few chances (?) aren’t known yet.', unknown: 'The chances aren’t known for this item yet.' }[c.odds];
     const side = (s, name) => `<section><h4 class="${s}">${name}<small>${c[s].used} of ${c[s].max} used, best tier at item level ${it.ilvl}</small></h4><ul>${c[s].list.map(m =>
-      `<li data-tip="${esc(`${s}|${flat(m.text)}|${m.tiers.map(([lvl, t, p], i) => `T${i + 1}: ${range(t)}, needs item level ${lvl}${p == null ? '' : ', ' + pct(c, p)}`).join('\n')}`)}"><span>${esc(flat(m.text))}</span><b>T${m.tier} <i>of ${m.tiers.length}</i>${/exact|about/.test(c.odds) && free(c, s) ? `<em>${pct(c, m.chance) || '?'}</em>` : ''}</b>${starBtn(m.key in want, m.key, m.tiers.length, m.tiers[0][1])}</li>`).join('')}</ul></section>`;
+      `<li data-en="${esc(flat(m.text))}" data-tip="${esc(`${s}|${flat(m.text)}|${m.tiers.map(([lvl, t, p], i) => `T${i + 1}: ${range(t)}, needs item level ${lvl}${p == null ? '' : ', ' + pct(c, p)}`).join('\n')}`)}"><span>${esc(flat(m.text))}</span><b>T${m.tier} <i>of ${m.tiers.length}</i>${/exact|about/.test(c.odds) && free(c, s) ? `<em>${pct(c, m.chance) || '?'}</em>` : ''}</b>${starBtn(m.key in want, m.key, m.tiers.length, m.tiers[0][1])}</li>`).join('')}</ul></section>`;
     return `<div class="pc-sec"><span>Can still roll</span><em class="room">${room ? room + (c.asRare ? ' once Rare' : ' free') : 'no free slots'}</em></div>
       <div class="pc-can"><input placeholder="Search what can roll…" aria-label="Search what can roll" spellcheck="false" maxlength="60">${odds ? `<small>${odds}</small>` : ''}<div>${side('P', 'Prefixes')}${side('S', 'Suffixes')}<p hidden>No modifier matches.</p></div></div>`;
   }
@@ -578,7 +579,7 @@
   async function minePage(el, char) {
     const seq = el._mgSeq = (el._mgSeq || 0) + 1; // a slow answer for the character you looked at before is dropped
     let s; try { s = await getMine(char); } catch (e) { if (seq === el._mgSeq) el.innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
-    const paint = () => { if (seq !== el._mgSeq) return; if (!s.slots[mineSel]) mineSel = Object.keys(s.slots)[0] || null; pop.remove(); const v = s.slots[mineSel], tot = s.totals[mineSet - 1];
+    const paint = () => { if (seq !== el._mgSeq) return; if (!s.slots[mineSel]) mineSel = Object.keys(s.slots)[0] || null; if (mineSet > s.sets) mineSet = 1; pop.remove(); const v = s.slots[mineSel], tot = s.totals[mineSet - 1];
       const held = document.activeElement?.closest?.('[data-slot], [data-set]')?.dataset;
       el.innerHTML = `<div class="mg-page"><div>${doll(s)}</div><div>${v ? itemCard(v, mineSel) + '<button data-drop>Remove from My gear</button>' : `<p class="hint">Nothing saved yet. In game, hover something you’re wearing, press <b>${esc(s.key)}</b> and click its box. New items are then compared with it in the gear check.</p>`}</div>
         <div class="mg-tot">${tot.length ? `<h4>Written on your gear, weapon set ${ROMAN[mineSet]}</h4><dl>${tot.map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl><p class="hint">Only what the items say, without passives or skills, so it won’t match your character sheet.</p>` : ''}</div></div>`;
@@ -639,7 +640,7 @@
       ul.innerHTML = hit.length ? hit.map(m => `<li><i class="${m.slot}">${m.slot}</i><span>${esc(flat(m.text))}</span>${starBtn(m.key in want, m.key, m.of, m.text)}</li>`).join('') : '<p>No modifier matches.</p>'; };
     box(add, list); add.addEventListener('focus', list); add.addEventListener('blur', () => { ul.hidden = true; }); ul.addEventListener('mousedown', e => e.preventDefault()); // picking one keeps the box open for the next
     const cq = $('.pc-can input'); if (cq) box(cq, () => { let any = false;
-      root.querySelectorAll('.pc-can section').forEach(s => { let n = 0; s.querySelectorAll('li').forEach(li => { li.hidden = !hits(cq, li.firstChild.textContent); n += !li.hidden; }); s.hidden = !n; any = any || n > 0; }); $('.pc-can p').hidden = any; });
+      root.querySelectorAll('.pc-can section').forEach(s => { let n = 0; s.querySelectorAll('li').forEach(li => { li.hidden = !hits(cq, li.dataset.en); n += !li.hidden; }); s.hidden = !n; any = any || n > 0; }); $('.pc-can p').hidden = any; });
   }
   // runes, then implicits and enchants, then everything else, with a line between each group
   const grp = x => x.m.type === 'rune' ? 0 : ['implicit', 'enchant'].includes(x.m.type) ? 1 : 2;
@@ -658,7 +659,7 @@
   function pinCard() {
     const row = document.querySelector('.pc-l[data-id]:is(:hover, :focus-visible)'), id = row?.dataset.id; if (!id || !window.lootsmith?.onCards || loose.has(id)) return;
     const p = row.querySelector('.pc-peek'), a = p.getBoundingClientRect(); made.set(id, peek(row._l.card, row._l));
-    const w = window.open('/card.html#' + [a.left, a.top, a.width, p.scrollHeight + 2, id].map(x => typeof x === 'number' ? Math.round(x) : encodeURIComponent(x)).join(), '_blank'); if (w) loose.set(id, w);
+    const w = window.open('/card.html#' + [a.left, a.top, a.width, p.scrollHeight + 2, id].map(x => typeof x === 'number' ? Math.round(x) : encodeURIComponent(x)).join(), '_blank'); if (w) loose.set(id, w); else made.delete(id);
   }
   const made = new Map(), cardHtml = id => { const h = made.get(id); made.delete(id); return h || ''; }, closeCards = () => { for (const w of loose.values()) w.close(); };
   const markLoose = () => document.querySelectorAll('.pc-l[data-id]').forEach(l => l.classList.toggle('loose', loose.has(l.dataset.id)));
@@ -686,28 +687,34 @@
     const it = r.item, rareish = ['Rare', 'Magic'].includes(it.rarity) && it.cls && !it.area;
     const on = new Set(body.picked || r.picked || []), mins = { ...(body.mins || {}) }, maxes = { ...(body.maxes || {}) }, swaps = { ...(body.swaps || {}) }, wasOff = { ...(body.wasOff || {}) }; // wasOff: lines that were off before their swap
     let broad = !!r.broad, showHidden = false, dirty = el._pcDirty = !!opts.dirty;
+    if (r.estimate) opts.seen?.(r.estimate.typical, r, body);
     const est = r.estimate, REL = { high: 'High', medium: 'Medium', low: 'Low' };
     const way = !!it.area, rows = it.mods.map((m, i) => ({ m, i })), slot = m => way ? undefined : /empty_(prefix|suffix|affix)_mods$/.exec(m.id)?.[1], // free slots sit among the modifiers; a waystone has no such list
       mainRows = rows.filter(x => (x.m.type !== 'item' || slot(x.m)) && !x.m.gone && !way).sort((a, b) => grp(a) - grp(b)), tileRows = rows.filter(x => x.m.tile), itemRows = rows.filter(x => x.m.type === 'item' && !x.m.tile && !slot(x.m));
-    let status = body.status || 'available', listed = body.listed || '', rarity = body.rarity || it.rarity.toLowerCase(), sameBase = !!body.sameBase;
+    let status = body.status || 'available', listed = body.listed || '', rarity = Object.hasOwn(RARITIES, body.rarity || '') ? body.rarity : it.rarity.toLowerCase(), sameBase = !!body.sameBase;
     const levels = tileRows.filter(x => /^(type\.ilvl|req\.lvl|type\.quality|misc\.gem_level|misc\.area_level|map\.map_tier)$/.test(x.m.id)).sort((a, b) => !!b.m.wayTier - !!a.m.wayTier), stats = tileRows.filter(x => !levels.includes(x));
     const hiddenCount = mainRows.filter(x => x.m.hidden && !on.has(x.i)).length;
     const val = (o, i, d) => Number.isFinite(o[i]) ? o[i] : d;
     rows.forEach(x => { if (x.m.wayTier) on.add(x.i); }); // always searched: a waystone's price means nothing without its tier
-    const least = (m, i) => m.wayTier ? Math.min(m.value, val(maxes, i, m.value)) : m.mine && !m.low && !((val(maxes, i, m.max) ?? Infinity) < m.value) ? m.value : m.min, most = m => m.wayTier ? (mins[it.mods.indexOf(m)] > m.value ? null : m.value) : m.mine && m.low ? m.value : m.max; // the box shows your own roll; Close and Broad then allow a bit less, unless you set a number
+    const under = (m, i) => m.id === 'type.ilvl' && val(maxes, i, Infinity) < m.value && !Number.isFinite(mins[i]); // a lower maximum typed: "up to 81", so your own item's level is no minimum any more
+    const least = (m, i) => under(m, i) ? null : m.wayTier ? Math.min(m.value, val(maxes, i, m.value)) : m.mine && !m.low && !((val(maxes, i, m.max) ?? Infinity) < m.value) ? m.value : m.min, most = m => m.wayTier ? (mins[it.mods.indexOf(m)] > m.value ? null : m.value) : m.mine && m.low ? m.value : m.max; // the box shows your own roll; Close and Broad then allow a bit less, unless you set a number
     const nice = v => v == null ? '' : String(+(+v).toFixed(2)); // two decimals: 1.15 attacks per second
     const SLOT = { prefix: 'P', suffix: 'S', affix: 'x' };
     const tag = m => slot(m) ? `<span class="tg ${SLOT[slot(m)]}" data-tip="${{ prefix: 'P|Prefix', suffix: 'S|Suffix', affix: '|Prefix or suffix' }[slot(m)]}">${{ prefix: 'P', suffix: 'S', affix: 'P/S' }[slot(m)]}</span>` : m.affix ? `<span class="tg ${m.affix}${m.tier === 1 ? ' t1' : ''}" data-tip="${m.affix}|${m.affix === 'P' ? 'Prefix' : 'Suffix'}${m.swapped ? '|Swapped in' : ` · Tier ${m.tier ?? '?'}|${several.has(m) ? 'One modifier with several lines, joined here. It takes one slot. ' : ''}Tier 1 is the best`}">${m.affix}${m.tier ?? ''}</span>`
       : m.pseudo ? '<span class="tg x" data-tip="|Total|Several lines added together">Σ</span>' : `<span class="tg ${m.type === 'rune' ? 'R' : 'x'}" data-tip="${m.type === 'rune' ? 'R' : ''}|${esc((m.type || '')[0]?.toUpperCase() + (m.type || '').slice(1))} modifier">${esc((m.type || '?')[0].toUpperCase())}</span>`;
     // min and max boxes: scroll to change, right-click to reset (min) or clear (max)
-    const boxes = x => { const m = x.m; if (!m.id || (m.min == null && !m.atMost && !m.swapped)) return '';
-      const lo = val(mins, x.i, least(m, x.i)), hi = val(maxes, x.i, most(m));
-      const box = (b, v, set, tip) => `<input class="pc-bx${set ? ' set' : ''}" data-b="${b}" value="${v == null ? '' : nice(v)}" placeholder="${b}" inputmode="decimal" maxlength="8" spellcheck="false" title="${tip}">`;
-      return `<span class="pc-rg">${box('min', lo, Number.isFinite(mins[x.i]), m.mine && !m.low && !Number.isFinite(mins[x.i]) ? `Your roll. The search accepts ${nice(m.min)} or more. Click to type your own minimum, scroll to change` : 'Minimum. Click to type, scroll to change, right-click to reset')}${m.exact && m.type === 'item' && !m.pin ? '' : box('max', hi, Number.isFinite(maxes[x.i]), 'Maximum. Click to type, scroll to change, right-click to clear')}</span>`; };
+    // "22% reduced Charges per use" is -22 on the trade site, at most: its boxes show it the way the line reads, so its minimum is that maximum turned round
+    const turned = m => !!m.low && m.value < 0, turn = v => v == null ? v : 0 - v, ends = m => turned(m) ? [turn(m.cap), turn(m.floor)] : [m.floor, m.cap];
+    const boxes = x => { const m = x.m; if (!m.id || (m.min == null && m.id !== 'type.ilvl' && !m.seed && !m.atMost && !m.swapped && !(m.low && m.value != null)) || (m.swapped || m.label) && !/#/.test(m.label || m.text) && !(m.cap > 1 || m.value > 1)) return ''; // "Instant Recovery": there or not, no number to ask for
+      let lo = val(mins, x.i, least(m, x.i)), hi = val(maxes, x.i, most(m)); if (turned(m)) [lo, hi] = [turn(hi), turn(lo)];
+      const [floor, cap] = ends(m), most1 = cap == null ? '' : floor < 0 ? `. It can be from ${nice(floor)} to ${nice(cap)}` : `. The most it can be is ${nice(cap)}`, set = turned(m) ? [maxes, mins] : [mins, maxes], accepts = turned(m) ? turn(m.max) : m.min;
+      const box = (b, v, set, tip) => `<input class="pc-bx${set ? ' set' : ''}" data-b="${b}" value="${v == null ? '' : nice(v)}" placeholder="${b}" inputmode="decimal" maxlength="8" spellcheck="false" title="${tip}${most1}">`;
+      return `<span class="pc-rg">${box('min', lo, Number.isFinite(set[0][x.i]), m.mine && (!m.low || turned(m)) && !Number.isFinite(set[0][x.i]) ? `Your roll. The search accepts ${nice(accepts)} or more. Click to type your own minimum, scroll to change` : 'Minimum. Click to type, scroll to change, right-click to reset')}${m.exact && m.type === 'item' && !m.pin && m.id !== 'type.ilvl' ? '' : box('max', hi, Number.isFinite(set[1][x.i]), 'Maximum. Click to type, scroll to change, right-click to clear')}</span>`; };
+    const along = t => t ? `<small class="wi"><i>Comes with</i> <i>${esc(t)}</i></small>` : ''; // the other line of the same modifier
     // two lines of one modifier: one tag, with a bracket down to its second line
     const same = (a, b) => a?.m.part != null && a.m.part === b?.m.part, joined = new Set(mainRows.filter((x, k) => same(mainRows[k - 1], x))), several = new Set(mainRows.filter((x, k) => joined.has(x) || same(x, mainRows[k + 1])).map(x => x.m));
     const row = x => { const m = x.m; return `<div class="pc-r${joined.has(x) ? ' joined' : ''}${on.has(x.i) ? ' on' : ''}${m.affix ? ' af-' + m.affix : slot(m) ? ' af-' + SLOT[slot(m)] : m.type === 'rune' ? ' af-R' : ''}${m.id ? '' : ' na'}${m.pseudo || m.prop ? ' total' : ''}${m.swapped ? ' sw' : ''}" data-i="${x.i}"${m.id ? '' : ' title="The trade site has no search for this line"'}${m.hidden && !showHidden && !on.has(x.i) ? ' hidden' : ''}>
-        ${m.type === 'item' && !slot(m) ? '' : tag(m)}<span class="tx">${m.short ? `${esc(m.short)}<b class="pv${m.aug ? ' aug' : ''}"${m.aug ? ' title="Raised by a modifier"' : ''}>${esc(m.shown)}</b>` : esc(m.text)}${m.inProp || m.inPseudo ? ` <small title="Already counted in ${m.inProp ? 'the ' + esc(m.inProp) + ' above' : 'the total below'}, so it starts off. Click the line to ask for it too.">in ${m.inProp ? esc(m.inProp) : 'total'}</small>` : ''}</span>${boxes(x)}
+        ${m.type === 'item' && !slot(m) ? '' : tag(m)}<span class="tx">${m.short ? `${esc(m.short)}<b class="pv${m.aug ? ' aug' : ''}"${m.aug ? ' title="Raised by a modifier"' : ''}>${esc(m.shown)}</b>` : esc(m.text)}${m.inProp || m.inPseudo ? ` <small title="Already counted in ${m.inProp ? 'the ' + esc(m.inProp) + ' above' : 'the total below'}, so it starts off. Click the line to ask for it too.">in ${m.inProp ? esc(m.inProp) : 'total'}</small>` : ''}${along(m.with)}</span>${boxes(x)}
         ${m.roll != null ? `<span class="roll" title="Roll: ${Math.round(m.roll * 100)}% of its range"><b style="width:${Math.max(4, Math.round(m.roll * 100))}%"></b></span>` : ''}</div>`; };
     // each listing shows the number that matters for this kind of item: DPS, its main defence, else item level
     const main = (it.mods.find(m => m.tile && /^equipment\.(dps|ar|ev|es|ward)$/.test(m.id)) || {}), mk = main.id?.split('.')[1];
@@ -795,14 +802,14 @@
       rw.addEventListener('click', e => { if (e.target.closest('[data-b]') || (swapMode && swappable) || m.wayTier) return; on.has(i) ? on.delete(i) : on.add(i); rw.classList.toggle('on', on.has(i)); changed(); });
       const shows = [], showAll = () => shows.forEach(f => f()); // a maximum below your roll changes what the minimum shows
       rw.querySelectorAll('[data-b]').forEach(bx => {
-        const isMin = bx.dataset.b === 'min', store = isMin ? mins : maxes;
-        const show = () => { const v = val(store, i, isMin ? least(m, i) : most(m)); bx.value = v == null ? '' : nice(v); bx.classList.toggle('set', Number.isFinite(store[i])); };
+        const back = turned(m), way = back ? turn : v => v, isMin = (bx.dataset.b === 'min') !== back, store = isMin ? mins : maxes, [floor, cap] = ends(m);
+        const show = () => { const v = way(val(store, i, isMin ? least(m, i) : most(m))); bx.value = v == null ? '' : nice(v); bx.classList.toggle('set', Number.isFinite(store[i])); };
         shows.push(show);
-        const within = v => m.cap == null ? v : Math.min(Math.max(v, 0), m.cap); // a waystone's numbers stop at the most the game can roll
+        const within = (v, typed) => { if (typed && (cap === 0 && v > 0 || (m.flip || back) && v < 0)) v = -v; return cap == null ? v : Math.min(Math.max(v, floor ?? 0), cap); }; // the numbers stop at the most the game can roll
         bx.addEventListener('wheel', e => {
           e.preventDefault();
-          const cur = val(store, i, isMin ? (least(m, i) ?? m.value) : (most(m) ?? (m.wayTier ? mins[i] : m.value) ?? m.min)) ?? 0, step = Math.abs(m.value ?? cur) >= 100 ? 5 : Number.isInteger(+cur) ? 1 : 0.1;
-          store[i] = within(Math.round((+cur + (e.deltaY < 0 ? step : -step)) * 10) / 10);
+          const cur = way(val(store, i, isMin ? (least(m, i) ?? m.value) : (most(m) ?? (m.wayTier ? mins[i] : m.value) ?? m.min))) ?? 0, step = Math.abs(m.value ?? cur) >= 100 ? 5 : Number.isInteger(+cur) ? 1 : 0.1;
+          store[i] = way(within(Math.round((+cur + (e.deltaY < 0 ? step : -step)) * 10) / 10));
           turnOn(rw, i); showAll(); changed(); // changing a value switches the line on, like Exiled Exchange
         }, { passive: false });
         bx.addEventListener('contextmenu', e => { e.preventDefault(); delete store[i]; showAll(); changed(); });
@@ -819,7 +826,7 @@
           if (e.key === 'Escape') { cancel = true; bx.blur(); }
         });
         bx.addEventListener('blur', () => {
-          const t = bx.value.trim().replace(',', '.'), v = within(Number(t));
+          const t = bx.value.trim().replace(',', '.'), v = way(within(Number(t), true));
           if (!cancel && t === '' && Number.isFinite(store[i])) { delete store[i]; changed(); }
           else if (!cancel && t !== '' && Number.isFinite(v) && typed && v !== store[i]) { store[i] = v; turnOn(rw, i); changed(); }
           cancel = typed = false; showAll(); freeKeys();
@@ -843,10 +850,10 @@
       const show = async () => { let all; try { all = await list; } catch { ul.innerHTML = '<p>The list could not be loaded. Click the line twice to try again.</p>'; return; }
         if (!all.length) { ul.innerHTML = '<p>Nothing to swap: this item always has this line.</p>'; return; }
         const w = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-        const hit = all.filter(e => w.every(x => (window.Lang ? Lang.both(e.text) : e.text).toLowerCase().includes(x))).slice(0, 80);
-        ul.innerHTML = (swaps[i] ? '<li class="back" data-back>↶ Back to this item’s own line</li>' : '') + (hit.length ? hit.map(e => `<li data-id="${esc(e.id)}">${esc(e.text)}</li>`).join('') : '<p>No modifier matches.</p>'); };
+        const hit = all.filter(e => w.every(x => [e.text, e.with || ''].map(t => window.Lang ? Lang.both(t) : t).join(' ').toLowerCase().includes(x))).slice(0, 80);
+        ul.innerHTML = (swaps[i] ? '<li class="back" data-back>↶ Back to this item’s own line</li>' : '') + (hit.length ? hit.map(e => `<li data-id="${esc(e.id)}" data-en="${esc(e.text)}"><span>${esc(e.text)}</span>${along(e.with)}</li>`).join('') : '<p>No modifier matches.</p>'); };
       q.addEventListener('input', show); q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); p.remove(); freeKeys(); } });
-      ul.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; const back = 'back' in li.dataset; p.remove(); freeKeys(); const own = m.own || m.text, now = back ? own : li.textContent, pd = it.mods.findIndex(x => x.id === 'equipment.pdps' && !x.optional); rw.querySelector('.tx').textContent = now;
+      ul.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; const back = 'back' in li.dataset; p.remove(); freeKeys(); const own = m.own || m.text, now = back ? own : li.dataset.en /* not the text shown: that may be translated */, pd = it.mods.findIndex(x => x.id === 'equipment.pdps' && !x.optional); rw.querySelector('.tx').textContent = now;
         if (pd >= 0 && /Physical Damage/.test(own)) /Physical Damage/.test(now) ? on.add(pd) : on.delete(pd); // "what if this were fire": don't ask for the old Physical DPS
         go(back ? null : li.dataset.id); });
       show();
@@ -905,7 +912,7 @@
       el.querySelectorAll('[data-trial]').forEach(x => x.classList.toggle('pick', x === b)); changed();
     }));
     const links = box => { box.querySelectorAll('[data-whisper]').forEach(b => b.addEventListener('click', () => {
-      const t = b.dataset.whisper; (window.lootsmith?.copy ? Promise.resolve(window.lootsmith.copy(t)) : navigator.clipboard.writeText(t)).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Whisper'; }, 1500); });
+      const t = b.dataset.whisper; (window.lootsmith?.copy ? Promise.resolve(window.lootsmith.copy(t)) : navigator.clipboard.writeText(t)).then(ok => { if (ok === false) return; b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Whisper'; }, 1500); });
     }));
     box.querySelectorAll('[data-travel]').forEach(a => a.addEventListener('click', async e => {
       e.preventDefault(); if (a.dataset.wait) return; a.dataset.wait = 1; a.innerHTML = '<span class="spin"></span>Travel'; const go = opts.open || (u => window.open(u));

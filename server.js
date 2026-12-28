@@ -16,7 +16,7 @@ const mygear = require('./mygear.js');
 
 const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
 const TOKEN = crypto.randomBytes(16).toString('hex');
-const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/boss-data.js': 'boss-data.js', '/map-data.js': 'map-data.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/lang.js': 'lang.js', '/lang/ru.js': 'lang/ru.js', '/lang/ru-game.js': 'lang/ru-game.js', '/lang/es.js': 'lang/es.js', '/lang/es-game.js': 'lang/es-game.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/boss-data.js': 'boss-data.js', '/map-data.js': 'map-data.js', '/bases-data.js': 'bases-data.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/lang.js': 'lang.js', '/lang/ru.js': 'lang/ru.js', '/lang/ru-game.js': 'lang/ru-game.js', '/lang/es.js': 'lang/es.js', '/lang/es-game.js': 'lang/es-game.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
 const REFRESH_MS = 15 * 60 * 1000; // market refresh; unchanged data costs almost nothing (see update-prices.js)
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -25,7 +25,7 @@ const SETTINGS_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache'
 // Your loot filter choices (tiers, looks, presets), kept on disk: the window's own storage is written lazily and was
 // lost when the app was closed hard (an update, a crash). Updates never touch this folder.
 const PROFILE_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'profile.json');
-const readProfile = () => { try { return fs.readFileSync(PROFILE_FILE, 'utf8'); } catch { return 'null'; } };
+const readProfile = () => { try { return JSON.stringify(JSON.parse(fs.readFileSync(PROFILE_FILE, 'utf8'))); } catch { return 'null'; } }; // parsed first: it becomes part of the page's script
 // Everything else the windows remember (price alerts, waystone avoid list, price unit, price check choices...), for
 // the same reason. Each page restores it before its own scripts run, and sends every change back.
 const PREFS_FILE = path.join(process.env.LOOTSMITH_DATA || __dirname, 'prefs.json');
@@ -33,12 +33,13 @@ const readPrefs = () => { try { const p = JSON.parse(fs.readFileSync(PREFS_FILE,
 const PREFS_SCRIPT = prefs => `<script>(() => { const P = ${JSON.stringify(prefs).replace(/</g, '\\u003c')}, ls = localStorage, set = Storage.prototype.setItem, del = Storage.prototype.removeItem;
   for (const k in P) if (typeof P[k] === 'string') set.call(ls, k, P[k]);
   const mine = k => /^lootsmith\\./.test(k) && !/^lootsmith\\.v\\d$/.test(k); // the filter profile has its own file
-  let t; const send = () => { clearTimeout(t); t = 0; const o = {}; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (mine(k)) o[k] = ls.getItem(k); }
-    fetch('/api/prefs', { method: 'POST', keepalive: true, headers: { 'x-lootsmith-token': document.querySelector('meta[name=lootsmith-token]').content, 'content-type': 'application/json' }, body: JSON.stringify(o) }).catch(() => {}); };
+  let t; const send = leaving => { clearTimeout(t); t = 0; const o = {}; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (mine(k)) o[k] = ls.getItem(k); }
+    const body = JSON.stringify(o); // keepalive outlives the page, but browsers refuse it over 64 KB
+    fetch('/api/prefs', { method: 'POST', keepalive: leaving === true && new Blob([body]).size < 60000, headers: { 'x-lootsmith-token': document.querySelector('meta[name=lootsmith-token]').content, 'content-type': 'application/json' }, body }).catch(() => {}); };
   const later = k => { if (mine(String(k))) { clearTimeout(t); t = setTimeout(send, 300); } };
   Storage.prototype.setItem = function (k, v) { set.call(this, k, v); if (this === ls) later(k); };
   Storage.prototype.removeItem = function (k) { del.call(this, k); if (this === ls) later(k); };
-  addEventListener('pagehide', () => { if (t) send(); });
+  addEventListener('pagehide', () => { if (t) send(true); });
   if (!Object.keys(P).length) t = setTimeout(send, 2000); // first start with this version: copy what this window already remembers
 })();</script>`;
 const DEFAULT_SETTINGS = { zoom: 1, lang: 'en', league: null, afkScreen: true, keySound: true, similar: true, autoUpdate: true, gearHotkey: null, mineHotkey: null, panelAt: null, gameLog: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league; gameLog null = the game played last
@@ -107,7 +108,7 @@ function refreshData(force) {
   if (refreshing) { if (force) again = true; return waitAtMost(refreshing); }
   // "Refreshing" lasts until the download really ends (every request in it has its own timeout), so a slow one is
   // never started again next to itself. Only whoever waits on it (the Refresh button) gives up after 3 minutes.
-  refreshing = refresh(settings.league || undefined, m => log(m.trim()), gameTime()).catch(e => log('Update failed:', e.message))
+  refreshing = refresh(settings.league || undefined, m => log(m.trim()), gameTime()).catch(e => { log('Update failed:', e.message); return e; }) // handed back, not thrown: most callers don't wait for it
     .finally(() => { refreshing = null; if (again) { again = false; refreshData(); } });
   return waitAtMost(refreshing);
 }
@@ -215,7 +216,7 @@ function documentsDir() {
 const expandEnv = s => s.replace(/%([^%]+)%/g, (m, n) => process.env[n] ?? m);
 function poeDir() {
   if (process.env.LOOTSMITH_DIR) return process.env.LOOTSMITH_DIR; // for testing
-  const home = os.homedir(), docs = [documentsDir(), path.join(home, 'Documents'), path.join(home, 'OneDrive', 'Documents'), ...fs.readdirSync(home).filter(d => /^OneDrive/.test(d)).map(d => path.join(home, d, 'Documents'))].filter(Boolean);
+  const home = os.homedir(), docs = [documentsDir(), path.join(home, 'Documents'), ...fs.readdirSync(home).filter(d => /^OneDrive/.test(d)).map(d => path.join(home, d, 'Documents'))].filter(Boolean);
   const found = docs.map(d => path.join(d, 'My Games', 'Path of Exile 2')).find(d => fs.existsSync(d));
   if (found) return found;
   const d = docs.find(x => fs.existsSync(x));
@@ -224,7 +225,7 @@ function poeDir() {
 }
 // Sounds you upload: kept with your other Lootsmith data, so updates never remove them.
 const MY_SOUNDS = path.join(process.env.LOOTSMITH_DATA || __dirname, 'my-sounds');
-const MY_MAX = 5 * 1024 * 1024;
+const MY_MAX = 5 * 1024 * 1024, TOO_BIG = 'That file is over 5 MB. Use a short sound.';
 // What the bytes really are: Path of Exile 2 plays MP3 and WAV, so anything else is refused.
 function soundKind(b) {
   if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WAVE') return 'wav';
@@ -234,7 +235,7 @@ function soundKind(b) {
 function addSound(name, b) {
   const kind = soundKind(b);
   if (!kind) throw new Error('That isn’t an MP3 or WAV file. Path of Exile 2 only plays those two.');
-  if (b.length > MY_MAX) throw new Error('That file is over 5 MB. Use a short sound.');
+  if (b.length > MY_MAX) throw new Error(TOO_BIG);
   const slug = String(name || '').replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'sound_' + Date.now().toString(36); // a name in another alphabet
   fs.mkdirSync(MY_SOUNDS, { recursive: true });
   for (const k of ['mp3', 'wav']) try { fs.unlinkSync(path.join(MY_SOUNDS, `my_${slug}.${k}`)); } catch {} // same name again replaces it
@@ -297,7 +298,7 @@ async function priceCheck(b) {
   if (str(b.travel, 100)) return pc.travel(b.travel);
   if (Number.isInteger(b.more)) return pc.nextPage(b.more, Math.max(1, Math.min(5, b.page | 0)));
   const d = readOld() || {}, opts = { league: d.league, rates: d.rates || {}, sameBase: !!b.sameBase,
-    picked: Array.isArray(b.picked) ? b.picked.filter(Number.isInteger).slice(0, 40) : undefined, broad: !!b.broad, near: b.near === true, auto: settings.similar !== false, exact: b.exact === true, quick: b.quick === true,
+    picked: Array.isArray(b.picked) ? b.picked.filter(Number.isInteger).slice(0, 40) : undefined, broad: !!b.broad, near: b.near === true, auto: settings.similar !== false, exact: b.exact === true, best: b.best === true, quick: b.quick === true,
     mins: numbers(b.mins), maxes: numbers(b.maxes), swaps: Object.fromEntries(Object.entries(b.swaps && typeof b.swaps === 'object' ? b.swaps : {}).filter(([k, v]) => /^\d{1,2}$/.test(k) && str(v, 100)).slice(0, 20)), trade: { status: str(b.status, 20) || undefined, listed: str(b.listed, 20) || undefined, rarity: str(b.rarity, 20) || undefined } };
   if (str(b.name, 100) && str(b.type, 100)) return pc.check({ ...opts, item: { cls: '', rarity: 'Unique', name: b.name, base: b.type, mods: [] } });
   if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
@@ -378,8 +379,9 @@ function currencies(d) {
 // ---------- http ----------
 let lastSeen = 0;
 function send(res, code, body, type = 'application/json') { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); }
-function readBody(req, max = 40 * 1024 * 1024, raw = false) {
-  return new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', c => { n += c.length; if (n > max) { no(new Error('too large')); req.destroy(); } else parts.push(c); }); req.on('end', () => { const b = Buffer.concat(parts); ok(raw ? b : b.toString('utf8')); }); req.on('error', no); });
+// Too much is thrown away as it arrives, and refused at the end: cutting the line off would hide the reason from the page.
+function readBody(req, max = 40 * 1024 * 1024, raw = false, tooBig = 'too large') {
+  return new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', c => { n += c.length; if (n > max) parts.length = 0; else parts.push(c); }); req.on('end', () => { if (n > max) return no(new Error(tooBig)); const b = Buffer.concat(parts); ok(raw ? b : b.toString('utf8')); }); req.on('error', no); });
 }
 const server = http.createServer(async (req, res) => {
   try {
@@ -403,9 +405,12 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/status' && req.method === 'GET') { const d = readOld() || {}, j = url.searchParams.get('chars') && await updateJournal().catch(() => null); return send(res, 200, { chars: j ? j.characters() : [], updated: d.updated || null, checked: d.checked || null, divine: d.divine || null, currencies: currencies(d), refreshing: !!refreshing, player: readPlayer(), logFound: !!logFile }); }
     if (url.pathname === '/api/sounds' && req.method === 'GET') return send(res, 200, { files: mySounds() });
     if (url.pathname === '/api/sounds' && req.method === 'DELETE') return send(res, 200, removeSound(url.searchParams.get('file')));
-    if (url.pathname === '/api/sounds' && req.method === 'POST') return send(res, 200, addSound(url.searchParams.get('name'), await readBody(req, MY_MAX + 1, true)));
+    if (url.pathname === '/api/sounds' && req.method === 'POST') return send(res, 200, addSound(url.searchParams.get('name'), await readBody(req, MY_MAX, true, TOO_BIG)));
     if (url.pathname === '/api/data' && req.method === 'GET') return send(res, 200, readOld() || {});
-    if (url.pathname === '/api/refresh' && req.method === 'POST') { await refreshData(); return send(res, 200, { updated: (readOld() || {}).updated }); }
+    if (url.pathname === '/api/refresh' && req.method === 'POST') {
+      const r = await refreshData(); if (r instanceof Error) throw r;
+      if (r && r.updated !== r.checked) throw new Error('the newest prices could not be downloaded');
+      return send(res, 200, { updated: (readOld() || {}).updated }); }
     if (url.pathname === '/api/price' && req.method === 'POST') return send(res, 200, await priceCheck(JSON.parse(await readBody(req, 200000))));
     if (url.pathname === '/api/saved' && req.method === 'GET') return send(res, 200, savedChecks());
     if (url.pathname === '/api/saved' && req.method === 'POST') return send(res, 200, changeSaved(JSON.parse(await readBody(req, 200000))));
@@ -468,24 +473,25 @@ const listen = () => new Promise((ok, no) => {
   const done = () => { server.off('error', fail); ok(); };
   server.once('error', fail); server.once('listening', done); server.listen(PORT, HOST);
 });
+// true: it agreed; false: something else answered, or nothing; null: no Lootsmith server has run here
 async function askOldServerToStop() {
-  let key; try { key = JSON.parse(fs.readFileSync(KEY_FILE, 'utf8')); } catch { return false; }
-  try { await fetch(APP_URL + 'api/quit', { method: 'POST', headers: { 'x-lootsmith-token': key.token }, signal: AbortSignal.timeout(3000) }); } catch {}
-  return true;
+  let key; try { key = JSON.parse(fs.readFileSync(KEY_FILE, 'utf8')); } catch { return null; }
+  try { return (await fetch(APP_URL + 'api/quit', { method: 'POST', headers: { 'x-lootsmith-token': key.token }, signal: AbortSignal.timeout(3000) })).ok; } catch { return false; }
 }
 // embedded: run inside the desktop app, which owns the window and the lifetime.
 async function start({ embedded: inApp = false } = {}) {
   embedded = inApp;
   try { await listen(); }
   catch (e) {
-    if (e.code !== 'EADDRINUSE' || !embedded || !(await askOldServerToStop())) throw e;
-    log('Took over from a Lootsmith server that was already running.');
+    if (e.code !== 'EADDRINUSE' || !embedded) throw e;
+    const stopped = await askOldServerToStop(); if (stopped === null) throw e;
+    if (stopped) log('Took over from a Lootsmith server that was already running.'); // else keep trying a moment too: Lootsmith itself may still be closing, e.g. for an update
     for (let i = 0; ; i++) { // the old one needs a moment to let go of the port
       await new Promise(r => setTimeout(r, 300));
       try { await listen(); break; } catch (e2) { if (e2.code !== 'EADDRINUSE' || i >= 15) throw e2; }
     }
   }
-  try { fs.mkdirSync(path.dirname(KEY_FILE), { recursive: true }); fs.writeFileSync(KEY_FILE, JSON.stringify({ pid: process.pid, token: TOKEN })); } catch {}
+  try { fs.mkdirSync(path.dirname(KEY_FILE), { recursive: true }); fs.writeFileSync(KEY_FILE, JSON.stringify({ token: TOKEN })); } catch {}
   log('Lootsmith running at', APP_URL, embedded ? '' : '(this window closes itself after you close the app)');
   try { fs.rmSync(path.join(process.env.LOOTSMITH_DATA || __dirname, 'cache', 'game-sounds'), { recursive: true, force: true }); } catch {} // 1.9.102 and older kept copies of the game's own sounds here
   // stale, saved for another league, or item details from an older version (e.g. just updated): refresh now

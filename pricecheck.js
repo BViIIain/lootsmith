@@ -138,6 +138,7 @@ const TAGS = ['implicit', 'rune', 'enchant', 'desecrated', 'fractured', 'crafted
 const KIND_CLASS = { Gloves: 'Gloves', Boots: 'Boots', Focus: 'Foci', Staff: 'Staves', Warstaff: 'Quarterstaves', TowerShield: 'Shields', CrestShield: 'Shields', Targe: 'Shields', TrapTool: 'Traps', LifeFlask: 'Life Flasks', ManaFlask: 'Mana Flasks', UtilityFlask: 'Charms' };
 function withClass(text) {
   const t = String(text || '').replace(/\r/g, '').trim(); if (!/^Rarity: /.test(t)) return text;
+  if (/^Rarity: Unique\n/.test(t)) for (const [b, cls] of [['Timeless Jewel', 'Jewels'], ['Runemastered Torment Jacket', 'Body Armours']]) if (t.split('\n--------')[0].endsWith('\n' + b)) return `Item Class: ${cls}\n${t}`; // bases only uniques have: not in the modifier list
   const { bases } = modPools(), line = t.split('\n--------')[0].split('\n').pop().trim();
   const base = bases[line] ? line : Object.keys(bases).filter(b => line.includes(b)).sort((a, b) => b.length - a.length)[0], kind = base && bases[base][1]; // a magic item's name is around its base
   return kind ? `Item Class: ${KIND_CLASS[kind] || kind + 's'}\n${t}` : text;
@@ -258,6 +259,7 @@ function parseItem(text) {
   for (const sec of sections.slice(1)) {
     // A unique's story text comes in a part of its own after the modifiers, sometimes without quotes: no header there in the advanced copy, no number in the plain one.
     const story = item.rarity === 'Unique' && !sec.some(l => l.startsWith('{') || TAG.test(l) || /^Grants Skill: /.test(l)) && (headed || ((item.name === 'Heart of the Well' /* maybe nothing revealed yet */ || item.mods.some(m => OWN_TYPE.includes(m.type) || item.name === 'Megalomaniac')) && !sec.some(l => /\d/.test(l))));
+    modType = 'explicit'; incr = 0; affix = null; // a header counts for its own part only
     for (const raw of sec) {
     let m;
     if ((m = raw.match(/^Item Level: (\d+)/))) item.ilvl = +m[1];
@@ -281,7 +283,7 @@ function parseItem(text) {
     }
     else if ((m = raw.match(/^Level: (\d+)/)) && /gem/i.test(item.rarity + item.cls)) item.gemLevel = item.gemLevel || +m[1];
     else if ((m = raw.match(/^Level: (\d+)$/)) && item.rarity === 'Currency') item.level = item.level || +m[1]; // e.g. Thaumaturgic Flux, priced per level
-    else if (waystone && (m = raw.match(/^([A-Z][A-Za-z ]+): ([+-]?\d+(?:\.\d+)?%?)/)) && !/^(Item Level|Quality|Requires|Level|Stack Size)$/.test(m[1])) item.area.push([m[1], m[2]]);
+    else if (waystone && (m = raw.match(/^([A-Z][A-Za-z ]+): ([+-]?\d+(?:\.\d+)?%?)/)) && !/^(Item Level|Quality|Requires|Level|Stack Size|Note)$/.test(m[1])) item.area.push([m[1], m[2]]);
     else if (/^(Twice )?Corrupted$/.test(raw)) { item.corrupted = true; if (raw !== 'Corrupted') item.twice = true; }
     else if (/^(Mirrored|Sanctified|Unmodifiable)$/.test(raw)) item[raw.toLowerCase()] = true;
     else if (raw === 'Fractured Item') item.fractured = true;
@@ -289,7 +291,6 @@ function parseItem(text) {
     else if ((m = raw.match(/^\{ (.+?) \}$/))) { // advanced copy (Ctrl+Alt+C): "{ Prefix Modifier "Hale" (Tier: 3) — Life }"
       const h = m[1].toLowerCase();
       modType = TAGS.find(x => h.startsWith(x)) || (/unique|prefix|suffix/.test(h) ? 'explicit' : modType);
-      if (h.startsWith('implicit')) modType = 'implicit';
       incr = +(h.match(/(\d+)% increased$/)?.[1] || 0);
       const a = h.match(/(prefix|suffix) modifier/), tier = h.match(/\(tier: (\d+)\)/);
       affix = a ? { slot: a[1] === 'prefix' ? 'P' : 'S', tier: tier ? +tier[1] : null } : null;
@@ -352,6 +353,7 @@ function rolls(text, label) {
   return { nums, fits };
 }
 const ONE_WORDING = [['stat_791928121', 'stat_239367161'], ['stat_2174054121', 'stat_1519615863'], ['stat_4290456298', 'stat_2942704390'], ['stat_3843734793', 'stat_1027889455']]; // "Causes #% increased Stun Buildup" and "#% increased Stun Buildup", bleeding with and without "on Hit", the limit of Skills and Storm Skills, Spell Damage per 100 Life and Mana: the Russian and Spanish game write them the same
+const TWINS = { stat_3040603554: 'stat_3240183538', stat_3240183538: 'stat_3040603554' }; // additional Strongboxes: which is the map's and which its boss's isn't certain, so both are searched
 const sameLine = (a, b) => a.text.replace(/ \(Jewel\)$/, '') === b.text.replace(/ \(Jewel\)$/, '') && a.id.includes('|') === b.id.includes('|');
 async function matchMods(item) {
   item.mods = item.mods.filter(m => !m.pseudo && m.type !== 'item');
@@ -372,7 +374,7 @@ async function matchMods(item) {
     if (item.name === 'Prism of Belief') key = key.replace(/^# to level of (?!all )/, '# to level of all '); // Spanish words "of Despair Skills" and "of all Despair Skills" the same
     if (item.name === 'Flesh Crucible') key = key.replace('trarthan ingenuity', 'trarthan rebellion technique'); // the trade site's older name for it
     let hits = idx[`${group}|${key}`];
-    if (!hits && /reduced|less/.test(key)) { hits = idx[`${group}|${key.replace('reduced', 'increased').replace('less', 'more')}`]; sign = -1; }
+    if (!hits && /reduced|less/.test(key)) { hits = idx[`${group}|${key.replace('reduced', 'increased').replace('less', 'more')}`]; if (hits) sign = -1; }
     if (!hits && group !== 'explicit') hits = idx[`explicit|${key}`];
     // one or several: "Loads 2 additional bolts" is listed as "Loads an additional bolt", "Has 2 Charm Slots" as "Has # Charm Slot"
     let one = false, is; const said = !hits && wording(loose(key));
@@ -389,9 +391,11 @@ async function matchMods(item) {
     hits = sided(hits, item.props?.aps > 0);
     const pick = hits.find(e => / \(Local\)$/.test(e.text) === (DEFENCE.test(e.text) ? armour : local)) || hits[0];
     mod.id = pick.id; mod.label = pick.text;
-    { const alt = hits.filter(e => e !== pick && sameLine(e, pick)).map(e => e.id), one = item.translated && ONE_WORDING.find(l => l.includes(pick.id.split('.')[1])); if (one) alt.push(...one.map(s => pick.id.split('.')[0] + '.' + s).filter(id => id !== pick.id && idx[id])); if (alt.length) mod.alt = alt; } // listed twice: "#% more Spell Damage" is one stat on wands, another on staves and foci, and two notables are called Strike True. Either will do
+    { const alt = hits.filter(e => e !== pick && sameLine(e, pick)).map(e => e.id), one = item.translated && ONE_WORDING.find(l => l.includes(pick.id.split('.')[1])); if (one) alt.push(...one.map(s => pick.id.split('.')[0] + '.' + s).filter(id => id !== pick.id && idx[id])); const twin = pick.id.split('.')[0] + '.' + TWINS[pick.id.split('.')[1]]; if (idx[twin] && !alt.includes(twin)) alt.push(twin); if (alt.length) mod.alt = alt; } // listed twice: "#% more Spell Damage" is one stat on wands, another on staves and foci, and two notables are called Strike True. Either will do
     let { nums } = rolls(mod.text, pick.text); if (pick.text.match(/#/g)?.length === 1) nums = nums.slice(0, 1); // "15% reduced Charges per use. -1% to this value when used"
     mod.value = is !== undefined ? is : /-#/.test(pick.text) && nums.length ? Math.abs(nums[0]) : nums.length ? sign * nums.reduce((a, b) => a + b, 0) / nums.length : one ? 1 : null; // "Adds 5 to 10" -> 7.5, like the trade site
+    // listed without a number ("Dazes on Hit", "Loads an additional bolt"), but it has one there all the same (checked Dec 2026): 18% chance to Daze, 2 bolts. Not so for the base's own lines and runes: asked with a number, those find nothing
+    if (mod.value == null && !pick.text.includes('#') && OWN_TYPE.includes(mod.type)) { const n = counted(mod.text, 1).match(/\d+(?:\.\d+)?/)?.[0]; if (n && (/\ban additional (?!\d)/i.test(pick.text) || !pick.text.includes(n))) mod.value = +n; else if (n) mod.count = +n; }
     if (jewel) { mod.key = (!jewel.only || mod.type === jewel.only) && inList([...jewel.lists.flat(), ...jewel.old], pick.id); if (jewel.seed && mod.key) mod.exact = mod.pin = mod.seed = true; if (inList(jewel.worse, pick.id)) mod.low = true; } // a timeless jewel's number decides what it does: no other will do
     if (sign < 0 && (item.rarity !== 'Unique' || jewel?.as === 'desecrated') && mod.type !== 'implicit' && !/Effect of (Small|Notable) Passive Skills in Radius/i.test(pick.text)) mod.low = true; // "35% reduced Attribute Requirements": the lower the better
   }
@@ -405,9 +409,11 @@ async function matchMods(item) {
 const TRIALS = { 'Inscribed Ultimatum': [[1, 4], [60, 7], [75, 10]], 'Trial Coins': [[24, 1], [45, 2], [60, 3], [75, 4]] };
 
 function addProps(item) {
+  const last = []; // new lines go after the others: a check saved by an older version keeps its choices by their place
   // Corruption: on by default for rares, uniques and gems (a corrupted item can't be changed, so it's worth less). Not asked where it can't be corrupted anyway.
-  if (['Rare', 'Unique', 'Gem'].includes(item.rarity) && !item.unid && (item.corrupted || !(item.unmodifiable || item.sanctified)))
-    item.mods.push({ text: item.corrupted ? 'Corrupted' : 'Not corrupted', type: 'item', id: 'misc.corrupted', filter: ['misc_filters', 'corrupted'], option: item.corrupted ? 'true' : 'false', prop: true, flag: true });
+  // White gear too: a white base is bought to craft on, and the corrupted ones listed for next to nothing pulled its price down (Dec 2026).
+  if ((['Rare', 'Unique', 'Gem'].includes(item.rarity) || item.rarity === 'Normal' && item.ilvl && !item.area && !item.areaLevel) && !item.unid && (item.corrupted || !(item.unmodifiable || item.sanctified)))
+    (item.rarity === 'Normal' ? last : item.mods).push({ text: item.corrupted ? 'Corrupted' : 'Not corrupted', type: 'item', id: 'misc.corrupted', filter: ['misc_filters', 'corrupted'], option: item.corrupted ? 'true' : 'false', prop: true, flag: true });
   for (const [k, text] of [['twice', 'Twice Corrupted'], ['mirrored', 'Mirrored'], ['sanctified', 'Sanctified']]) { const key = k === 'twice' ? 'twice_corrupted' : k;
     if (item[k]) item.mods.push({ text, type: 'item', id: 'misc.' + key, filter: ['misc_filters', key], option: 'true', prop: true, flag: true }); }
   if (item.fate) item.mods.push({ text: item.fate + ' Fate', type: 'item', id: 'map.ultimatum_hint', filter: ['map_filters', 'ultimatum_hint'], option: item.fate, prop: true, flag: true });
@@ -445,7 +451,7 @@ function addProps(item) {
   // Gem sockets: on at first from 3 up
   if (item.rarity === 'Gem' && item.gemSockets) item.mods.push({ text: `Gem sockets: ${item.gemSockets}`, short: 'Gem sockets', shown: String(item.gemSockets), type: 'item', id: 'misc.gem_sockets', filter: ['misc_filters', 'gem_sockets'], value: item.gemSockets, exact: true, prop: true, tile: true, ...(item.gemSockets < 3 ? { optional: true } : {}) });
   // Tablets: at least as many uses left as yours
-  if (item.uses) item.mods.push({ text: `${item.uses} use${item.uses > 1 ? 's' : ''} remaining`, short: 'Uses left', shown: String(item.uses), type: 'item', id: 'pseudo.pseudo_number_of_uses_remaining', value: item.uses, exact: true, prop: true, tile: true });
+  if (item.uses) item.mods.push({ text: `${item.uses} use${item.uses > 1 ? 's' : ''} remaining`, short: 'Uses left', shown: String(item.uses), type: 'item', id: 'pseudo.pseudo_number_of_uses_remaining', value: item.uses, cap: Math.max(10, item.uses), exact: true, prop: true, tile: true });
   // Trials: the area level sets the reward, so compare with nearby levels (5 either side) at first
   if (item.areaLevel) item.mods.push({ text: `Area level ${item.areaLevel}`, short: 'Area level', shown: String(item.areaLevel), type: 'item', id: 'misc.area_level', filter: ['misc_filters', 'area_level'], value: item.areaLevel, span: 5, level: true, tile: true });
   // Gem level: exactly yours at first (a level 20 gem is not priced against level 21 corrupted ones); min and max can change.
@@ -456,6 +462,7 @@ function addProps(item) {
   const late = ([k]) => /^(Revives|Monster (Rarity|Effectiveness))/.test(k);
   for (const [k, v] of [...item.area || []].sort((a, b) => late(a) - late(b))) { const [, key, cap] = WAY_FILTERS.find(([re]) => re.test(k)) || []; if (!key || !(parseFloat(v) >= 0)) continue;
     item.mods.push({ text: `${k}: ${v}`, short: k, shown: v, type: 'item', id: 'map.' + key, filter: ['map_filters', key], value: parseFloat(v), cap: Math.max(cap, parseFloat(v)), exact: true, tile: true, optional: true }); }
+  item.mods.push(...last);
   if (unique) return;
   // Open affix slots (known from the advanced copy): crafting room buyers pay for, though not on waystones. Rares 3+3 (jewels and tablets 2+2), magic 1+1.
   if (item.advanced && !item.area && (item.rarity === 'Rare' || item.rarity === 'Magic')) {
@@ -525,7 +532,7 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   let ownLines = 0; for (const m of mods) {
     if (done.has(m.id)) continue;
     const all = alike(m), tops = all.map(x => maxFor(item, x, factor, maxes, mins)); if (all.length > 1) done.add(m.id);
-    const min = sum(all.map(x => minFor(item, x, factor, mins))), max = sum(tops.some(v => v != null) ? tops.map((v, i) => v ?? all[i].value) : tops), [lo, hi] = m.flip && !(min < 0 || max < 0) ? [max && -max, min && -min] : [min, max] /* "8% reduced or better" is -8 or less there; a number typed with its minus is kept */, range = { ...(lo != null ? { min: lo } : {}), ...(hi != null ? { max: hi } : {}) };
+    const min = sum(all.map(x => minFor(item, x, factor, mins, maxes))), max = sum(tops.some(v => v != null) ? tops.map((v, i) => v ?? all[i].value) : tops), [lo, hi] = m.flip && !(min < 0 || max < 0) ? [max && -max, min && -min] : [min, max] /* "8% reduced or better" is -8 or less there; a number typed with its minus is kept */, range = { ...(lo != null ? { min: lo } : {}), ...(hi != null ? { max: hi } : {}) };
     if (m.option) set(...m.filter, { option: m.option });
     else if (m.filter) set(...m.filter, range);
     else { const lines = [{ id: m.id, ...(Object.keys(range).length ? { value: range } : {}) }, ...(m.alt || []).map(id => ({ id, ...(Object.keys(range).length ? { value: range } : {}) }))];
@@ -541,7 +548,7 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
 // The minimum searched for a line: yours if you set one, the exact value for counts (item level, empty slots),
 // otherwise rolls at least ~90% as good as yours (Close) or ~80% (Broad), like EE2's stat range.
 const minFor = (item, m, factor, mins = {}, maxes = {}) => { const i = item.mods.indexOf(m), dps = m.id === 'equipment.pdps' ? mins[item.mods.findIndex(x => x.id === 'equipment.dps')] : null; // a lower DPS set by hand lowers Physical DPS too
-  return Number.isFinite(mins[i]) ? mins[i] : m.seed && (factor < 0.9 || Number.isFinite(maxes[i])) ? null /* Broad: the same name with any number */ : m.wayTier && maxes[i] < m.value ? maxes[i] /* a lower tier asked for */ : Number.isFinite(dps) ? Math.min(dps, rollMin(m.value, factor)) : m.atMost || m.low ? null : m.span ? m.value - m.span : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
+  return Number.isFinite(mins[i]) ? mins[i] : m.seed && (factor < 0.9 || Number.isFinite(maxes[i])) ? null /* Broad: the same name with any number */ : m.id === 'type.ilvl' && maxes[i] < m.value ? null /* "up to 81" */ : m.wayTier && maxes[i] < m.value ? maxes[i] /* a lower tier asked for */ : Number.isFinite(dps) ? Math.min(dps, rollMin(m.value, factor)) : m.atMost || m.low ? null : m.span ? m.value - m.span : m.exact ? m.value : m.value == null ? null : rollMin(m.value, factor); };
 const maxFor = (item, m, factor, maxes = {}, mins = {}) => { const i = item.mods.indexOf(m); return Number.isFinite(maxes[i]) ? maxes[i] : m.seed && (factor < 0.9 || Number.isFinite(mins[i])) || m.wayTier && mins[i] > m.value ? null : m.span ? m.value + m.span : m.atMost || m.pin ? Math.max(m.value, mins[i] ?? m.value) : /* a higher minimum set by hand lifts it */ m.low ? Math.ceil((m.value * (m.value > 0 ? 2 - factor : factor)).toFixed(4)) : null; };
 // Same idea as Exiled Exchange 2: search for rolls at least ~90% as good as yours.
 const rollMin = (v, f = 0.9) => v < 0 ? Math.round(v * (2 - f)) : v >= 10 ? Math.floor(v * f) : Math.round(v * f * 10) / 10;
@@ -558,6 +565,8 @@ function autoPick(item) {
   if (item.rarity === 'Unique' || item.area) return [...idx(m => m.key), ...levels, ...flags]; // waystones sell by tier, not by their modifiers; a unique jewel by its random lines
   return [...idx(m => !m.flag && !m.level && !m.optional && (m.pseudo || m.prop || OWN(m))), ...levels, ...flags];
 }
+// best: the White bases guide asks for the extra socket and the base's own stat from the start too
+const startPick = (item, best) => [...autoPick(item).filter(i => !best || !item.mods[i].pseudo) /* a total would only repeat that stat */, ...(best ? item.mods.flatMap((m, i) => m.id === 'equipment.rune_sockets' || m.id && m.type === 'implicit' ? [i] : []) : [])];
 
 const cache = new Map(); // query -> { at, value }, 5 minutes, like EE2
 // Magic items carry affix words in the name ("Hale Plate Belt of the Whelpling"): find the real base inside it.
@@ -652,17 +661,17 @@ async function search(league, query, rates, quick) {
 // One search and one fetch per check, like EE2: with GGG's limits of a few searches a minute, loosening a search
 // automatically used them up and got us timed out. "Search again" with fewer ticks loosens it on request.
 // quick: the item and its lines at once, without asking the trade site ("pending"), so the panel needn't stay empty until it answers.
-async function check({ text, item, picked, near, auto = true, sameBase, broad, mins = {}, maxes = {}, trade = {}, league: wanted, rates = {}, swaps = {}, exact, quick }) {
+async function check({ text, item, picked, near, auto = true, sameBase, broad, mins = {}, maxes = {}, trade = {}, league: wanted, rates = {}, swaps = {}, exact, best, quick }) {
   item = item || parseItem(text);
   await matchMods(item); await resolveBase(item);
-  await swapMods(item, swaps);
+  await swapMods(item, swaps); addLimits(item);
   // For "Buying one instead" in the crafting simulator: the item's rolls are the lowest that will do, so exactly those (a negative one or lower), on the same base, and not corrupted.
   if (exact) { picked = []; trade = { ...trade, rarity: 'nonunique' }; sameBase = (await tradeData('items')).some(g => g.entries.some(e => e.type === item.base)); /* it doesn't list every Runeforged one */ if (!item.mods.some(m => m.id === 'misc.corrupted')) item.mods.push({ text: 'Not corrupted', type: 'item', id: 'misc.corrupted', filter: ['misc_filters', 'corrupted'], option: 'false', prop: true, flag: true }); // flasks and charms don't have that line
     for (const [i, m] of item.mods.entries()) if (m.id && (OWN_TYPE.includes(m.type) || m.id === 'misc.corrupted')) {
     picked.push(i); if (m.value == null) continue; const nums = rolls(m.text, m.label).nums.map(Math.abs);
     const v = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : Math.abs(m.value); if (m.value < 0) { mins[i] = -9999; maxes[i] = -v; } else mins[i] = v; } }
   const league = await leagueFor(wanted);
-  const used = picked || autoPick(item), own = item.mods.filter((m, i) => m.id && (OWN_TYPE.includes(m.type) || m.key) && (m.inTotal || (used.includes(i) && OWN(m)))).length; // lines inside a total still count as yours
+  const used = (picked || startPick(item, best)).filter(i => item.mods[i]) /* a saved check can know more lines than there are now */, own = item.mods.filter((m, i) => m.id && (OWN_TYPE.includes(m.type) || m.key) && (m.inTotal || (used.includes(i) && OWN(m)))).length; // lines inside a total still count as yours
   // Two unique jewels are seldom the same: Broad takes one with half of the lines or so, down to a single one.
   const mode = b => [b ? 0.8 : 0.9, !b ? 0 : randomOf(item) ? Math.max(0, Math.min(2, own - 1)) : own >= 3 ? 1 : 0];
   let value = await search(league, buildQuery(item, used, sameBase, ...mode(broad).slice(0, 1), mins, mode(broad)[1], maxes, trade), rates, quick), autoBroad = false;
@@ -684,7 +693,7 @@ async function check({ text, item, picked, near, auto = true, sameBase, broad, m
   } catch (e) { if (near && !similar) throw e; }
   const factor = mode(broad)[0];
   // For the panel: the minimum each line would search for (mine: worked out from your own roll, which its box shows), and which lines start folded away: only text the trade site has no search for, never one of the item's modifiers.
-  for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins) : null; m.max = maxFor(item, m, factor, maxes, mins); m.mine = !m.span && !m.exact && m.value != null && (m.low ? !Number.isFinite(maxes[i]) : !Number.isFinite(mins[i]) && m.min === rollMin(m.value, factor)); m.hidden = !m.id && !m.affix; }
+  for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins, maxes) : null; m.max = maxFor(item, m, factor, maxes, mins); m.mine = !m.span && !m.exact && m.value != null && (m.low ? !Number.isFinite(maxes[i]) : !Number.isFinite(mins[i]) && m.min === rollMin(m.value, factor)); m.hidden = !m.id && !m.affix; }
   for (const v of [value, similar]) if (v?.listings) { const pool = lists.get(v.more); if (pool) pool.want = want; v.listings = v.listings.map(l => ({ ...l, like: like(l, want) })); }
   return { ...value, item, picked: used, broad: !!broad, autoBroad, ...(similar ? { similar } : few && !autoBroad && !value.pending ? near ? { none: true } : { near: true } : {}) };
 }
@@ -823,6 +832,12 @@ async function statList(group, base, slot, name, id, augs) {
     for (const e of all) if (lists.some(l => inList(l, e.id)) && !(real && !real.has(e.id.split('.')[1]))) out.has(e.text) ? (out.get(e.text).alt ||= []).push(e.id) : out.set(e.text, e);
     return out.size > 1 ? [...out.values()] : []; // one: a line that is always the same
   }
+  const tab = group === 'explicit' && /Tablet$/.test(base || '') && smallMods()[base];
+  if (tab) { const said = new Set(), ids = new Set(); for (const [s, , text] of tab) if (!slot || s === slot) for (const t of [text, ...text.split('\n')]) { const k = statKey(t.replace(RANGE, '#')), w = wording(k), same = all.some(e => statKey(e.text) === k), several = /\(/.test(t); if (!same || !several || !w) said.add(k); if (!same || several) w?.[0].forEach(x => ids.add(x)); // "1 additional Azmeri Spirit" and "(1-2) additional Azmeri Spirits" are two stats
+      for (const [from, to] of REWORD) if (from.test(k)) said.add(loose(k.replace(from, to))); }
+    const hit = all.filter(e => said.has(statKey(e.text)) || ids.has(e.id.split('.')[1])), old = e => /\bAreas?\b/.test(e.text), out = []; // a stat's older text: "Area contains …"
+    for (const e of hit) if (!(old(e) && hit.some(o => o.id === e.id && !old(o)))) { const twin = out.find(o => sameLine(o, e)); if (twin) (twin.alt ||= []).push(e.id); else out.push(e); }
+    for (const e of out) { const t = TWINS[e.id.split('.')[1]]; if (t) (e.alt ||= []).push('explicit.' + t); } return out; }
   const b = base && modPools().bases[base === 'Timeless Jewel' ? 'Diamond' : base], gem = b?.[1] === 'Jewel'; if (!b || !['explicit', 'implicit', 'enchant', 'rune'].includes(group) || group === 'rune' && !Object.keys(augs || {}).length) return all;
   if (name && group === 'explicit') return []; // any other unique always has the same lines
   const [i, cls] = b, { craft } = pools, added = [...craft.des[i], ...craft.other[i], ...craft.more[i], ...Object.values(craft.made).flatMap(m => m.at[i] || [])]; // what desecrating, essences, alloys, Liquid Emotions and the like add too
@@ -836,7 +851,92 @@ async function statList(group, base, slot, name, id, augs) {
   // the same text as a local and a global stat: armour and weapons roll the local one, jewellery the global one
   const out = []; // the trade site lists a few texts twice: show each once, either will do
   for (const e of hit) if (/ \(Local\)$/.test(e.text) ? !NONLOCAL.includes(cls) : NONLOCAL.includes(cls) || !local.has(key(e.text))) { const same = out.find(o => sameLine(o, e)); if (same) (same.alt ||= []).push(e.id); else out.push(e); }
+  if (group === 'explicit') for (const e of out) { const w = partner(base, slot, e.text); if (w) e.with = w; }
+  // only ever a "reduced" line here (Charges per use on a flask): shown that way, though the trade site has it as "increased"
+  if (group === 'explicit' || group === 'enchant') for (const e of out) for (const [more, less] of [['increased', 'reduced'], ['more', 'less'], ['faster', 'slower']]) { const t = e.text.replace(more, less); if (t !== e.text && !said.has(key(e.text)) && said.has(key(t))) { e.text = t; e.flip = true; } }
   return out;
+}
+// What a line always comes with, when the modifier that has it is two lines: "Instant Recovery" is never without "50% reduced Amount Recovered"
+function partner(base, slot, text) {
+  const p = modPools(), i = p.bases[base]?.[0]; if (i == null) return null; const key = statKey(text), found = new Set();
+  for (const n of new Set([...p.pools[i], ...p.craft.des[i], ...p.craft.other[i], ...p.craft.more[i], ...Object.values(p.craft.made).flatMap(m => m.at[i] || [])])) {
+    const m = p.mods[n]; if (slot && m[0] !== slot) continue; if (statKey(m[5].replace(RANGE, '#')) === key) return null; const l = m[5].replace(RANGE, '#').split('\n').map(t => t.trim()), is = t => { const k = statKey(t); return k === key || REWORD.some(([from, to]) => from.test(k) && loose(k.replace(from, to)) === key); }; if (!l.some(is)) continue;
+    if (l.length === 1) return null; found.add(l.filter(t => !is(t)).join('\n')); }
+  return found.size === 1 ? [...found][0] || null : null; // several kinds of partner: nothing to say for sure
+}
+// ---------- the most a line can be ----------
+// Bases' own lines, uniques and runes, from the list update-prices.js keeps. Only what limits() needs is held in memory.
+const INFO_FILE = path.join(CACHE_DIR, 'item-info.json');
+let facts = { at: 0, imp: {}, uniques: {}, augs: [] }; const itemFacts = () => {
+  try { const at = fs.statSync(INFO_FILE).mtimeMs; if (at !== facts.at) { const all = JSON.parse(fs.readFileSync(INFO_FILE, 'utf8')); facts = { at, imp: {}, uniques: {}, augs: [] };
+    for (const [n, v] of Object.entries(all)) { if (n.startsWith('__')) continue; if (v.imps || v.imp) facts.imp[n] = v.imps || [v.imp]; /* some bases come in several versions */ if (Array.isArray(v.aug)) facts.augs.push(...v.aug); }
+    for (const [n, u] of Object.entries(all.__uniques || {})) facts.uniques[n] = { imp: u.imp || [], mods: u.mods || [] }; } } catch {}
+  return facts; };
+const statKey = t => loose(norm(t.replace(/ \((Local|Global|Jewel|Charm|Flask)\)$/, '').replace(/-#/g, '#')).toLowerCase()), ENDS = /\((-?[\d.]+)-(-?[\d.]+)\)/g;
+// Uniques whose ranges are wider than the list above says (from poe2db, Dec 2026), and those that couldn't be compared: no limit for them
+const WIDER = { 'Seeing Stars': ['Adds 32 to 45 Cold Damage', 'Adds 1 to 94 Lightning Damage'], "Fairgraves' Curse": ['300% increased Flammability Magnitude', '100% increased Ignite Magnitude'], Windripper: ['120% increased Physical Damage', '18% increased Attack Speed'], Agnar: ['+8% to Critical Hit Chance'], 'The Sentry': ['+30% to Fire Resistance'], 'Idle Hands': ['+25 to Intelligence'], "Dreamer's Benediction": ['+100 to maximum Energy Shield'], Killjoy: ['100% increased Evasion and Energy Shield', '+90 to maximum Life'], 'The Knight-errant': ['100% increased Armour and Evasion'], 'The Infinite Pursuit': ['15% increased Movement Speed'], Trampletoe: ['20% increased Movement Speed'], Bristleboar: ['Gain 30 Rage when Critically Hit by an Enemy'], 'Enfolding Dawn': ['+20% to all Elemental Resistances'], Foxshade: ['+120 to Evasion Rating', '20% increased Movement Speed when on Full Life'], 'Vow of Naoma': ['+30% to Lightning Resistance'], Reverie: ['70% less Life Flask Recovery'], "Quatl's Molt": ['+31% to Chaos Resistance'], Irongrasp: ['+100 to Strength'], 'The Brass Dome': ['-10% to all Maximum Elemental Resistances'], "Zerphi's Serape": ['270% increased Evasion and Energy Shield', '50% less Life Regeneration Rate'], 'Radiant Grief': ['+35% to Fire Resistance'], 'Revered Resin': ['Life Flasks gain 0.5 charges per Second'], "Hinekora's Sight": ['+1000 to Accuracy Rating', '+1000 to Evasion Rating'], 'Icefang Orbit': ['35% increased Magnitude of Poison you inflict'], Glowswarm: ['Mana Flasks gain 0.5 charges per Second'], "Meginord's Girdle": ['+45% to Cold Resistance'], 'Redblade Banner': ['30% increased Block chance', '120% increased Armour'], "Arakaali's Gift": ["Recover Life equal to 60% of Mana Flask's Recovery Amount when used"] };
+const UNSURE = ['Blessed Bonds', "Demigod's Virtue", 'Forbidden Gaze', 'Forgotten By Time', 'Gatecrasher', 'Goldshaper', 'Graveturn Bell', 'Guiding Palm', 'Merit of Service', "Ralakesh's Impatience", 'Solar Lance', 'The Dancing Dervish', 'The Deepest Tower', 'The Remembered Tales', 'The Road Warrior', 'The Wailing Wall', "Wylund's Stake", "Zalatl's Ire"];
+// "an additional Shrine" and "2 additional Shrines" are one line
+const counted = (t, n) => t.replace(/\ban additional(?= [a-z])/gi, n + ' additional').replace(/\b(additional \w+) are\b/i, '$1 is');
+// What a line of the game's data ("(20-30)% of Recovery applied Instantly") gives a stat of the trade site: [least, most], or null when it is another stat
+// relics and tablets: only in the shipped list until the website has made a new one
+const smallMods = () => modPools().small || require('./mod-pools.json').small || {};
+const saidAs = new Map(); let saidIn; // each line's names on the trade site, worked out once
+function gives(line, label, id) {
+  if (!label.includes('#')) { line = counted(line, 1); label = counted(label, '#'); } // "50% chance to fire an additional Projectile" has its number already
+  if (saidIn !== modPools()) { saidAs.clear(); saidIn = pools; }
+  let said = saidAs.get(line); if (!said) { const k = statKey(line.replace(ENDS, '#')); saidAs.set(line, said = { k, w: wording(k), as: REWORD.filter(([from]) => from.test(k)).map(([from, to, by]) => [loose(k.replace(from, to)), by]) }); }
+  const want = saidAs.get('=' + label) || statKey(label); saidAs.set('=' + label, want); let times = said.k === want ? 1 : null, is;
+  if (times == null && said.w?.[0].includes(String(id).split('.')[1])) said.w[1] ? times = said.w[1] : is = said.w[2];
+  if (times == null && is === undefined) { const a = said.as.find(x => x[0] === want); if (a) typeof a[1] === 'number' || a[1] === undefined ? times = a[1] || 1 : is = a[1].is; }
+  if (times == null) { if (is === undefined) return null; if (is !== null) return [is, is]; const n = line.match(/\((-?[\d.]+)-(-?[\d.]+)\)/)?.slice(1).map(Number) || (/\d/.test(line) ? [parseFloat(line.match(/\d[\d.]*/)[0])] : null); return n && [Math.min(...n), Math.max(...n)]; } // "Dazes on Hit" for "(10-20)% chance to Daze on Hit"
+  const ends = [Math.min, Math.max].map(f => { const { nums, fits } = rolls(line.replace(ENDS, (x, a, b) => f(+a, +b)), label); if (!fits || !nums.length) return null;
+    const own = label.match(/#/g)?.length === 1 ? nums.slice(0, 1) : nums; return /-#/.test(label) ? Math.abs(own[0]) : times * own.reduce((a, b) => a + b, 0) / own.length; });
+  return ends.includes(null) ? null : ends.sort((a, b) => a - b);
+}
+// A modifier can be several lines, one or all of them the stat
+const givesAll = (text, read) => { const whole = read(text); if (whole || !text.includes('\n')) return whole; const l = text.split('\n').map(read).filter(Boolean); return l.length ? l.reduce((a, b) => [a[0] + b[0], a[1] + b[1]]) : null; };
+const widest = l => { l = l.filter(Boolean); return l.length ? [Math.min(...l.map(x => x[0])), Math.max(...l.map(x => x[1]))] : null; };
+const sum = l => { l = l.filter(Boolean); return l.length ? l.reduce((a, b) => [a[0] + b[0], a[1] + b[1]]) : null; };
+// The best prefixes and suffixes for the stat that fit on one item: one of each group, one desecrated
+function together(list, room) {
+  const best = (at, dir) => { const left = { P: room, S: room }, taken = new Set(); let total = 0, des = false;
+    for (const m of [...list].sort((a, b) => dir * (b.v[at] - a.v[at]))) { if (dir * m.v[at] <= 0 || !left[m.slot] || m.des && des || m.groups.some(g => taken.has(g))) continue; total += m.v[at]; left[m.slot]--; des ||= m.des; m.groups.forEach(g => taken.add(g)); }
+    return total; };
+  return list.length ? [best(0, -1), best(1, 1)] : null;
+}
+// [least, most] for every line whose limit the game's data gives, or null. By the item's class, not its base: the search takes any base.
+// shortcut: a modifier raised by a rune or alloy ("increased Explicit … Modifier magnitudes") on someone else's item can be a little higher; your own item's number is always allowed
+function limits(item, m) {
+  const p = modPools(), f = itemFacts(), label = m.label || m.text, unique = item.rarity === 'Unique', read = t => gives(t, label, m.id), one = t => givesAll(t, read);
+  const small = smallMods(), kin = Object.keys(small).filter(b => /Tablet/.test(item.cls) ? /Tablet$/.test(b) : /Relics$/.test(item.cls) && /Relic$/.test(b));
+  if (kin.length) return unique ? null : widest(kin.map(b => m.type === 'implicit' ? null : together(small[b].map(([slot, groups, text]) => ({ slot, groups, v: one(text) })).filter(x => x.v), /Tablet/.test(item.cls) ? 2 : 1))); // a relic is Magic at most
+  const b = p.bases[item.base]; if (!b) return null; const { craft } = p, cls = k => KIND_CLASS[k] || k + 's', like = Object.entries(p.bases).filter(([, x]) => cls(x[1]) === cls(b[1])), at = [...new Set(like.map(([, x]) => x[0]))];
+  const stone = /^(Ring|Amulet)$/.test(b[1]), quality = /Ring$|^(Amulet|Jewel)$/.test(b[1]) ? Math.max(b[1] === 'Jewel' ? 20 : unique ? 30 : 50, item.quality || 0) / 100 : 0, mail = p.bases['Grasping Mail']?.[0], // quality: 50% is the most a ring or amulet can be brought to, a unique one 30%; Grasping Mail takes catalysts too
+    ripe = new Set(Object.values(Craft.TOOLS).filter(t => t.op === 'quality' && t.tag).map(t => craft.tags.indexOf(t.tag)));
+  const grow = (v, by) => v && by ? v.map(x => Math.sign(x) * Math.floor(Math.abs(x) * (1 + by) * (Number.isInteger(x) ? 1 : 100) + 1e-9) / (Number.isInteger(x) ? 1 : 100)) : v, more = Math.max((m.incr || 0) / 100, item.sanctified ? 0.22 : 0);
+  const affixes = r => widest(at.map(i => together([...new Set([...p.pools[i], ...craft.other[i], ...craft.more[i], ...craft.des[i], ...Object.values(craft.made).flatMap(x => x.at[i] || [])])]
+    .map(n => ({ slot: p.mods[n][0], groups: p.mods[n][1], des: craft.des[i].includes(n), v: grow(givesAll(p.mods[n][5], r), Math.max(more, craft.modTags[n].some(t => ripe.has(t)) ? i === mail ? 0.2 : quality : 0)) })).filter(x => x.v), most(item))));
+  const own = r => grow(widest([...(unique ? [f.uniques[item.name]?.imp || []] : []), ...like.flatMap(([n]) => f.imp[n] || []), b[1] === 'Belt' ? ['Has (1-3) Charm Slots'] : []].map(l => sum(l.map(t => givesAll(t, r))))), stone ? quality : 0);
+  // sockets (none on jewellery, quivers and jewels): one more on an Exceptional base, one from corrupting and one or two from the base itself; then the most that "increased effect of Socketed Augment Items" adds
+  const runes = r => { const sockets = Math.max(item.sockets || 0, Craft.socketsMost({ cls: b[1] }) && Craft.socketsMost({ cls: b[1] }) + ({ 'One Hand Mace': 4, 'One Hand Sword': 3, Helmet: 3 }[b[1]] || 2)) * (/^(Gloves|Boots)$/.test(b[1]) ? 1.6 : b[1] === 'Wand' ? 1.95 : Craft.gearFits('Weapon', b[1]) ? 1.3 : 1), v = widest(f.augs.filter(([gear]) => Craft.gearFits(gear, b[1])).flatMap(([, lines, bonded]) => [sum(lines.map(t => givesAll(t, r))) , ...(bonded || []).map(t => r('Bonded: ' + t))])); return v && v.map(x => x * sockets); };
+  const corrupted = r => widest(at.flatMap(i => craft.cor[i].flat().filter(Boolean).map(t => givesAll(t, r))));
+  if (m.pseudo) { if (!f.at) return null; const weigh = PSEUDO.find(([id]) => id === m.id)?.[2]; if (!weigh) return null; const r = t => { const key = norm(t.replace(ENDS, '#')).toLowerCase(), w = weigh(key), v = w && gives(t, key, ''); return v ? v.map(x => x * w) : null; }; return sum([affixes(r), own(r), runes(r), corrupted(r)]); }
+  if (m.type === 'implicit') return own(read);
+  if (m.type === 'rune') return unique ? null : runes(read); // some uniques make their runes stronger
+  if (m.type === 'enchant') return corrupted(read);
+  if (!OWN_TYPE.includes(m.type)) return null;
+  if (!unique) return affixes(read);
+  if (UNSURE.includes(item.name) || inList(randomOf(item)?.extra || [], m.id)) return null; // cultivating can add to a line it already has
+  const l = f.uniques[item.name]?.mods || [], one2 = l.map(one), joined = one2.some(Boolean) ? one2 : [2, 3, 4].flatMap(n => l.map((x, i) => one(l.slice(i, i + n).join('\n')))); // one stat written on several lines
+  const v = grow(widest([one2 === joined ? sum(joined) : widest(joined), ...(WIDER[item.name] || []).map(one)]), Math.max(more, quality));
+  return v && v.map(x => x * 1.3).map(x => Number.isInteger(v[0]) && Number.isInteger(v[1]) ? Math.round(x) : x); // a Vaal Orb can push a unique's numbers up to about a quarter past what it says, after rounding
+}
+function addLimits(item) {
+  for (const m of item.mods) { if (!m.id || m.cap != null || m.option || m.key || m.type === 'item') continue;
+    const l = limits(item, m); if (!l) continue; if (m.count < l[1] && /Tablet/.test(item.cls)) m.value = m.count; // "Expeditions contain 1 Vaal Relic": there can be two
+    const v = [...l, ...(m.value != null ? [m.value] : [])].map(x => Math.round(x * 100) / 100);
+    m.floor = Math.min(0, ...v); m.cap = Math.max(...v, 0); }
 }
 // One name per modifier, whatever its roll or tier: the slot and the text without its numbers.
 const RANGE = /\(-?[\d.]+--?[\d.]+\)/g, wantKey = (s, t) => s + '|' + norm(t.replace(RANGE, '#')).toLowerCase().replace(/\d+(\.\d+)?/g, '#');
@@ -890,13 +990,18 @@ function kindMods(base) {
   }
   return [...all.values()];
 }
-// The gear check window: the item, what is on it, what it can still get and what its kind can have. Never asks the trade site.
-function gearInfo(text) {
+// An item that can be crafted on, and what it can still roll. Else it says why not.
+function craftable(text) {
   const item = parseItem(text), roll = canRoll(item);
   if (!roll) throw new Error(item.unid ? 'Identify this item first. Its modifiers aren’t known yet.'
     : !['Normal', 'Magic', 'Rare'].includes(item.rarity) || !item.ilvl ? 'The gear check is for Normal, Magic and Rare gear. This item can’t be crafted on.'
     : item.rarity !== 'Normal' && !item.advanced ? 'The game didn’t say which of its modifiers are prefixes and suffixes. Hover the item and press the key again.'
     : 'Lootsmith doesn’t know what can roll on this item.');
+  return { item, roll };
+}
+// The gear check window: the item, what is on it, what it can still get and what its kind can have. Never asks the trade site.
+function gearInfo(text) {
+  const { item, roll } = craftable(text);
   return { item: { name: item.name || item.base, base: roll.base, cls: item.cls, rarity: item.rarity, ilvl: item.ilvl, corrupted: !!item.corrupted }, roll, all: kindMods(roll.base) };
 }
 // The craft guide of the gear check. wants: the modifiers you marked for this kind of item, { key: [tier or 0, …] }; none: the ones most builds want.
@@ -912,8 +1017,7 @@ function craftGuide(text, wants = {}) {
 }
 // A copied item as the crafting simulator starts from it (craft.js): its prefixes and suffixes by their place in the modifier list
 function craftItem(text) {
-  gearInfo(text); // says why when it can't be crafted on
-  const item = parseItem(text), { base, locked, P, S } = canRoll(item), { mods, pools: lists, bases, craft } = modPools(), at = bases[base][0], key = t => norm(t.replace(RANGE, '#')).toLowerCase();
+  const { item, roll: { base, locked, P, S } } = craftable(text), { mods, pools: lists, bases, craft } = modPools(), at = bases[base][0], key = t => norm(t.replace(RANGE, '#')).toLowerCase();
   const pool = [...lists[at], ...craft.des[at], ...craft.other[at], ...Object.values(craft.made).flatMap(m => m.at[at] || [])], lines = k => item.mods.filter(m => m.type === k).map(m => m.text);
   const kind = item.qualityKind?.toLowerCase().replace(/s$/, ''), tag = kind && craft.tags.find(t => t.replace(/s$/, '') === kind);
   return { base, cls: bases[base][1], ilvl: item.ilvl, rarity: item.rarity, ...(locked ? { locked } : {}), ...(item.twice ? { twice: true } : {}), extra: { P: P.max - most(item), S: S.max - most(item) }, // beyond a Rare's own
@@ -927,7 +1031,9 @@ async function swapMods(item, swaps) {
   for (const [k, id] of Object.entries(swaps || {})) {
     const m = item.mods[+k]; if (!m || m.type === 'item' || m.pseudo || m.prop) continue;
     const e = (await statList(swapGroup(m, item), undefined, undefined, item.name, m.id)).find(e => e.id === id);
-    if (e) item.mods[+k] = { text: e.text, type: swapGroup(m, item), id: e.id, swapped: true, own: m.text, ...(m.key ? { key: true } : {}), ...(e.alt ? { alt: e.alt } : {}), ...(e.flip ? { flip: true } : {}), ...(m.affix ? { affix: m.affix } : {}) };
+    // as this kind of item lists it: its wording ("Map contains …" on a Tablet), the ids that mean the same, and what it comes with
+    const fit = e && (await statList(swapGroup(m, item), item.base, m.affix, item.rarity === 'Unique' ? item.name : undefined, m.id)).find(e => e.id === id), w = fit?.with; Object.assign(e || {}, fit);
+    if (e) item.mods[+k] = { text: e.text, type: swapGroup(m, item), id: e.id, swapped: true, own: m.text, ...(w ? { with: w } : {}), ...(m.key ? { key: true } : {}), ...(e.alt ? { alt: e.alt } : {}), ...(e.flip ? { flip: true } : {}), ...(m.affix ? { affix: m.affix } : {}) };
   }
   if (!item.mods.some(m => m.swapped)) return;
   // Totals no longer count a line that was swapped away. A total with nothing left keeps its place in the list, without
@@ -938,4 +1044,4 @@ async function swapMods(item, swaps) {
   }
 }
 
-module.exports = { scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftGuide, craftItem, modPools, norm, loose, statList, swapMods, _addProps: addProps, autoPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor, rollMin, realQueries, listingStats, asAsked };
+module.exports = { limits, addLimits, scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftGuide, craftItem, modPools, norm, loose, statList, swapMods, _addProps: addProps, autoPick, startPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor };

@@ -211,6 +211,7 @@
         ['Anoints', 'Every notable you can put on an amulet, with its three liquid emotions in order and what they cost.'],
         ['Socket finder', 'Every rune, soul core and idol, with what it does in each kind of gear. Search for an effect, like “fire resistance”.'],
         ['Budget uniques', 'Every priced unique by what it does. Set the most you want to pay and your level, then press <b>Cheapest listings</b>.'],
+        ['White bases', 'Which white items are worth picking up to craft on, from which item level and why. Check what one sells for, or put it in your loot filter and choose how many sockets and which item level it needs to show.'],
         ['Map content', 'Breaches, Expeditions, Vaal Beacons and the rest: how to play each one and what you get.'],
         ['Bosses', 'Where each boss is, what it drops, how rare each drop is and what it sells for.'],
         ['Crafting', 'What every crafting currency does and costs, in four groups. The search looks through all of them.'],

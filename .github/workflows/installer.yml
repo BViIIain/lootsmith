@@ -1,8 +1,8 @@
 # Builds the Windows installer from this public code, on GitHub's own computers. Started by hand; it publishes nothing.
-# Signing: once SignPath accepts the project, add their submit step after "Keep the installer".
+# Signing: once SignPath accepts the project, add their submit step after "Keep the installer" (it needs "actions: read" too).
 name: Installer
 on: workflow_dispatch
-permissions: { contents: read, actions: read }
+permissions: { contents: read }
 jobs:
   build:
     runs-on: windows-latest

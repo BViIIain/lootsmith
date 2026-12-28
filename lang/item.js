@@ -100,6 +100,7 @@ function toEnglish(text, known, rolls) {
   L = LANGS[code];
   const W = words(code), [CLS, RAR] = L.first.map(f => f + ': '), secs = String(text).replace(/\r/g, '').trim().split(/\n-{8}\n?/).map(s => s.split('\n').map(l => l.trim()).filter(Boolean)), out = [];
   let rarity = '', cls = '', own = new Set();
+  const naming = names => { const l = named(names); own = new Set((rolls?.(l[l.length - 1]) || []).map(shapeOf)); return l; };
   secs.forEach((sec, n) => {
     const done = [];
     if (sec[0]?.startsWith(CLS) || n === 0) {
@@ -109,13 +110,12 @@ function toEnglish(text, known, rolls) {
         else if (l.startsWith(RAR)) done.push('Rarity: ' + (rarity = L.rarity[l.slice(RAR.length)] || l.slice(RAR.length)));
         else if (L.cannot.test(l)) done.push('You cannot use this item. Its stats will be ignored');
         else names.push(l); }
-      if (names.length) { done.push(...named(names)); own = new Set((rolls?.(done[done.length - 1]) || []).map(shapeOf)); }
+      if (names.length) done.push(...naming(names));
       return out.push(done);
     }
-    if (n === 1 && /^You cannot use/.test(out[0][out[0].length - 1])) return out.push(named(sec)); // the name then comes in the next part
+    if (n === 1 && /^You cannot use/.test(out[0][out[0].length - 1])) return out.push(naming(sec)); // the name then comes in the next part
     // what a flask or charm does when used is not a modifier; a modifier comes after the item level
     if (/^(Life|Mana) Flasks|^Charms/.test(cls) && !sec.some(l => l.startsWith('{')) && sec.some(l => L.charges.test(l)) && !(out.some(s => /^Item Level/.test(s[0])) && sec.some(l => modifier(W, l, own) != null))) return out.push(['Currently has 0 Charges']);
-    const headed = sec.some(l => l.startsWith('{'));
     for (let i = 0; i < sec.length; i++) {
       if (sec[i].startsWith('{')) { done.push(head(W, sec[i])); continue; }
       const p = other(W, sec[i]); if (p != null) { done.push(p); continue; }

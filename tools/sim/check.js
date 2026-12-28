@@ -2,6 +2,7 @@
 // levels, for the 3 Auto modes and every fixed strictness. Prints each difference; exits 1 if there are any.
 // Run after a league update (refresh ns/*.filter from the community filter first): npm run sim
 const { execFileSync } = require('child_process');
+if (!require('fs').existsSync(__dirname + '/ns')) { console.error('Put the community filter\'s 7 strictness files (0-SOFT.filter to 6-UBER-PLUS-STRICT.filter) in tools/sim/ns first.'); process.exit(1); }
 const runs = [['-1'], ['0'], ['1'], ...[0, 1, 2, 3, 4, 5, 6].map(s => ['0', String(s)])];
 let bad = 0;
 for (const a of runs) {

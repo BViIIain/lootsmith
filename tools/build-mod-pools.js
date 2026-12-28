@@ -72,7 +72,7 @@ function build(mods, bases, weights, was, extra = {}) {
   const pools = [], seen = new Map(), out = { format: 1, built: new Date().toISOString(), mods: [], pools, weights: [], bases: {}, implicits: {} };
   const ids = new Map(), idOf = k => ids.get(k) ?? (ids.set(k, ids.size), ids.size - 1), index = new Map(); // short numbers for groups and families
   const all = Object.entries(mods), gear = all.filter(([, m]) => ['item', 'misc'].includes(m.domain) && ['prefix', 'suffix'].includes(m.generation_type) && clean(m.text));
-  const same = t => clean(t).replace(/[–—]/g, '-').toLowerCase().split('\n').map(l => l.replace(/\s+/g, ' ').trim()).sort().join('\n'), byText = new Map(); for (const [id, m] of gear) byText.set(same(m.text), [...(byText.get(same(m.text)) || []), [id, m]]);
+  const same = t => clean(t).replace(/[–—]/g, '-').toLowerCase().split('\n').map(l => l.replace(/\s+/g, ' ').trim()).sort().join('\n'), oneLine = t => same(clean(t).replace(/\s*\n\s*/g, ' ')), byText = new Map(); /* an essence's text has no line breaks */ for (const [id, m] of gear) for (const k of new Set([same(m.text), oneLine(m.text)])) byText.set(k, [...(byText.get(k) || []), [id, m]]);
   const desecrated = all.filter(([id, m]) => m.domain === 'desecrated' && ['prefix', 'suffix'].includes(m.generation_type) && clean(m.text) && !/^Unique/.test(id));
   const corrupted = all.filter(([, m]) => m.generation_type === 'corrupted' && ['item', 'misc'].includes(m.domain) && clean(m.text));
   // The modifier an essence or alloy adds: the one with that text. Several have it: the one this base can roll, else one made for crafting. For
@@ -93,7 +93,7 @@ function build(mods, bases, weights, was, extra = {}) {
     out.mods.push([s, m.groups.map(idOf), idOf([s, m.groups[0], m.type].join()), m.required_level, m.name, (lead && leads[leadKey(s, text)] || '') + text]); } return index.get(m); };
   for (const b of Object.values(bases)) {
     if (!DOMAINS.includes(b.domain) || b.release_state !== 'released' || !b.name || /^\[DNT/.test(b.name) || /^(HiddenItem|FishingRod)$/.test(b.item_class)) continue;
-    const lost = /^Time-Lost /.test(b.name), tags = [...b.tags || [], ...((b.implicits || []).includes('ItemCanAlsoRollRingMods') ? ['ring'] : [])]; // Grasping Mail
+    const lost = /^Time-Lost /.test(b.name), tags = [...b.tags || [], ...((b.implicits || []).includes('ItemCanAlsoRollRingMods') ? ['ring', 'genesis_tree_caster', 'genesis_tree_minion'] : [])]; // Grasping Mail: a ring's, and the Genesis Tree's
     const imp = (b.implicits || []).flatMap(id => { const l = lines(mods[id]?.text); return l.length > 1 ? [...l, l.join('\n')] : l; }), pool = affixes.filter(m => m.domain === b.domain && rolls(m, tags) && clean(m.text));
     if (imp.length) out.implicits[b.item_class] = [...new Set([...(out.implicits[b.item_class] || []), ...imp])].sort();
     if (!imp.length && !pool.length) continue;
@@ -106,7 +106,7 @@ function build(mods, bases, weights, was, extra = {}) {
       const [page] = pages.map(p => weights[p]).filter(Boolean).map(w => [w, keys.filter(k => k in w).length * 1000 - Object.keys(w).length]).sort((x, y) => y[1] - x[1])[0] || [{}];
       const alike = m => [m[0], m[3], m[4], m[5]].join('|'), before = new Map(old ? was.pools[old[0]].map((n, i) => [alike(was.mods[n]), was.weights[old[0]][i]]) : []);
       late.push(() => {
-        craft.des.push(des.map(x => entry(x[1], lost))); craft.other.push(desecrated.filter(([id, m]) => /^GenesisTree/.test(id) && /^(Amulet|Ring|Belt)$/.test(b.item_class) && rolls(m, [...b.tags || [], 'breach_desecration'])).map(x => entry(x[1])));
+        craft.des.push(des.map(x => entry(x[1], lost))); craft.other.push(desecrated.filter(([id, m]) => /^GenesisTree/.test(id) && (/^(Amulet|Ring|Belt)$/.test(b.item_class) || tags.includes('ring')) && rolls(m, [...tags, 'breach_desecration'])).map(x => entry(x[1])));
         // more: for the Swap menu, with the "of Blood" suffixes (domain conquerors)
         craft.more.push(b.domain !== 'item' ? [] : [...new Set(all.filter(([, m]) => ['prefix', 'suffix'].includes(m.generation_type) && clean(m.text) && (m.domain === 'conquerors' ? rolls(m, tags) : m.domain === 'item' && !m.is_essence_only && !pool.includes(m) && unlocks(b.item_class).some(t => m.spawn_weights.some(s => s.tag === t && s.weight > 0) && rolls(m, [...tags, t])))).map(x => entry(x[1])))]);
         craft.cor.push(cor.map(([id, m]) => [clean(m.text), clean(mods[id.replace(/^Corruption/, 'CorruptionUpgrade')]?.text)]));
@@ -121,7 +121,14 @@ function build(mods, bases, weights, was, extra = {}) {
   for (const f of late) f();
   for (const n in craft.made) if (!Object.keys(craft.made[n].at).length) delete craft.made[n]; // in the game's data already, but adds nothing yet
   const kinds = [...index.keys()]; craft.tags = [...new Set(kinds.flatMap(m => m.implicit_tags || []))]; craft.modTags = kinds.map(m => (m.implicit_tags || []).map(t => craft.tags.indexOf(t)));
-  out.craft = craft;
+  out.craft = craft; out.small = small(mods, bases);
+  return out;
+}
+// Relics and tablets, for the most a line can be: { base: [[slot, groups, text], …] }
+function small(mods, bases) {
+  const out = {};
+  for (const b of Object.values(bases)) if (['tablet', 'sanctum_relic'].includes(b.domain) && b.release_state === 'released') out[b.name] = Object.values(mods).filter(m => m.domain === b.domain && ['prefix', 'suffix'].includes(m.generation_type) && m.text && m.spawn_weights.find(s => b.tags.includes(s.tag))?.weight > 0)
+    .map(m => [m.generation_type[0].toUpperCase(), m.groups, clean(m.text)]);
   return out;
 }
 
@@ -172,7 +179,7 @@ async function forSite(file, keep, log = console.log) {
   } catch (e) { log(`  Modifiers: kept old (${e.message})`); }
   fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(good));
 }
-module.exports = { build, wordings, alloyRows, emotionRows, pageLeads, readEssences, ALLOYS, pageWeights, modKey, forSite };
+module.exports = { build, small, wordings, alloyRows, emotionRows, pageLeads, readEssences, ALLOYS, pageWeights, modKey, forSite };
 if (require.main === module) download(read(SHIPPED)).then(out => {
   if (!goodPools(out)) throw new Error('the result looks wrong, mod-pools.json is unchanged');
   fs.writeFileSync(SHIPPED, JSON.stringify(out)); console.log(`${Object.keys(out.bases).length} bases, ${out.pools.length} pools, ${out.mods.length} modifiers`);

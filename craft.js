@@ -8,7 +8,7 @@
   const ONE = ['One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Flail', 'Dagger', 'Claw'], TWO = ['Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff', 'Talisman'];
   const SHIELDS = ['TowerShield', 'CrestShield', 'Targe'], ARMOUR = ['Body Armour', 'Helmet', 'Gloves', 'Boots', 'Focus', 'Buckler', ...SHIELDS], MARTIAL = [...ONE, ...TWO, 'Bow', 'Crossbow', 'TrapTool'], CASTER = ['Wand', 'Staff', 'Sceptre'], JEWELLERY = ['Ring', 'Amulet', 'Belt'];
   const GEAR = { armour: ARMOUR, shield: [...SHIELDS, 'Buckler'], 'other shield': SHIELDS, 'parrying shield': ['Buckler'], 'tower shield': ['TowerShield'], 'crest shield': ['CrestShield'], 'one handed melee weapon': ONE, 'two handed melee weapon': TWO,
-    'melee weapon': [...ONE, ...TWO], 'ranged weapon': ['Bow', 'Crossbow', 'TrapTool'], 'martial weapon': MARTIAL, weapon: [...MARTIAL, ...CASTER], 'caster weapon': CASTER, jewellery: JEWELLERY, sword: ['One Hand Sword', 'Two Hand Sword'], trap: ['TrapTool'],
+    'melee weapon': [...ONE, ...TWO], 'ranged weapon': ['Bow', 'Crossbow', 'TrapTool'], 'martial weapon': MARTIAL, weapon: [...MARTIAL, ...CASTER], 'caster weapon': CASTER, jewellery: JEWELLERY, sword: ['One Hand Sword', 'Two Hand Sword'], mace: ['One Hand Mace', 'Two Hand Mace'], trap: ['TrapTool'],
     foci: ['Focus'], stave: ['Staff'], quarterstaff: ['Warstaff'], quarterstave: ['Warstaff'], glove: ['Gloves'], boot: ['Boots'], equipment: [...ARMOUR, ...MARTIAL, ...CASTER, ...JEWELLERY, 'Quiver'] };
   GEAR['all equipment'] = GEAR.equipment;
   const gearFits = (gear, cls) => gear.toLowerCase().split(/, | or /).some(t => { const one = t.trim().replace(/s$/, ''); return (GEAR[one] || []).includes(cls) || one === cls.toLowerCase().replace(/s$/, ''); });
@@ -30,7 +30,7 @@
   for (const [name, to] of [['Blazing', 'Fire'], ['Chilling', 'Cold'], ['Crackling', 'Lightning'], ['Void', 'Chaos']]) TOOLS[name + ' Flux'] = { op: 'flux', to };
   // Forgemarks: the normal, Greater and Perfect material for each kind of gear
   for (const [names, gear, word] of [[['Crimson Iron', 'Sanguine Iron', 'Sovereign Iron'], 'Weapon or Quiver', 'weapons and quivers'], [['Scarlet Hide', 'Incurable Hide', 'Undying Hide'], 'Armour or Belt', 'armour and belts'], [['Vermilion Gold', 'Auric Gold', 'Eternal Gold'], 'Amulet or Ring', 'amulets and rings'], [['Raw Bloodstone'], 'Jewel', 'jewels']])
-    names.forEach((name, i) => { TOOLS[name] = { op: 'mark', min: [0, 35, 50][i], gear, word, mark: ['', 'Greater ', 'Perfect '][i] + 'Forgemark' }; });
+    names.forEach((name, i) => { TOOLS[name] = { op: 'mark', min: [0, 35, 50][i], gear, word, mark: ['', 'Greater ', 'Perfect '][i] + 'Forgemark', ...(names.length > 1 && !i ? { most: 64 } : {}) }; });
   // what the game doesn't tell, said next to the chances
   const NOTES = { mark: 'The chances at the Reforging Bench aren’t published, so the simulator uses the normal ones for this item. That a prefix stays a prefix, and a suffix a suffix, comes from a player guide, not from the game.', infuse: 'How often it corrupts isn’t published. The simulator flips a coin.' };
   // omens: which currency each one changes, and how
@@ -53,18 +53,19 @@
   const most = (item, s) => item.rarity === 'Normal' ? 0 : item.rarity === 'Magic' ? 1 : (jewel(item) ? 2 : 3) + (item.extra?.[s] || 0);
   const slotOf = (p, m) => m.slot || p.mods[m.n][0];
   const free = (p, item, s) => Math.max(0, most(item, s) - item.mods.filter(m => slotOf(p, m) === s).length);
-  const socketsMost = item => gearFits('Armour', item.cls) || gearFits('Weapon', item.cls) ? (['Body Armour', 'Bow', 'Crossbow', 'Staff', ...TWO].includes(item.cls) ? 2 : 1) : 0;
+  const socketsMost = item => gearFits('Armour', item.cls) || gearFits('Weapon', item.cls) ? (['Body Armour', 'Staff', ...TWO, ...GEAR['ranged weapon']].includes(item.cls) ? 2 : 1) : 0;
   const qualityMost = (p, item) => Math.min(50, Math.max({ 'Breach Ring': 40, 'Refined Breach Ring': 45 }[item.base] || 20, ...(item.sockets || []).map(s => +/Maximum Quality is (\d+)%/i.exec(s?.text)?.[1] || 0)) + (item.mods.some(m => /to Maximum Quality$/i.test(m.text)) ? 20 : 0));
-  // "+1 Suffix Modifier allowed" and the like, from a base's own line, a jewel's modifier or a rune
-  function allow(item, text) { const extra = { P: item.extra?.P || 0, S: item.extra?.S || 0 }, l = [...text.matchAll(/([+-]\d) (Prefix|Suffix) Modifiers? allowed/g)]; for (const m of l) extra[m[2][0]] += +m[1]; return l.length ? { ...item, extra } : item; }
+  // "+1 Suffix Modifier allowed" and the like, from a base's own line, a jewel's modifier or a rune. by: -1 when it goes again
+  function allow(item, text, by = 1) { const extra = { P: item.extra?.P || 0, S: item.extra?.S || 0 }, l = [...text.matchAll(/([+-]\d) (Prefix|Suffix) Modifiers? allowed/g)]; for (const m of l) extra[m[2][0]] += by * m[1]; return l.length ? { ...item, extra } : item; }
 
   // One roll inside every range of a text: "+(5-8) to Strength" -> "+7 to Strength"
   const roll = (text, rnd) => text.replace(RANGE, (all, a, b) => { const d = Math.max(...[a, b].map(x => (x.split('.')[1] || '').length)), k = 10 ** d, lo = Math.round(a * k), hi = Math.round(b * k);
     return String((Math.min(lo, hi) + Math.floor(rnd() * (Math.abs(hi - lo) + 1))) / k); });
   const ranges = text => [...text.matchAll(RANGE)].map(m => m[1] + '-' + m[2]).join(', ');
   const tagged = (p, m, tag) => !!tag && m.n != null && (p.craft?.modTags[m.n] || []).includes(p.craft.tags.indexOf(tag));
+  const scale = x => 10 ** (x.split('.')[1] || '').length; // 10 for "0.6": its decimals are kept, and whole numbers don't drift
   // A modifier as the item shows it: catalyst quality raises the ones of its kind. shortcut: implicits aren't raised, the list has no kinds for them.
-  const shown = (p, item, m) => tagged(p, m, item.quality?.tag) ? m.text.replace(/\d+(\.\d+)?/g, x => { const v = x * (1 + item.quality.pct / 100); return String(x.includes('.') ? Math.floor(v * 10) / 10 : Math.floor(v)); }) : m.text;
+  const shown = (p, item, m) => tagged(p, m, item.quality?.tag) ? m.text.replace(/\d+(\.\d+)?/g, x => { const k = scale(x); return String(Math.floor(Math.round(x * k) * (100 + item.quality.pct) / 100) / k); }) : m.text;
   const seeded = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const pick = (l, rnd) => l[Math.floor(rnd() * l.length)];
   const here = (p, item) => p.bases[item.base]?.[0];
@@ -92,7 +93,7 @@
     return l;
   }
   const as = (item, rarity, mods = item.mods) => ({ ...item, rarity, mods });
-  const without = (item, m) => ({ ...item, mods: item.mods.filter(x => x !== m) });
+  const without = (item, m) => allow({ ...item, mods: item.mods.filter(x => x !== m) }, m.text, -1);
   // For a Perfect Essence, Corrupted Essence or Alloy: [the modifier that goes, what can then come], one entry for each that leaves room
   const swaps = (p, item, t, o) => loose(p, item, o).map(m => { const left = without(item, m), taken = new Set(left.mods.flatMap(x => x.n == null ? [] : p.mods[x.n][1])); return [m, (t.at[here(p, item)] || []).filter(n => free(p, left, p.mods[n][0]) && !p.mods[n][1].some(g => taken.has(g)))]; }).filter(x => x[1].length);
   // For any other Essence: what it can add to this item once it is Rare
@@ -149,7 +150,7 @@
       case 'swap': case 'emotion': return !(t.at[here(p, item)] || []).length ? 'Not for this kind of item' : r !== 'Rare' ? 'Only on a Rare item' : item.mods.filter(m => m.crafted).length > (item.sockets || []).some(s => /additional Crafted Modifier/.test(s?.text)) ? 'It already has a crafted modifier' : name === 'Essence of the Abyss' && item.mods.some(m => m.des) ? 'It has a desecrated modifier' : swaps(p, item, t, o).length ? '' : 'No room for its modifier';
       case 'bone': return r !== 'Rare' ? 'Only on a Rare item' : t.most && item.ilvl > t.most ? `Only up to item level ${t.most}` : item.mods.some(m => m.des) ? 'It already has a desecrated modifier' : o.lich && (t.other || t.gear === 'Armour' || t.gear === 'Jewel') ? 'Not with this omen' : o.lich && item.ilvl < 65 ? 'Needs item level 65 or higher' : o.all || boneWays(p, item, o).length ? '' : 'No room for it';
       case 'fracture': return r !== 'Rare' ? 'Only on a Rare item' : item.mods.some(m => m.fixed) ? 'It already has a fractured modifier' : item.mods.filter(m => !m.des).length >= 4 ? '' : 'Needs 4 modifiers that aren’t desecrated';
-      case 'mark': return r !== 'Rare' ? 'Only on a Rare item' : item.mods.some(m => m.fixed) ? 'It already has a fractured modifier' : item.mods.some(m => m.hidden) ? 'Reveal its hidden modifier first' : markable(item).length ? '' : 'Nothing left to mark';
+      case 'mark': return r !== 'Rare' ? 'Only on a Rare item' : t.most && item.ilvl > t.most ? `Only up to item level ${t.most}` : item.mods.some(m => m.fixed) ? 'It already has a fractured modifier' : item.mods.some(m => m.hidden) ? 'Reveal its hidden modifier first' : markable(item).length ? '' : 'Nothing left to mark';
       case 'flux': return r !== 'Magic' && r !== 'Rare' ? 'Only on a Magic or Rare item' : fluxes(p, item, t.to).length ? '' : fluxes(p, item, t.to, true).length ? `It already has ${t.to} Resistance` : 'It has no resistance this can change';
       case 'infuse': { const cap = qualityMost(p, item), pct = item.quality?.pct || 0; return pct < cap ? `Needs ${cap}% quality first` : pct >= Math.min(50, cap + 10) ? 'The quality can’t go any higher' : ''; }
       case 'lock': return item.seed != null ? 'It already foresees' : '';
@@ -183,7 +184,7 @@
       case 'chaos': out = add(drop(item, pick(loose(p, item, o), rnd)), {}); break;
       case 'annul': out = drop(item, pick(loose(p, item, o), rnd)); break;
       case 'divine':
-        if (o.holy) { const x = s => s.replace(/\d+(\.\d+)?/g, v => String(Math.ceil(v * (78 + Math.floor(rnd() * 45)) / 100 - 1e-9))); out = { ...item, locked: 'Sanctified', mods: item.mods.map(m => m.hidden ? m : { ...m, text: x(m.text) }) }; note = 'Sanctified: every number changed by up to 22%'; break; }
+        if (o.holy) { const x = s => s.replace(/\d+(\.\d+)?/g, v => { const k = scale(v); return String(Math.ceil(Math.round(v * k) * (78 + Math.floor(rnd() * 45)) / 100) / k); }); out = { ...item, locked: 'Sanctified', mods: item.mods.map(m => m.hidden ? m : { ...m, text: x(m.text) }) }; note = 'Sanctified: every number changed by up to 22%'; break; }
         out = { ...item, implicits: (item.implicits || []).map(i => i.from ? { ...i, text: roll(i.from, rnd) } : i), mods: o.implicit ? item.mods : item.mods.map(m => m.fixed || m.n == null ? m : { ...m, text: roll(p.mods[m.n][5], rnd) }) }; note = 'New numbers'; break;
       case 'up': out = put(as(item, 'Rare'), pick(ups(p, item, t), rnd), { crafted: true }); break;
       case 'swap': case 'emotion': { const [m, l] = pick(swaps(p, item, t, o), rnd); out = put(drop(item, m), pick(l, rnd), { crafted: true, ...(/^Essence of the Breach$|Potent Liquid Contempt$/.test(name) ? { fixed: true } : {}) }); out = allow(out, added[0].text); break; }
@@ -202,7 +203,7 @@
       // shortcut: one use fills the quality; the game needs several, fewer at a low item level, but how many isn't published. One kind of quality at a time: Grasping Mail
       // can have armour and catalyst quality together, add a second one when someone needs it
       case 'quality': out = { ...item, quality: { name, pct: qualityMost(p, item), ...(t.tag ? { tag: t.tag } : {}) } }; note = `Quality: ${out.quality.pct}%`; break;
-      case 'augment': { const s = [...item.sockets], text = t.aug.filter(a => gearFits(a[0], item.cls)).flatMap(a => a[1]).join('\n'), i = socketFor(p, item, name); if (s[i]) note = 'Replaces ' + s[i].name; s[i] = { name, text }; added.push({ text }); out = allow({ ...item, sockets: s }, text); break; }
+      case 'augment': { const s = [...item.sockets], text = t.aug.filter(a => gearFits(a[0], item.cls)).flatMap(a => a[1]).join('\n'), i = socketFor(p, item, name); const was = s[i]; if (was) note = 'Replaces ' + was.name; s[i] = { name, text }; added.push({ text }); out = allow(allow({ ...item, sockets: s }, was?.text || '', -1), text); break; }
       case 'architect': out = rnd() < 0.5 ? { ...enchant(item), twice: true } : { ...item, gone: true, locked: 'Destroyed' }; note = out.gone ? 'The item was destroyed' : ''; break;
       case 'sacrifice': { const e = item.enchants.find(x => x.up), better = { text: roll(e.up, rnd), from: e.up }; out = { ...drop(item, pick(loose(p, item), rnd)), enchants: item.enchants.map(x => x === e ? better : x) }; removed.push(e); added.push(better); break; }
       case 'vaal': {

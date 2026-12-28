@@ -1,10 +1,11 @@
 // Compares Lootsmith with NeverSink's own filter, drop by drop, at many area levels.
 // A real filter evaluator: Show/Hide, Continue, and the conditions both filters use. Unknown conditions are listed.
 const fs = require('fs'), P = __dirname + '/../../', S = __dirname + '/';
-const C = require(P + 'core.js'); const w = {}; new Function('window', fs.readFileSync(P + 'data.js', 'utf8'))(w); const NSF0 = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT'];
-w.LOOT_DB.gear.blocks = require(P + 'update-prices.js').gearBlocks(NSF0.map(f => fs.readFileSync(S + 'ns/' + f + '.filter', 'utf8')));
-const db = C.buildDb(w.LOOT_DB);
+const C = require(P + 'core.js'); const w = {}; new Function('window', fs.readFileSync(P + 'data.js', 'utf8'))(w);
 const NSF = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT'];
+// ns/ isn't in the repository: without it sim.js and personal.js use the blocks data.js came with
+if (fs.existsSync(S + 'ns')) w.LOOT_DB.gear.blocks = require(P + 'update-prices.js').gearBlocks(NSF.map(f => fs.readFileSync(S + 'ns/' + f + '.filter', 'utf8')));
+const db = C.buildDb(w.LOOT_DB);
 const unknown = {};
 function parse(text) {
   const out = []; let cur = null, note = '';

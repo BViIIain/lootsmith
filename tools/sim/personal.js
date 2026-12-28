@@ -6,10 +6,10 @@ const modes = [{ strictness: 'auto', autoOffset: -1 }, { strictness: 'auto', aut
 const ruleDrop = r => {
   const d = { cls: r.classes ? r.classes[0] : 'Body Armours', base: r.bases ? r.bases[0] + (r.contains ? ' X' : '') : r.key === 'r:unique' ? 'A base on no list' : 'Full Plate', rarity: r.rarity ? r.rarity[0] : 'Normal' };
   for (const [k, [op, v]] of Object.entries(r.ranges || {})) if (k !== 'AreaLevel') d[k] = op === '>' ? v + 1 : op === '<' ? v - 1 : v;
-  for (const f of r.flags || []) d[f.split(' ')[0]] = true;
+  for (const f of r.flags || []) { const [k, v] = f.split(' '); d[k] = v === 'True'; }
   const al = (r.ranges || {}).AreaLevel; return { d, als: al ? ALS.filter(a => al[0] === '>=' ? a >= al[1] : a <= al[1]) : ALS };
 };
-const drops = i => i.kind === 'unique' ? [] : i.kind === 'uname' ? i.bases.map(b => ({ d: { base: b, rarity: 'Unique' }, als: ALS })) : i.rule ? [ruleDrop(i)] : i.kind === 'unique' ? [{ d: { base: i.base, rarity: 'Unique' }, als: ALS }]
+const drops = i => i.kind === 'unique' ? [] : i.kind === 'uname' ? i.bases.map(b => ({ d: { base: b, rarity: 'Unique' }, als: ALS })) : i.rule ? [ruleDrop(i)]
   : i.kind === 'rare' ? [{ d: { base: i.base, rarity: 'Rare', ItemLevel: 82 }, als: ALS.filter(a => a >= 65) }, { d: { base: i.base, rarity: 'Rare', ItemLevel: 70 }, als: ALS.filter(a => a >= 65) }]
   : i.kind === 'chance' ? [{ d: { base: i.base, rarity: 'Normal' }, als: ALS }]
   : i.kind === 'exotic' ? ['Normal', 'Magic', 'Rare'].map(r => ({ d: { base: i.base, rarity: r, ItemLevel: 82 }, als: ALS }))
@@ -25,7 +25,7 @@ const check = (label, prof, list) => {
 const items = db.all;
 for (let i = 0; i < items.length; i += 150) {
   const batch = items.slice(i, i + 150), assign = Object.fromEntries(batch.map(x => [x.key, 'P']));
-  check('moved', { assign }, batch.flatMap(drops).map(x => x));
+  check('moved', { assign }, batch.flatMap(drops));
 }
 // added as your own Personal item: any rarity, and white only
 const names = ['Stellar Amulet', 'Iron Ring', 'Exalted Orb', 'Full Plate', 'Uncut Skill Gem'];

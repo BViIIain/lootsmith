@@ -14,7 +14,7 @@ function parse(s) {
     if (!nm || !tt) continue;
     const em = [...tt[1].matchAll(/class="BlightCraftingItems" href="([^"]+)"/g)].map(x => x[1].replace(/_/g, ' '));
     if (em.length !== 3) continue;
-    const after = chunk.slice(chunk.indexOf('<div class="separator"></div>'));
+    const sep = chunk.indexOf('<div class="separator"></div>'), after = sep < 0 ? chunk : chunk.slice(sep);
     const stats = [...after.matchAll(/<div class="(?:implicitMod|explicitMod)">([\s\S]*?)<\/div>/g)].map(x => strip(x[1])).filter(Boolean);
     const name = strip(nm[2]), key = name + '|' + em.join(','), only = pos > onlyAt && (endAt < onlyAt || pos < endAt);
     if (seen.has(key)) { if (only) seen.get(key).only = true; continue; } // the instill-only list repeats some cards
@@ -27,8 +27,8 @@ function parse(s) {
 function build(page, stats) {
   const list = parse(page);
   const allowed = new Set((stats.find(g => g.id === 'enchant') || { entries: [] }).entries.filter(e => /^Allocates /.test(e.text)).map(e => e.text.slice(10).trim()));
-  const missing = list.filter(r => !allowed.has(r.name)).map(r => r.name), combos = new Set(list.map(r => r.em.join(',')));
-  if (list.length < 800 || combos.size !== list.length || missing.length > 5) throw new Error(`looks wrong: ${list.length} recipes, ${combos.size} combos, not on trade: ${missing.slice(0, 8).join(', ')}`);
+  const missing = list.filter(r => !allowed.has(r.name)).map(r => r.name), bare = list.filter(r => !r.stats.length).length, combos = new Set(list.map(r => r.em.join(',')));
+  if (list.length < 800 || combos.size !== list.length || missing.length > 5 || bare > 5) throw new Error(`looks wrong: ${list.length} recipes, ${bare} without stats, ${combos.size} combos, not on trade: ${missing.slice(0, 8).join(', ')}`);
   const E = [...new Set(list.flatMap(r => r.em))];
   const rows = list.sort((a, b) => a.name.localeCompare(b.name)).map(r => [r.name, r.em.map(e => E.indexOf(e)), r.stats, r.only ? 1 : 0, r.page]);
   return { emotions: E, rows, noRecipe: [...allowed].filter(n => !list.some(r => r.name === n)) };

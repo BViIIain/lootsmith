@@ -39,7 +39,8 @@ function cardWindow(from, url) {
 }
 function watchCards(win) {
   win.webContents.on('did-create-window', (w, { url }) => {
-    guard(w); cards.set(w, { id: decodeURIComponent(url.split(',')[4] || ''), from: win });
+    let id = url.split(',')[4] || ''; try { id = decodeURIComponent(id); } catch {} // a stray %
+    guard(w); cards.set(w, { id, from: win });
     const tell = () => { if (!quitting && !win.isDestroyed()) win.webContents.send('cards', cardsOf(win)); };
     w.once('ready-to-show', () => { w.showInactive(); if (win === overlay) keepOnTop(); tell(); }); w.on('closed', () => { cards.delete(w); tell(); });
   });
@@ -48,7 +49,9 @@ function watchCards(win) {
 // ---------- which window is in front (a small PowerShell helper kept running) ----------
 // Each question carries a number and the answer echoes it, so a late answer can never be mistaken for another.
 function startFg() {
-  const ps = `Add-Type @"
+  // UTF-8, or window titles arrive garbled where Windows uses another alphabet
+  const ps = `[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+Add-Type @"
 using System; using System.Runtime.InteropServices; using System.Text;
 public static class Fg { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n); }
@@ -56,7 +59,7 @@ public static class Fg { [DllImport("user32.dll")] public static extern IntPtr G
 while ($null -ne ($l = [Console]::In.ReadLine())) { $sb = New-Object System.Text.StringBuilder 256; [void][Fg]::GetWindowText([Fg]::GetForegroundWindow(), $sb, 256); [Console]::Out.WriteLine($l + [char]9 + $sb.ToString()); [Console]::Out.Flush() }`;
   const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting = new Map(); let buf = '', n = 0;
-  p.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1); const tab = line.indexOf('\t'); const w = waiting.get(line.slice(0, tab)); if (w) { waiting.delete(line.slice(0, tab)); w(line.slice(tab + 1)); } } });
+  p.stdout.setEncoding('utf8').on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1); const tab = line.indexOf('\t'); const w = waiting.get(line.slice(0, tab)); if (w) { waiting.delete(line.slice(0, tab)); w(line.slice(tab + 1)); } } });
   // the helper can die (Windows ends it, e.g. when the game closes): a write to it then fails, which must not crash the app
   p.stdin.on('error', () => {});
   // 'error' instead of 'exit' when it can't be started at all; watchGame then tries again
@@ -161,6 +164,7 @@ function onHookKey(e) {
   k.lastHookPress = at;
   if (repeat) return;
   setTimeout(() => {
+    if (!gameInFront && !(siteInFront && kind === 'price')) return; // you switched away meanwhile
     if (k.lastFire >= at - 50) return; // the registered key arrived: nothing to do
     plog('registered key did not arrive: registering it again');
     register(kind, accelerator(k.of())); k.lastFire = Date.now(); // if it still arrives late, it isn't a second press
@@ -175,9 +179,10 @@ async function priceCheck(how, kind = 'price') {
   if (busy) return; busy = true;
   const release = setTimeout(() => { busy = false; }, 3000); // never stay stuck if something hangs
   // Just switched from the game to the website? Then no keys may be pressed there. It answers in a few ms, and never holds up a check in game for long.
-  if (gameInFront && fg && SITE.test(await Promise.race([fg.title().catch(() => null), sleep(80)]) || '')) { gameInFront = false; siteInFront = true; if (kind !== 'price') { clearTimeout(release); busy = false; return; } }
+  let t = null;
+  if (gameInFront && fg && SITE.test(t = await Promise.race([fg.title().catch(() => null), sleep(80)]) || '')) { gameInFront = false; siteInFront = true; if (kind !== 'price') { clearTimeout(release); busy = false; return; } }
   if (siteInFront) { // which window is in front is only checked twice a second: ask again now, so a quick switch to the game never shows the website's item
-    const t = fg && await fg.title().catch(() => null);
+    t = t || fg && await fg.title().catch(() => null);
     if (t && isGame(t)) { siteInFront = false; gameInFront = true; }
     else { try { if (t && (SITE.test(t) || (overlayUp() && t === PANEL))) await siteCheck(); } catch (e) { plog('website price check failed: ' + e.message); } finally { clearTimeout(release); busy = false; } return; }
   }
@@ -312,7 +317,7 @@ function createWindows() {
   const tip = () => tray.setToolTip(server.say(`Lootsmith: hover an item in game and press ${keyName()}`));
   const menu = () => tray.setContextMenu(Menu.buildFromTemplate([{ label: server.say('Open Lootsmith'), click: showMain }, { type: 'separator' }, { label: server.say('Quit Lootsmith'), click: () => { quitting = true; app.quit(); } }]));
   tip(); menu(); server.onSettings(tip);
-  let langWas = server.settings().lang; server.onSettings(() => { const l = server.settings().lang; if (l === langWas) return; langWas = l; menu(); overlay.reload(); }); // the main window reloads itself
+  let langWas = server.settings().lang; server.onSettings(() => { const l = server.settings().lang; if (l === langWas) return; langWas = l; menu(); if (!overlay.isDestroyed()) { closeCards(overlay); overlay.reload(); } }); // the main window reloads itself
   tray.on('click', showMain);
   main.loadURL(server.APP_URL);
 
@@ -341,9 +346,9 @@ ipcMain.on('overlay:size', (e, cssHeight) => {
   const at = placeIn(area), y = at ? Math.max(area.y, Math.min(at.y, area.y + area.height - h)) : Math.max(area.y + 20, Math.min(b.y, area.y + area.height - 20 - h));
   if (Math.abs(h - b.height) > 2 || y !== b.y) overlay.setBounds({ ...b, y, height: h });
 });
-// "Copy whisper" in the price panel: only a trade whisper ("@Name Hi, I would like to buy…") can be put on the clipboard.
 ipcMain.handle('pickGame', async () => { const r = await dialog.showOpenDialog(main, { title: server.say('Your Path of Exile 2 folder'), properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
-ipcMain.on('copy', (e, text) => { if (typeof text === 'string' && /^@\S+ Hi, I would like to buy /.test(text)) clipboard.writeText(text); });
+// "Copy whisper" in the price panel: only one line that starts with "@Name " can be put on the clipboard. Trade messages come in several languages.
+ipcMain.handle('copy', async (e, text) => { const ok = typeof text === 'string' && text.length <= 500 && /^@\S+ \S.*$/.test(text); if (ok) await clipboard.writeText(text); return ok; });
 ipcMain.on('open', (e, url) => { if (typeof url === 'string' && SAFE_LINK.test(url)) shell.openExternal(url); });
 
 // ---------- updates ----------
@@ -356,7 +361,7 @@ const updateMode = () => { if (updater) updater.autoDownload = updater.autoInsta
 // Every change is sent to the main window: the light under Settings, and the "Updating…" screen at start.
 function setUpdate(s) { updateState = s; if (main && !main.isDestroyed()) main.webContents.send('update:changed', { ...s, current: app.getVersion() }); }
 function startUpdates() {
-  if (!app.isPackaged) return; // a development copy doesn't update itself
+  if (!app.isPackaged) { updateState = { status: 'dev' }; return; } // a development copy doesn't update itself
   updater = require('electron-updater').autoUpdater;
   updateMode();
   updater.on('checking-for-update', () => { if (updateState.status !== 'ready' && !updateState.startup) setUpdate({ status: 'checking' }); });
@@ -380,10 +385,10 @@ function startUpdates() {
 }
 let asking = false;
 async function askToRestart() {
-  if (asking || updateState.status !== 'ready') return;
+  if (asking || quitting || updateState.status !== 'ready') return;
   if (gameInFront) return setTimeout(askToRestart, 30 * 1000); // not mid-game
   asking = true;
-  const { response } = await dialog.showMessageBox(main && main.isVisible() ? main : null, { type: 'info', title: server.say('Lootsmith update'),
+  const { response } = await dialog.showMessageBox(main && !main.isDestroyed() && main.isVisible() ? main : null, { type: 'info', title: server.say('Lootsmith update'),
     message: server.say(`Lootsmith ${updateState.version} is ready to install`), detail: server.say('Restart now to update, or choose Later and it installs the next time Lootsmith closes.'),
     buttons: [server.say('Restart now'), server.say('Later')], defaultId: 0, cancelId: 1 });
   asking = false;
@@ -421,7 +426,7 @@ app.whenReady().then(async () => {
   createWindows();
   startUpdates(); server.onSettings(updateMode);
   if (startHook()) { fg = startFg(); watchTimer = setInterval(watchGame, 500); server.onSettings(() => syncHotkey()); }
-  if (process.env.LOOTSMITH_SELFTEST) selfTest(); // shortcut: developer check only, see test notes in README
+  if (process.env.LOOTSMITH_SELFTEST) selfTest(); // shortcut: developer check only, needs LOOTSMITH_TEST_PROFILE too
 });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); try { hook && hook.stop(); } catch {} fg && fg.kill(); });
 

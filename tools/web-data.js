@@ -13,8 +13,8 @@ async function run(out) {
   const kept = process.env.WEB_DATA_DIR, work = kept || fs.mkdtempSync(path.join(os.tmpdir(), 'lootsmith-web-'));
   fs.mkdirSync(path.join(work, 'dir'), { recursive: true });
   process.env.LOOTSMITH_DATA = path.join(work, 'market'); // its own download cache, set before update-prices.js loads
-  const prices = path.join(work, 'market', 'prices'); fs.mkdirSync(prices, { recursive: true });
-  await require('./market-prices.js').collect(prices).catch(e => console.log('  Market prices: kept old (' + e.message + ')'));
+  const prices = path.join(work, 'market', 'prices'), market = require('./market-prices.js');
+  await market.collect(prices).catch(e => console.log('  Market prices: kept old (' + e.message + ')')); market.checkReady(prices);
   const started = Date.now(), srv = spawn(process.execPath, [path.join(ROOT, 'server.js'), '--no-open'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'],
     // its own temp folder too: the server writes its key there, and would replace the one of a Lootsmith running on this PC
     env: { ...process.env, TEMP: work, TMP: work, TMPDIR: work, LOOTSMITH_PORT: String(PORT), LOOTSMITH_DATA: work, LOOTSMITH_PRICES: prices, LOOTSMITH_DIR: path.join(work, 'dir') } });
@@ -26,9 +26,8 @@ async function run(out) {
     for (let i = 0; i < 60 && !page && srv.exitCode === null; i++) { await new Promise(r => setTimeout(r, 500)); page = await fetch(base + '/').then(r => r.text()).catch(() => null); }
     if (!page || srv.exitCode !== null) throw new Error('server did not start');
     const token = /lootsmith-token" content="([^"]+)"/.exec(page)[1], h = { 'x-lootsmith-token': token };
-    const r = await fetch(base + '/api/refresh', { method: 'POST', headers: h });
-    if (!r.ok) throw new Error('refresh failed: ' + r.status);
-    // the answer is OK even when nothing could be downloaded, or after 3 minutes with the download still going
+    await fetch(base + '/api/refresh', { method: 'POST', headers: h });
+    // its answer doesn't decide: it is an error when only the prices stayed old (a league too new to have any), and OK after 3 minutes with the download still going
     let s; const status = async () => { const x = await fetch(base + '/api/status', { headers: h }); if (!x.ok) throw new Error('status: ' + x.status); return x.json(); };
     while ((s = await status()).refreshing && Date.now() - started < 8 * 60000) await new Promise(ok => setTimeout(ok, 3000));
     if (s.refreshing || !(new Date(s.checked) >= started)) throw new Error('no fresh data (last checked ' + s.checked + ')');

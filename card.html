@@ -18,8 +18,10 @@
 <script src="pc-ui.js"></script>
 <script>
   // One listed item's card in its own window. The panel that opened it has it ready.
-  document.body.insertAdjacentHTML('afterbegin', opener.PC.cardHtml(decodeURIComponent(location.hash.split(',')[4])));
-  document.querySelector('[data-unpin]').onclick = () => close();
+  // It gives each card once: a window opened again, or without its panel, has nothing to show and closes.
+  let html = ''; try { html = opener.PC.cardHtml(decodeURIComponent(location.hash.split(',')[4])); } catch {}
+  document.body.insertAdjacentHTML('afterbegin', html);
+  const x = document.querySelector('[data-unpin]'); if (x) x.onclick = () => close(); else close();
 </script>
 </body>
 </html>

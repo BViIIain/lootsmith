@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'web-dist'), APP = path.join(OUT, 'app');
 // The app page and what it loads. test.js checks every <script src> in index.html is here or made by web-data.js.
-const APP_FILES = ['lang.js', 'lang/ru.js', 'lang/ru-game.js', 'lang/es.js', 'lang/es-game.js', 'core.js', 'craft.js', 'boss-data.js', 'map-data.js', 'pc-ui.js', 'help.js', 'help/filter.jpg', 'help/looks.jpg', 'help/market.jpg', 'help/guides.jpg', 'help/pricecheck.jpg', 'help/gearcheck.jpg', 'help/mygear.jpg', 'help/waystone.jpg', 'help/sim.jpg', 'help/guideme.jpg', 'help/chances.jpg'];
+const APP_FILES = ['lang.js', 'lang/ru.js', 'lang/ru-game.js', 'lang/es.js', 'lang/es-game.js', 'core.js', 'craft.js', 'boss-data.js', 'map-data.js', 'bases-data.js', 'pc-ui.js', 'help.js', 'help/filter.jpg', 'help/looks.jpg', 'help/market.jpg', 'help/guides.jpg', 'help/pricecheck.jpg', 'help/gearcheck.jpg', 'help/mygear.jpg', 'help/waystone.jpg', 'help/sim.jpg', 'help/guideme.jpg', 'help/chances.jpg'];
 
 const RELEASES = 'BViIIain/lootsmith-releases', EXE_MARK = `href="https://github.com/${RELEASES}/releases/latest" data-exe`;
 // The newest installer's direct link. Its name has the version in it, so it is looked up on every build (hourly).
@@ -17,7 +17,7 @@ async function latestExe() {
 }
 
 // The other languages: the page's head looks up your choice and only then loads the words. ?lang=ru in a link picks it for whoever opens it.
-const langTag = files => `<script>{ let l; try { const q = /[?&]lang=(en|ru|es)\\b/.exec(location.search); if (q) localStorage.setItem('lootsmith.lang', q[1]); l = localStorage.getItem('lootsmith.lang'); } catch {} if (l === 'ru' || l === 'es') document.write('${files.map(f => `<script src="${f}"><\\/script>`).join('')}<script>Lang.start("LL")<\\/script>'.replaceAll('LL', l)); }</script>`;
+const langTag = files => `<script>{ let l; try { const q = /[?&]lang=(en|ru|es)\\b/.exec(location.search); if (q) { l = q[1]; localStorage.setItem('lootsmith.lang', l); } else l = localStorage.getItem('lootsmith.lang'); } catch {} if (l === 'ru' || l === 'es') document.write('${files.map(f => `<script src="${f}"><\\/script>`).join('')}<script>Lang.start("LL")<\\/script>'.replaceAll('LL', l)); }</script>`;
 // The front pages need few words, so they get their own small file instead of the app's 6 MB
 function siteWords(pages, l) {
   const { LANG_GAME: g } = require(`../lang/${l}-game.js`), { LANG_UI: u } = require(`../lang/${l}.js`);
@@ -46,11 +46,12 @@ function build() {
   fs.copyFileSync(path.join(ROOT, 'LICENSE'), path.join(OUT, 'LICENSE.txt'));
   fs.writeFileSync(path.join(OUT, '.nojekyll'), ''); // GitHub Pages: serve files as they are
 }
-module.exports = { APP_FILES, EXE_MARK };
+const direct = (html, url) => html.split(EXE_MARK).join(`href="${url}" data-exe`); // data-exe stays: the page scrolls to the install steps when one is clicked
+module.exports = { APP_FILES, EXE_MARK, direct, langTag };
 if (require.main === module) {
   build(); console.log('built', OUT);
   latestExe().then(url => {
-    const f = path.join(OUT, 'index.html'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split(EXE_MARK).join(`href="${url}"`)); console.log('download buttons ->', url);
+    const f = path.join(OUT, 'index.html'); fs.writeFileSync(f, direct(fs.readFileSync(f, 'utf8'), url)); console.log('download buttons ->', url);
   }, e => console.log('download buttons keep the release page:', e.message)).then(() => {
   if (!process.argv.includes('--no-data')) {
     const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'web-data.js'), APP], { stdio: 'inherit' });

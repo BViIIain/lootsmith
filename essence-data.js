@@ -1,7 +1,7 @@
 // What each essence adds, per kind of gear, for the Crafting guide. From poe2db's Essence page, refreshed like the anoint
 // recipes (update-prices.js). Every result is checked against the game's own item names, so a changed page never replaces a good copy.
 const PAGE = 'https://poe2db.tw/us/Essence';
-const strip = h => h.replace(/<[^>]+>/g, '').replace(/—/g, '–').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const strip = h => h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/—/g, '–').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 
 // -> [[essence name, what it does, [[gear, effect], ...]], ...]
 function parse(s) {

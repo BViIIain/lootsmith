@@ -54,8 +54,8 @@
 <script>
   const TOKEN = document.querySelector('meta[name="lootsmith-token"]')?.content;
   const get = p => fetch('/api/' + p, { headers: { 'x-lootsmith-token': TOKEN } }).then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; });
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const hm = s => { if (s > 0 && s < 60) return '<1m'; s = Math.round(s / 60); return s < 60 ? s + 'm' : Math.floor(s / 60) + 'h ' + String(s % 60).padStart(2, '0') + 'm'; };
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const hm = s => { s = Math.max(0, s); /* the PC's clock may have been set back */ if (s > 0 && s < 60) return '<1m'; s = Math.round(s / 60); return s < 60 ? s + 'm' : Math.floor(s / 60) + 'h ' + String(s % 60).padStart(2, '0') + 'm'; };
   const big = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
   const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const COLS = { Campaign: 'var(--c1)', Maps: 'var(--c3)', 'Hideout & towns': 'var(--c2)', 'League & special areas': 'var(--c4)' };
@@ -71,21 +71,19 @@
       <path d="${d}V74H0Z" fill="${color}" opacity=".13"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
       <circle cx="${X(last[0]).toFixed(1)}" cy="${Y(last[1]).toFixed(1)}" r="3.5" fill="${color}" stroke="#141217" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
   }
-  let tipTimer, awayTimer, hotkey = 'Ctrl + D';
+  let hotkey = 'Ctrl + D';
   function showTip(el) {
     const tips = window.LS_TIPS || [];
     if (!tips.length) return;
     let i = Math.floor(Math.random() * tips.length);
     const put = () => { const [k, t] = tips[i % tips.length]; el.innerHTML = `<div class="k">Did you know?<span>${esc(k)}</span></div><p>${esc(t.replace('{key}', hotkey))}</p>`; i++; };
-    put(); clearInterval(tipTimer);
-    tipTimer = setInterval(() => { const p = el.querySelector('p'); if (p) p.style.opacity = 0; setTimeout(put, 400); }, 15000);
+    put();
+    setInterval(() => { const p = el.querySelector('p'); if (p) p.style.opacity = 0; setTimeout(put, 400); }, 15000);
   }
-  // app.js calls this when the panel closes, so nothing keeps running in the hidden window
-  window.lsAfkStop = () => { clearInterval(tipTimer); clearInterval(awayTimer); };
+  // app.js calls lsAfk once and destroys the window when you're back, so nothing has to be stopped here
   const awayText = since => since ? `Since ${clock(since)}, ${hm(Date.now() / 1000 - since)} ago` : 'Taking a break';
   window.lsAfk = async () => {
     const panel = document.getElementById('panel');
-    window.lsAfkStop();
     try {
       const [r, s] = await Promise.all([get('journal'), get('settings').catch(() => null)]);
       if (s?.hotkey) { const h = s.hotkey; hotkey = [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join(' + '); }
@@ -115,7 +113,7 @@
         <div class="tip" id="tip"></div>
         <div class="foot">Move the mouse or press any key to close · turn this off in Lootsmith’s Settings</div>`;
       showTip(document.getElementById('tip'));
-      awayTimer = setInterval(() => { panel.querySelector('.away').textContent = awayText(r.afkSince); }, 15000);
+      setInterval(() => { panel.querySelector('.away').textContent = awayText(r.afkSince); }, 15000);
     } catch (e) { panel.innerHTML = '<div class="tip" id="tip"></div>'; showTip(document.getElementById('tip')); }
   };
 </script>

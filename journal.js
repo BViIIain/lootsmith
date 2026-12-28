@@ -32,7 +32,7 @@ function createJournal() {
 
   const close = t => { if (visit) { visit.t1 = t; visit = null; } };
   const endSession = () => { if (!session) return; close(lastT); if (afkStart) { afk.push([afkStart, lastT]); afkStart = null; } session.end = lastT; session = null; };
-  const setChar = (name, t) => {
+  const setChar = name => {
     char = name;
     for (let i = visits.length - 1; i >= 0 && visits[i].session === session && !visits[i].char; i--) visits[i].char = name; // earlier visits this session
     if (session) session.char = name; // who you played last in it
@@ -62,15 +62,16 @@ function createJournal() {
     } else if ((m = s.match(LEVEL_UP))) {
       if (others.has(m[1])) return;
       m[1] = keep(m[1]); m[2] = keep(m[2]);
-      setChar(m[1], t);
+      setChar(m[1]);
       const c = chars[m[1]] = chars[m[1]] || { name: m[1], first: t };
       Object.assign(c, { cls: heroClass(m), level: +m[3], last: t, up: t });
       levels.push({ t, name: m[1], level: +m[3], visit });
     } else if ((m = s.match(/^: (\S+) (?:has been slain|был повержен|ha muerto)\.$/))) {
+      if (others.has(m[1])) return;
       m[1] = keep(m[1]);
       // Another player's death in your party doesn't count. Before your name is known this session it could be either:
       // it's kept, and summary() counts it once that name turns out to be one of your characters.
-      if (chars[m[1]] && m[1] !== char) setChar(m[1], t); // one of yours: you switched to it since
+      if (chars[m[1]] && m[1] !== char) setChar(m[1]); // one of yours: you switched to it since
       if (!char) session.slain.push(m[1]);
       if (!char || m[1] === char) {
         deaths.push({ t, name: m[1], visit });
@@ -79,6 +80,7 @@ function createJournal() {
     } else if (/^: (AFK mode is now ON|Режим .отошёл. включён|El modo Ausente está habilitado)/.test(s)) { if (!afkStart) afkStart = t; }
     else if (/^: (AFK mode is now OFF|Режим .отошёл. выключен|El modo Ausente está deshabilitado)/.test(s)) { if (afkStart) { afk.push([afkStart, t]); afkStart = null; } }
     else if (/^: (Trade accepted|Сделка совершена|Intercambio aceptado)/.test(s)) { session.trades++; if (visit) visit.trades++; }
+    // shortcut: English only, the game's Russian and Spanish wording isn't known yet. The next line isn't a message to you, so it is English in every language
     else if ((m = s.match(/^: (\d+) Items? identified/))) { session.identified += +m[1]; if (visit) visit.identified += +m[1]; }
     else if (s.startsWith('Successfully allocated passive skill')) { session.passives++; if (visit) visit.passives++; }
   }
@@ -105,8 +107,9 @@ function createJournal() {
     const played = v => v.char || guess.get(v.session);
     const names = characters();
     const who = (name && chars[name]) || names[0] && chars[names[0].name] || null;
+    const isMine = x => who ? x.name === who.name : !others.has(x.name); // a death or level that is yours. Someone may join after the log named them
     const mine = visits.filter(v => !who || played(v) === who.name);
-    const diedIn = new Map(); for (const d of deaths) if (!who || d.name === who.name) diedIn.set(d.visit, (diedIn.get(d.visit) || 0) + 1);
+    const diedIn = new Map(); for (const d of deaths) if (isMine(d)) diedIn.set(d.visit, (diedIn.get(d.visit) || 0) + 1);
     const dur = v => active(v.t0, v.t1 ?? (v === visit ? now : v.t0));
     const total = mine.reduce((n, v) => n + dur(v), 0);
     const idle = v => Math.max(0, (v.t1 ?? (v === visit ? now : v.t0)) - v.t0 - dur(v)); // AFK time inside a visit
@@ -129,14 +132,14 @@ function createJournal() {
     const mapTime = runs.reduce((n, r) => n + r.time, 0);
 
     // Time spent on each level (active play time between level-ups).
-    const lv = levels.filter(l => !who || l.name === who.name), perLevel = [];
+    const lv = levels.filter(isMine), perLevel = [];
     for (let i = 1; i < lv.length; i++) if (lv[i].level === lv[i - 1].level + 1) perLevel.push({ level: lv[i].level, time: mine.filter(v => v.t0 < lv[i].t && (v.t1 ?? now) > lv[i - 1].t).reduce((n, v) => n + Math.max(0, active(Math.max(v.t0, lv[i - 1].t), Math.min(v.t1 ?? now, lv[i].t))), 0) });
 
     const sess = sessions.map(s => {
       const vs = mine.filter(v => v.session === s);
       return { start: s.start, end: s === session ? now : s.end, time: vs.reduce((n, v) => n + dur(v), 0), afk: vs.reduce((n, v) => n + idle(v), 0), ...Object.fromEntries(['trades', 'identified', 'passives'].map(k => [k, vs.reduce((n, v) => n + v[k], 0)])),
-        deaths: deaths.filter(d => (!who || d.name === who.name) && d.t >= s.start && d.t <= (s === session ? now : s.end)).length,
-        levels: levels.filter(l => (!who || l.name === who.name) && l.t >= s.start && l.t <= (s === session ? now : s.end)).length,
+        deaths: deaths.filter(d => isMine(d) && d.t >= s.start && d.t <= (s === session ? now : s.end)).length,
+        levels: levels.filter(l => isMine(l) && l.t >= s.start && l.t <= (s === session ? now : s.end)).length,
         maps: runs.filter(r => r.at >= s.start && r.at <= (s === session ? now : s.end)).length };
     }).filter(s => s.time > 0);
 
@@ -154,7 +157,7 @@ function createJournal() {
     }
     const last = mine[mine.length - 1];
     const sum = k => mine.reduce((n, v) => n + v[k], 0);
-    const myDeaths = deaths.filter(d => !who || d.name === who.name);
+    const myDeaths = deaths.filter(isMine);
     // Campaign: which acts and interludes this character has entered, in game order.
     const seen = new Set(mine.filter(v => v.kind === 'campaign').map(v => actOf(v.id)));
     // Path of Exile 2 1.0 replaced the three Interludes with Acts 5 and 6. Interludes still show for a character that
@@ -164,7 +167,7 @@ function createJournal() {
     const areaBy = new Map(), key = v => [v.kind, v.kind === 'campaign' ? actOf(v.id) : '', area(v)].join('|'), spot = v => { const k = key(v); let a = areaBy.get(k); if (!a) areaBy.set(k, a = { id: v.id, name: area(v), kind: v.kind, act: v.kind === 'campaign' ? actOf(v.id) : null, low: v.level, high: v.level, visits: 0, time: 0, best: null, levels: 0, deaths: [], last: 0 }); return a; };
     for (const v of mine) if (v.kind !== 'town' && v.kind !== 'hideout') { const a = spot(v); a.low = Math.min(a.low, v.level); a.high = Math.max(a.high, v.level); a.time += dur(v); a.last = v.t0; if (v.kind !== 'map') a.visits++; }
     for (const r of runs) { const a = areaBy.get('map||' + r.name); if (a) { a.visits++; if (r.time > 60) a.best = Math.min(a.best ?? Infinity, r.time); } }
-    for (const d of deaths) if (d.visit && (!who || d.name === who.name)) areaBy.get(key(d.visit))?.deaths.push(d.t);
+    for (const d of deaths) if (d.visit && isMine(d)) areaBy.get(key(d.visit))?.deaths.push(d.t);
     for (const l of lv) if (l.visit) { const a = areaBy.get(key(l.visit)); if (a) a.levels++; }
     const recentLv = perLevel.slice(-10);
     // Play time per day for the last 14 days (local dates).
@@ -176,7 +179,7 @@ function createJournal() {
       characters: names,
       character: who && { name: who.name, cls: who.cls, level: who.level, first: who.first, last: who.last, up: who.up },
       now: last && { area: last.name && last.name !== '(null)' ? last.name : last.kind === 'map' ? prettyMap(last.id) : last.id, areaLevel: last.level, kind: last.kind, since: last.t0 },
-      played: total, afk: afkTotal, afkSince: afkStart && session && (!who || (char || guess.get(session)) === who.name) ? afkStart : null, deaths: deaths.filter(d => !who || d.name === who.name).length,
+      played: total, afk: afkTotal, afkSince: afkStart && session && (!who || (char || guess.get(session)) === who.name) ? afkStart : null, deaths: deaths.filter(isMine).length,
       places: Object.entries(by).map(([place, time]) => ({ place, time })).filter(p => p.time > 0).sort((a, b) => b.time - a.time),
       maps: { count: runs.length, time: mapTime, avg: runs.length ? mapTime / runs.length : 0, perHour: mapTime ? runs.length / (mapTime / 3600) : 0, recent: runs.slice(-15).reverse() },
       perLevel: perLevel.slice(-30),
@@ -191,7 +194,7 @@ function createJournal() {
       sessions: sess.slice(-12).reverse(),
     };
   }
-  return { feed, summary, characters, end: endSession };
+  return { feed, summary, characters };
 }
 // "2026/12/12 13:46:46 ..." -> seconds (local time)
 function time(l) {

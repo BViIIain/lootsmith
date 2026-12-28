@@ -53,7 +53,7 @@ async function make(code) {
 
   // The trade site's modifiers first: where one wording here stands for several English ones, the reader then picks the one that can be searched.
   { const at = async s => (await get(s + '/api/trade2/data/stats')).result.flatMap(g => g.entries), e = await at('https://www.pathofexile.com'), r = new Map((await at(site)).map(x => [x.id, x.text]));
-    const num = s => { let i = 0; return plain(s).replace(/#/g, () => `{${i++}}`); }, alloc = plain(r.get(e.find(x => /^Allocates #?$/.test(x.text))?.id) || '');
+    const num = s => { let i = 0; return plain(s).replace(/#/g, () => `{${i++}}`); };
     for (const x of e) { const f = r.get(x.id); if (!f) continue; const a = num(x.text).split('\n'), b = num(f).split('\n'); pair(a.join('\n'), b.join('\n')); if (a.length > 1 && a.length === b.length) a.forEach((l, i) => pair(l, b[i]));
       const n = /^Allocates ([^#]+)$/.exec(x.text), m = n && /^\S+ (.+)$/.exec(plain(f)); if (m) name(n[1], m[1]); } }
   // Modifiers: each wording ("increased", "reduced") is paired by the values it is used for, since the two lists can differ in length.

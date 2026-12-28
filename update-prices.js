@@ -40,7 +40,7 @@ async function get(url, json = true) {
   if (res.status === 304 && hit) text = hit.body;
   else if (res.ok) { text = await res.text(); const etag = res.headers.get('etag'); if (etag) c[url] = { etag, body: text }; else delete c[url]; }
   else throw new Error(`${res.status} for ${url}`);
-  return json ? JSON.parse(text) : text;
+  try { return json ? JSON.parse(text) : text; } catch (e) { delete c[url]; throw e; } // a broken answer is never kept
 }
 
 const plainText = t => t ? t.replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1').trim() : ''; // "[Tag|Text]" and "[Text]" game markup -> Text
@@ -57,6 +57,7 @@ async function marketPrices(league, log) {
   if (!league || !ids.includes(league)) { if (league) log(`${league} has ended: using ${ids[0]}.`); league = ids[0]; }
   const p = await published(leagueFile(league));
   if (p.league !== league || !(p.categories || []).length || !Array.isArray(p.uniques)) throw new Error('price file for ' + league + ' looks wrong');
+  for (const u of Object.keys(loadCache())) if (u.startsWith(PRICES) && ![leagueFile(league), 'leagues.json'].includes(u.slice(PRICES.length))) delete httpCache[u]; // leagues that ended, or you left
   log(`  Market prices: ${p.categories.reduce((n, c) => n + c.items.length, 0)} items, ${p.uniques.length} uniques, from ${p.marketAt}`);
   return p;
 }
@@ -127,7 +128,7 @@ async function wikiText(info) {
   const u = info.__uniques = {}, baseId = {};
   await wikiRows('items.name,items.implicit_stat_text,items.explicit_stat_text,items.flavour_text,items.required_level,items.required_strength,items.required_dexterity,items.required_intelligence,items.is_drop_restricted,items.drop_enabled,items.is_in_game,items.removal_version,items.base_item,items.base_item_id,items.drop_level', 'items.rarity="Unique"', t => {
     const name = wikiPlain(t.name); if (!name || u[name]) return;
-    const req = [['Level', t['required level']], ['Str', t['required strength']], ['Dex', t['required dexterity']], ['Int', t['required intelligence']]].filter(([, v]) => +v > (v === t['required level'] ? 1 : 0)).map(([k, v]) => k + ': ' + v);
+    const req = [['Level', t['required level']], ['Str', t['required strength']], ['Dex', t['required dexterity']], ['Int', t['required intelligence']]].filter(([k, v]) => +v > (k === 'Level' ? 1 : 0)).map(([k, v]) => k + ': ' + v);
     u[name] = { imp: lines(t['implicit stat text']), mods: lines(t['explicit stat text']), flavour: wikiPlain(t['flavour text']) || null, req: req.length ? req : null };
     if (t['is drop restricted'] === '1') u[name].nr = 1; // only from a set boss, vendor or recipe: an Orb of Chance can't make it
     // The Orb of Chance guide: a unique an Orb of Chance can make from a white copy of its base (drops normally, still in the game),
@@ -481,13 +482,13 @@ async function refresh(league, log = console.log, gameTime = 0) {
   let mod = null; try { mod = (await fetch(REPOE_URL + 'base_items.json', { method: 'HEAD', signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'Lootsmith/1.0 (loot filter and price check tool)' } })).headers.get('last-modified'); } catch {}
   if (mod && artMod && mod !== artMod) log('  The game\'s item list changed (a patch?): downloading it again.');
   if (!art || !uniquesAll || Date.now() - artAt > 24 * 3600 * 1000 || !fs.existsSync(IDS_FILE) || infoStale() || (mod && mod !== artMod)) {
-    try { art = await baseArt(); artAt = Date.now(); artMod = mod; log(`  Item art: ${Object.keys(art).length} bases`); } catch (e) { log('Item art: kept old (' + e.message + ')'); }
+    try { art = await baseArt(); artAt = Date.now(); artMod = mod || artMod; log(`  Item art: ${Object.keys(art).length} bases`); } catch (e) { log('Item art: kept old (' + e.message + ')'); }
     try { log(`  Item details: ${await itemInfo(log)} bases`); } catch (e) { log('Item details: kept old (' + e.message + ')'); }
     try { uniquesAll = await uniqueList(); log(`  Unique list: ${uniquesAll.length} uniques`); } catch (e) { log('Unique list: kept old (' + e.message + ')'); }
   }
   const db = { ...old, ...(prices || {}), gear: gear || old.gear, art, artAt, artMod, uniqueList: uniquesAll, checked: new Date().toISOString() };
   let fresh = !!prices;
-  try { const ids = JSON.parse(fs.readFileSync(IDS_FILE, 'utf8')); await exchange.update(db.league, ids, log); fresh = true; log('  ' + useExchange(db, !!prices)); }
+  try { const ids = JSON.parse(fs.readFileSync(IDS_FILE, 'utf8')); if ((await exchange.update(db.league, ids, log)).added) fresh = true; log('  ' + useExchange(db, !!prices)); }
   catch (e) { log('Exchange prices: kept market prices (' + e.message + ')'); }
   if (fresh) db.updated = db.checked; // else the prices are still the old ones, and say so
   let names = []; try { names = Object.values(JSON.parse(fs.readFileSync(IDS_FILE, 'utf8'))); } catch {} // every item name the game knows
@@ -506,7 +507,7 @@ async function refresh(league, log = console.log, gameTime = 0) {
 }
 
 // Leagues with market data, current one first.
-async function leagueList() { return (await published('leagues.json')).leagues; }
+async function leagueList() { const { leagues } = await published('leagues.json'); if (!Array.isArray(leagues) || !leagues.length) throw new Error('no leagues'); return leagues; }
 
-module.exports = { get, saveCache, plainText, marketPrices, leagueFile, keepFailed, markNoChance, addVersion, keywords, liveNames, lastChange, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, infoStale, leagueList, useExchange, refresh, parseNeverSink, readOld, dataFile, readHistory, recordHistory };
+module.exports = { get, saveCache, plainText, marketPrices, published, leagueList, leagueFile, keepFailed, markNoChance, addVersion, keywords, liveNames, lastChange, NAMES_FILE, ANOINTS_FILE, ESSENCES_FILE, gearBlocks, INFO_FILE, infoStale, useExchange, refresh, parseNeverSink, readOld, dataFile, readHistory, recordHistory };
 if (require.main === module) refresh(process.argv[2]).catch(e => console.log('Could not update, keeping the old data: ' + e.message));
