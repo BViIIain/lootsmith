@@ -11,9 +11,9 @@
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; background:transparent; overflow:hidden; }
   body { font:14.5px/1.4 var(--text); color:var(--bone); accent-color:var(--gold); }
-  body { padding:6px; }
+  body { padding:6px; display:flex; gap:6px; } body.left { flex-direction:row-reverse; }
   /* the app's warm brown: ember light from the left, a touch of blue from the right, one thin gold edge against the game */
-  .panel { height:100%; display:flex; flex-direction:column; overflow:hidden; border:1px solid #c9a86a80; border-radius:14px; box-shadow:0 2px 6px #000a;
+  .panel { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; overflow:hidden; border:1px solid #c9a86a80; border-radius:14px; box-shadow:0 2px 6px #000a;
     background:radial-gradient(90% 190px at 0% 0%, #c4532c40, transparent 75%), radial-gradient(135% 300px at 100% 0%, #2f6d7f8c, #2e617047 45%, transparent 88%), #131114f7; }
   .top { display:flex; align-items:center; gap:9px; padding:7px 9px 6px 13px; -webkit-app-region:drag; }
   .top img { flex:none; }
@@ -22,6 +22,11 @@
   .top button[aria-pressed=true] { color:#17110b; background:#e3bd79; }
   .top svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; }
   .panel { position:relative; }
+  /* the corners of the wide window: drag one to make it smaller or bigger. Never fully see-through, or Windows gives the mouse to the game */
+  .grip { display:none; position:fixed; z-index:9; width:14px; height:14px; background:#00000005; touch-action:none; -webkit-app-region:no-drag; } body.wide .grip { display:block; }
+  .grip[data-c=nw] { left:0; top:0; cursor:nwse-resize; } .grip[data-c=ne] { right:0; top:0; cursor:nesw-resize; } .grip[data-c=sw] { left:0; bottom:0; cursor:nesw-resize; }
+  .grip[data-c=se] { right:0; bottom:0; width:24px; height:24px; cursor:nwse-resize; } .grip svg { position:absolute; right:9px; bottom:9px; width:11px; height:11px; stroke:var(--gold); stroke-width:1.6; stroke-linecap:round; opacity:.7; pointer-events:none; } .grip:hover svg { opacity:1; }
+  #side { flex:none; width:350px; } #sideOut { flex:1; overflow:auto; padding:3px 11px 10px; } .top :is(#beside, #toGear) { width:auto; padding:0 11px; font:600 13px var(--text); white-space:nowrap; } :lang(ru) .top b { font-size:15.5px; } :lang(ru) .top #toGear { padding:0 7px; font-size:12px; }
   /* saved items: a list that slides in at the side; the strip left of it goes back */
   #shade { position:absolute; inset:41px 0 0; background:#0009; } #shade[hidden] { display:none; }
   #saved { position:absolute; inset:0 0 0 auto; width:330px; display:flex; flex-direction:column; background:#1b1b20; border-left:1px solid #ffffff1f; animation:in .16s ease-out; } @keyframes in { from { transform:translateX(30px); opacity:0; } } @media (prefers-reduced-motion:reduce) { #saved { animation:none; } }
@@ -33,28 +38,34 @@
   #out { flex:1; overflow:auto; padding:3px 11px 8px; }
   .foot.cards { display:flex; align-items:center; justify-content:center; gap:10px; color:var(--bone); } .foot button { margin:-4px 0; padding:2px 12px; color:#17110b; background:#e3bd79; font-weight:700; } .foot button:hover { color:#17110b; background:#f1d198; }
   .top button.auto[aria-pressed=true] { color:var(--gold-hi); background:#e3bd7933; box-shadow:inset 0 0 0 1px #e3bd7966; }
-  .foot { padding:5px 14px 7px; color:#9a8d7c; font-size:11.5px; white-space:nowrap; text-align:center; }
+  .foot { padding:5px 14px 7px; color:#9a8d7c; font-size:11.5px; text-wrap:balance; text-align:center; }
   button { font:inherit; color:var(--bone); background:#ffffff14; border:1px solid transparent; border-radius:9px; padding:5px 12px; cursor:pointer; }
   button:hover { color:#fff3dc; background:#ffffff26; }
+  [hidden] { display:none !important; }
   :focus-visible { outline:2px solid #7fe0f4; outline-offset:2px; }
   ::-webkit-scrollbar { width:8px; } ::-webkit-scrollbar-thumb { background:#ffffff26; border-radius:8px; }
 </style>
 </head>
 <body>
 <div class="panel">
-  <div class="top"><img src="icon.svg" width="22" height="22" alt=""><b id="title">Lootsmith price check</b><button id="list" title="Saved items" aria-label="Saved items" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M8 1.8l1.9 4 4.3.5-3.2 3 .9 4.3L8 11.4l-3.9 2.2.9-4.3-3.2-3 4.3-.5z"/></svg></button><button id="pin" title="Keep it open: clicks and Esc no longer close it" aria-label="Keep it open" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M5.5 1.8h5M6.3 1.8v4.7L4 9.3h8L9.700 6.500V1.800M8 9.300v5"/></svg></button><button id="close" title="Close (Esc)" aria-label="Close">✕</button></div>
+  <div class="top"><img src="icon.svg" width="22" height="22" alt=""><b id="title">Lootsmith price check</b><button id="beside" title="Show what you wear beside this" aria-pressed="false" hidden>My gear</button><button id="toGear" title="Open the gear check beside this" hidden>Gear check</button><button id="list" title="Saved items" aria-label="Saved items" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M8 1.8l1.9 4 4.3.5-3.2 3 .9 4.3L8 11.4l-3.9 2.2.9-4.3-3.2-3 4.3-.5z"/></svg></button><button id="pin" title="Keep it open: clicks and Esc no longer close it" aria-label="Keep it open" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M5.5 1.8h5M6.3 1.8v4.7L4 9.3h8L9.700 6.500V1.800M8 9.300v5"/></svg></button><button id="close" title="Close (Esc)" aria-label="Close">✕</button></div>
   <div id="out"><p style="color:var(--ash)">Hover an item in Path of Exile 2 and press <span id="hk">Ctrl + D</span> for its price, <span id="hkGear">Ctrl + G</span> for the gear check, or <span id="hkMine">Ctrl + M</span> for My gear.</p></div>
   <div id="shade" hidden><aside id="saved" aria-label="Saved items"></aside></div>
   <div class="foot" id="foot">Click a line to switch it on or off · scroll or type in a box · Esc closes</div>
 </div>
+<div class="panel" id="side" hidden><div class="top"><b>My gear</b><button id="sideOff" title="Close My gear" aria-label="Close My gear">✕</button></div><div id="sideOut"></div></div>
+<div class="grip" data-c="nw" title="Drag to change the size"></div><div class="grip" data-c="ne" title="Drag to change the size"></div><div class="grip" data-c="sw" title="Drag to change the size"></div><div class="grip" data-c="se" title="Drag to change the size"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M10 1L1 10M10 6L6 10"/></svg></div>
+<script src="stash.js"></script>
+<script src="temple.js"></script>
 <script src="pc-ui.js"></script>
+<script src="ingame.js"></script>
 <script>
   const TOKEN = document.querySelector('meta[name="lootsmith-token"]')?.content;
   // Today's rates, asked for again at every check: Lootsmith can stay open in the tray for days.
   const rates = () => fetch('/api/status', { headers: { 'x-lootsmith-token': TOKEN } }).then(r => r.ok ? r.json() : null).then(s => { if (s?.currencies) PC.setCurrencies(s.currencies); }).catch(() => {}); // refused: keep the last rates
   rates();
   // follow the currency picked in the app (this panel never gets focus, so it listens for the change itself)
-  addEventListener('storage', e => { if (e.key === 'lootsmith.priceIn') PC.setPriceIn(e.newValue); });
+  addEventListener('storage', e => { if (e.key === 'lootsmith.priceIn') PC.setPriceIn(e.newValue); else if (/^lootsmith\.(avoid|waywant)$/.test(e.key)) document.querySelector('[data-way]')?.dispatchEvent(new Event('waymarks')); }); // marked in the Stash search tab
   fetch('/api/settings', { headers: { 'x-lootsmith-token': TOKEN } }).then(r => r.json()).then(s => { for (const [id, h] of [['hk', s.hotkey], ['hkGear', s.gearHotkey], ['hkMine', s.mineHotkey]]) document.getElementById(id).textContent = [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join(' + '); }).catch(() => {});
   let checks = 0; // only the newest check may draw: an older one can come back from rates() later
   // the price check and the gear check share this panel, so only one is ever over the game
@@ -62,14 +73,24 @@
   let footText = FOOT, pin = localStorage.getItem('lootsmith.pin') === '1', saved = [];
   let cards = 0; // item cards open on their own (Shift): the panel stays open until the last one is closed
   const showFoot = () => { const f = $('foot'); f.classList.toggle('cards', cards > 0); if (cards) { f.innerHTML = `<span>${cards > 1 ? cards + ' cards open. Drag them' : 'Card kept open. Drag it'} where you like</span>${cards > 1 ? '<button>Close all</button>' : ''}`; if (cards > 1) f.lastChild.onclick = PC.closeCards; } else f.textContent = pin ? footText.replace(/Esc closes|closes with Esc/, '✕ closes') : footText; };
-  const mode = (title, foot, top = true) => { $('title').textContent = title; footText = foot; showFoot(); showSaved(false); if (top) $('out').scrollTop = 0; };
+  // My gear beside the gear check, for as long as you want it there
+  let beside = localStorage.getItem('lootsmith.beside') === '1', wornId;
+  const showSide = async on => { const was = !$('side').hidden; $('beside').setAttribute('aria-pressed', on); $('side').hidden = !on; if (on) PC.beside($('sideOut'), wornId); if (on || was) document.body.classList.toggle('left', await window.lootsmith?.sideOverlay?.(on) < 0); fit(); };
+  const keepSide = on => { beside = on; localStorage.setItem('lootsmith.beside', on ? '1' : '0'); showSide(on); };
+  $('beside').onclick = () => keepSide($('side').hidden); $('sideOff').onclick = () => keepSide(false);
+  $('out').addEventListener('worn', e => { wornId = e.detail || wornId; if (!$('side').hidden) PC.beside($('sideOut'), e.detail); });
+  // The Temple planner is laid out 1280 wide and drawn at the size of its window
+  const size = () => document.body.classList.contains('wide') ? innerWidth / 1280 : 1, scale = () => { document.querySelector('.panel').style.zoom = size(); }; addEventListener('resize', scale);
+  for (const g of document.querySelectorAll('.grip')) { const ask = what => window.lootsmith?.cornerOverlay?.(what, g.dataset.c); let on = false; const drop = () => { if (!on) return; on = false; ask('drop'); requestAnimationFrame(fit); };
+    g.onpointerdown = e => { if (e.button) return; g.setPointerCapture(e.pointerId); on = true; ask('grab'); }; g.onpointermove = () => { if (on) ask('drag'); }; g.onpointerup = g.onpointercancel = drop; }
+  const mode = (title, foot, top = true, gear = false, wide = false) => { $('beside').hidden = !gear; $('toGear').hidden = true; showSide(gear && beside); document.body.classList.toggle('wide', wide); scale(); window.lootsmith?.wideOverlay?.(wide); $('title').textContent = title; $('list').hidden = false; footText = foot; showFoot(); showSaved(false); if (top) $('out').scrollTop = 0; };
   const showPin = () => { const b = $('pin'); b.setAttribute('aria-pressed', pin || cards > 0); b.classList.toggle('auto', !pin); b.title = cards && !pin ? 'Open until you close the last card. Click to keep it open after that too' : 'Keep it open: clicks and Esc no longer close it'; };
   PC.cards = n => { cards = n; showPin(); showFoot(); };
   const setPin = on => { pin = on; showPin(); $('close').title = on ? 'Close' : 'Close (Esc)'; window.lootsmith?.pinOverlay?.(on); showFoot(); };
   $('pin').onclick = () => { setPin(!pin); localStorage.setItem('lootsmith.pin', pin ? '1' : '0'); };
   // ---- saved items ----
   const api = body => fetch('/api/saved', { method: body ? 'POST' : 'GET', headers: { 'x-lootsmith-token': TOKEN, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }).then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error); return saved = j; });
-  const link = { open: url => window.lootsmith?.open(url), gear: text => window.lsGear(text), saved: text => saved.some(x => x.body.text === text), save: (body, r) => api({ body, ex: r?.estimate?.typical }) };
+  const link = { stash: () => { localStorage.setItem('stash.open', String(Date.now())); window.lootsmith?.hideOverlay(); window.lootsmith?.showMain(); }, open: url => window.lootsmith?.open(url), gear: text => window.lsGear(text), guide: base => { localStorage.setItem('lootsmith.base', JSON.stringify({ base, at: Date.now() })); window.lootsmith?.hideOverlay(); window.lootsmith?.showMain(); }, saved: text => saved.some(x => x.body.text === text), save: (body, r) => api({ body, ex: r?.estimate?.typical }) };
   function drawSaved() {
     const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     $('saved').innerHTML = `<h2>Saved items <small>${saved.length} of 50</small></h2>` + (saved.length ? `<ul>${saved.map(x => `<li><button class="go" data-id="${x.id}" title="Search it again with your choices">${x.icon ? `<img src="${PC.esc(x.icon)}" alt="">` : '<span></span>'}<span class="nm ${PC.esc(x.rarity)}"><b>${PC.esc(x.name)}</b><small>${PC.esc(x.base || x.rarity)} · ${day(x.at)}</small></span><span class="pr" title="Its price when you saved it">${x.ex == null ? '' : PC.html(x.ex)}</span></button><button class="rm" data-rm="${x.id}" title="Remove" aria-label="Remove ${PC.esc(x.name)}">✕</button></li>`).join('')}</ul>`
@@ -90,8 +111,20 @@
     for (const [f, to, v, d] of [[190, 95, 1, 0.11], [587, 587, 0.22, 0.34], [880, 880, 0.1, 0.42]]) { const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.02); }
   } catch {} }; // no sound device
-  window.lsGear = text => { ++checks; mode('Lootsmith gear check', 'Click ☆ to mark what you want · hover a line for its tiers · Esc closes'); PC.gear(document.getElementById('out'), text, { price: t => window.lsCheck(t), craft: t => { localStorage.setItem('craftsim.from', JSON.stringify({ text: t, at: Date.now() })); window.lootsmith?.hideOverlay(); window.lootsmith?.showMain(); } }); };
-  window.lsMine = text => { ++checks; mode('Lootsmith my gear', 'Click a lit box to save the item · hover a box to see it · Esc closes'); PC.mine(document.getElementById('out'), text); };
+  window.lsGear = text => { ++checks; gearText = text || gearText; mode('Gear check', 'Click ☆ to mark what you want · hover a line for its tiers · Esc closes', true, true); PC.gear(document.getElementById('out'), text, { price: t => window.lsCheck(t), craft: t => { localStorage.setItem('craftsim.from', JSON.stringify({ text: t, at: Date.now() })); window.lootsmith?.hideOverlay(); window.lootsmith?.showMain(); } }); };
+  // the gear check without a key press: on the piece you right-clicked, else on the last item you checked. What you wear opens beside it, to pick from
+  let gearText = '';
+  const HOVER = 'Hover a box to see the item · right-click to check it · Esc closes', openGear = text => {
+    beside = true; localStorage.setItem('lootsmith.beside', '1'); if (text || gearText) return window.lsGear(text || gearText);
+    ++checks; const o = $('out'); o._pcSeq = (o._pcSeq || 0) + 1; o._pcBusy = false; o._pcItem = 'gear|'; mode('Gear check', 'Right-click a piece to check it · Esc closes', true, true);
+    o.innerHTML = '<div class="pc"><p class="pc-msg">Right-click a piece in My gear to check it here, or hover an item in the game and press your gear check key.</p></div>'; };
+  $('toGear').onclick = () => openGear(); document.addEventListener('check', e => openGear(e.detail));
+  window.lsMine = text => { ++checks; mode('My gear', HOVER); $('toGear').hidden = false; PC.mine(document.getElementById('out'), text); };
+  // from the symbol over the game, or its key: 'stash', 'mine', 'gear', 'boss', 'maps', 'temple' or 'bases'
+  window.lsOpen = what => { if (what === 'gear') return openGear(); ++checks; const o = $('out'); o._pcSeq = (o._pcSeq || 0) + 1; o._pcBusy = false; o._pcItem = 'gear|'; // a price check still under way no longer draws
+    mode('Lootsmith', what === 'stash' ? 'Paste it into the game’s search box with Ctrl + V · Esc closes' : what === 'mine' ? HOVER : what === 'temple' ? 'Pick a room, click a tile · hover a room on the map to see what fits next to it · right-click clears it · Esc closes' : 'Click a line to open it · Esc closes', true, false, what === 'temple'); $('list').hidden = true; $('toGear').hidden = what !== 'mine'; if (what) InGame.open(o, what); };
+  // an item, with your Stash search marks on it
+  window.lsItem = text => { window.lsOpen(''); mode('Lootsmith', 'Click ⚠ or ✓ to change your marks · Esc closes'); $('list').hidden = true; InGame.item($('out'), text); };
   window.lsShift = () => PC.pinCard(); // the game has the keyboard, so the app passes Shift on
   // nothing copied: it says so, never another item's price; your last check is one click away
   window.lsSite = text => window.lsCheck(text, null, 'Press the item’s Copy button on the website first, then your price check key.');
@@ -106,9 +139,10 @@
   document.getElementById('close').onclick = () => window.lootsmith?.hideOverlay();
   // fit the window to the panel's contents (top bar + content + footer + the 6px frame padding)
   const out = document.getElementById('out'), panel = document.querySelector('.panel');
-  const fit = () => { const c = out.firstElementChild; if (c) window.lootsmith?.fitOverlay(panel.offsetHeight - out.clientHeight + Math.max(c.offsetHeight, $('shade').hidden ? 0 : 420) + 26 + 14); };
+  const fit = () => { const c = out.firstElementChild; if (c) window.lootsmith?.fitOverlay(size() * (panel.offsetHeight - out.clientHeight + Math.max(c.offsetHeight, $('shade').hidden ? 0 : 420, $('side').hidden ? 0 : ($('sideOut').firstElementChild?.offsetHeight || 0) - 20) + 26 + 14)); };
   const ro = new ResizeObserver(fit);
   new MutationObserver(() => { ro.disconnect(); if (out.firstElementChild) ro.observe(out.firstElementChild); requestAnimationFrame(fit); }).observe(out, { childList: true });
+  new ResizeObserver(fit).observe($('sideOut')); new MutationObserver(() => requestAnimationFrame(fit)).observe($('sideOut'), { childList: true });
   ro.observe(out.firstElementChild); setPin(pin); api().catch(() => {});
   addEventListener('keydown', e => { if (e.key === 'Escape' && !pin && !cards) window.lootsmith?.hideOverlay(); });
 </script>

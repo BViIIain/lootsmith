@@ -12,6 +12,7 @@ const CLOSED = /^\S+ \S+ \d+ \w+ \[INFO Client (\d+)\] Closing game gracefully\s
 const said = l => (l.match(/^\S+ \S+ \d+ \w+ \[(?:INFO|DEBUG) Client \d+\] (.*)$/) || [])[1] || '';
 const LEVEL_UP = /^: (\S+) \((.+?)\) (?:is now level|достигает|es ahora nivel) (\d+)/, JOINED = /^: (\S+) (?:has joined the area|присоединился|se unió al área)/; // the game writes its own messages in its language
 const heroClass = m => / is now level /.test(m[0]) ? m[2] : require('./lang/item.js').hero(m[2]); // m: a LEVEL_UP match
+const { REWARDS, found } = require('./rewards.js');
 const kindOf = id => /hideout/i.test(id) ? 'hideout'
   : /town|^IncursionHub|_Hub$/i.test(id) ? 'town'
   : /^Map/.test(id) ? 'map'
@@ -82,8 +83,14 @@ function createJournal() {
     else if (/^: (Trade accepted|Сделка совершена|Intercambio aceptado)/.test(s)) { session.trades++; if (visit) visit.trades++; }
     // shortcut: English only, the game's Russian and Spanish wording isn't known yet. The next line isn't a message to you, so it is English in every language
     else if ((m = s.match(/^: (\d+) Items? identified/))) { session.identified += +m[1]; if (visit) visit.identified += +m[1]; }
+    // Campaign rewards (rewards.js). shortcut: English only, the wording in Russian and Spanish isn't known yet; the skulls are written the same in every language
+    else if (/^: You have received \d+ Passive Skill Points/.test(s)) got('points');
+    else if ((m = s.match(/^Achivement stored: FRGemSkull(\d)/))) got('skull' + m[1]);
+    else if ((m = s.match(/^: (\S+) has received (.+?)\.?$/))) got(m[2].replace(/\[([^\]|]*\|)?([^\]]*)\]/g, '$2'), m[1]); // before 1.0
     else if (s.startsWith('Successfully allocated passive skill')) { session.passives++; if (visit) visit.passives++; }
   }
+
+  const got = (what, name) => { if (visit) (visit.got ||= []).push([keep(what), keep(name)]); };
 
   function feed(text) {
     const parts = (partial + text).split(/\r?\n/); partial = parts.pop();
@@ -185,6 +192,7 @@ function createJournal() {
       perLevel: perLevel.slice(-30),
       totals: { trades: sum('trades'), identified: sum('identified'), passives: sum('passives'), deathsPerHour: total ? myDeaths.length / (total / 3600) : 0,
         levelPace: recentLv.length ? recentLv.reduce((n, l) => n + l.time, 0) / recentLv.length : 0, zones: new Set(mine.map(v => v.id)).size },
+      rewards: { have: found(mine.map(v => ({ id: v.id, got: v.got?.filter(([, n]) => !n || !who || n === who.name).map(([w]) => w) }))), old: seen.has('Interlude 1') && !seen.has('Act 5'), been: [...new Set(mine.map(v => v.id))].filter(id => REWARDS.some(x => x.at === id)) },
       campaign: { acts: ACTS.map(a => ({ act: a, reached: seen.has(a) })), endgame: mine.some(v => v.kind === 'map') },
       recentDeaths: myDeaths.slice(-500).reverse().map(d => ({ t: d.t, id: d.visit?.id, area: area(d.visit), level: d.visit ? d.visit.level : null })),
       daily, areas: [...areaBy.values()],

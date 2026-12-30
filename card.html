@@ -11,7 +11,8 @@
   html, body { margin:0; height:100%; background:transparent; overflow:hidden; }
   body { padding:6px; font:14.5px/1.4 var(--text); -webkit-app-region:drag; user-select:none; } /* the whole card is the handle */
   button, em { -webkit-app-region:no-drag; } button { font:inherit; color:#e3d7c1; cursor:pointer; } button:hover { color:#fff; }
-  body .pc-peek { display:block; position:relative; width:100%; max-height:100%; pointer-events:auto; box-shadow:0 2px 6px #000a; } body .pc-peek .x { display:block; }
+  body .pc-peek { display:block; position:relative; width:100%; max-height:100%; pointer-events:auto; box-shadow:0 2px 6px #000a; } 
+  body > .x { position:fixed; z-index:60; top:9px; right:10px; padding:2px 8px; border:0; background:none; font-size:15px; }
 </style>
 </head>
 <body>
@@ -21,7 +22,7 @@
   // It gives each card once: a window opened again, or without its panel, has nothing to show and closes.
   let html = ''; try { html = opener.PC.cardHtml(decodeURIComponent(location.hash.split(',')[4])); } catch {}
   document.body.insertAdjacentHTML('afterbegin', html);
-  const x = document.querySelector('[data-unpin]'); if (x) x.onclick = () => close(); else close();
+  const x = document.querySelector('[data-unpin]'); if (x) { document.body.append(x); x.onclick = () => close(); } else close(); // out of the card: inside it, Windows takes the cross for part of the handle and never clicks it
 </script>
 </body>
 </html>

@@ -39,7 +39,7 @@
       [798, 529, 'A gold bell means an alert is set. Click it to change or remove the alert.'],
     ] },
     guides: { w: 1400, h: 800, notes: [
-      [14, 12, 'Pick a guide: Orb of Chance, Anoints, Socket finder, Budget uniques, Map content, Bosses, Crafting or Crafting simulator.'],
+      [14, 12, 'Pick a guide: Orb of Chance, Anoints, Socket finder, Budget uniques, Map content, Temple planner, Bosses, Crafting or Crafting simulator.'],
       [101, 82, 'The last step and some tips. Scroll up in the app for where to anoint.'],
       [101, 320, 'Every emotion and its price now. Click one to show only the recipes that use it.'],
       [101, 462, 'Find a notable by its name or by what it does, like “cast speed”.'],
@@ -123,7 +123,7 @@
       [281, 418, 'The lowest tier you accept. + asks for a better one, − for a lower one.'],
       [17, 574, 'The item’s other modifiers. Click ☆ to add one to your list, ★ to take it off.'],
       [17, 614, 'Add a modifier: click and type to find any modifier this kind of item can have.'],
-      [17, 676, 'Craft guide: the best next step for this item. Click any step to see everything it can add; the ones you want come first.'],
+      [17, 676, 'Craft guide: the best next step for this item. Click any step to see every way to use it and everything it can add; the ones you want come first.'],
       [360, 676, 'The chance that this step adds at least one modifier you want.'],
       [17, 907, 'What else you could do. The best step isn’t always the one with the highest chance: it also counts what you can still do afterwards.'],
       [338, 970, 'How many prefix and suffix slots are free.'],
@@ -213,6 +213,7 @@
         ['Budget uniques', 'Every priced unique by what it does. Set the most you want to pay and your level, then press <b>Cheapest listings</b>.'],
         ['White bases', 'Which white items are worth picking up to craft on, from which item level and why. Check what one sells for, or put it in your loot filter and choose how many sockets and which item level it needs to show.'],
         ['Map content', 'Breaches, Expeditions, Vaal Beacons and the rest: how to play each one and what you get.'],
+        ['Temple planner', WEB ? 'Plan Atziri’s Temple room by room: which tiles light up, which rooms raise each other and what the whole temple gives.' : 'Plan Atziri’s Temple room by room: which tiles light up, which rooms raise each other and what the whole temple gives. The same plan opens over the game.'],
         ['Bosses', 'Where each boss is, what it drops, how rare each drop is and what it sells for.'],
         ['Crafting', 'What every crafting currency does and costs, in four groups. The search looks through all of them.'],
         ['Crafting simulator', `Try a craft before you pay for it. It has ${go('sim', 'its own chapter')}.`]])}
@@ -246,13 +247,15 @@
         ['Campaign and endgame', 'Open the box, then click an act or <b>Endgame</b> to see every area in it: its level, your time there, levels gained and deaths. Click a column title to sort by it.'],
         ['Where you died', 'Click the red number to see when. The game’s log has no XP in it, only level-ups, so XP for one map can’t be shown.'],
         ['See the area', 'Hover an underlined name for a picture. Most campaign areas have one, few maps do.'],
-        ['Your gear', `What you’ve saved in ${go('mygear', 'My gear')}, added up for each weapon set.`],
+        ['Your gear', `What you’ve saved in ${go('mygear', 'My gear')}, added up for each weapon set, and which piece to upgrade first.`],
+        ['Campaign rewards', 'Hover a reward to see its act and area. The game only logs skill points and Spirit, so only those tick themselves, and only in English. A ? means Lootsmith can’t tell: click it if you have it.'],
         ['AFK screen', 'When the game puts you AFK, your session so far shows over the game. Move the mouse or press any key and it goes. Switch it off in Settings.'],
         ['Level not right?', 'Lootsmith sees your level when the game’s log on this PC says you levelled up. Levels from another PC, a console or a streaming service show after your next level-up here. The game has to be in English, Russian or Spanish.'],
         ['Steam or standalone?', 'Lootsmith reads the game you played last. To always read the same one, pick it under <b>Game log</b> at the top of the page, or choose the folder the game is in.'],
         ['Nothing here yet?', 'Play for a moment with Lootsmith open, then pick a character at the top of the page.']])}`],
     ['settings', 'Settings & updates', 'Click <b>⚙ Settings</b> at the top right, then pick a page on the left: <b>Keys</b>, <b>On and off</b>, <b>General</b> or <b>About Lootsmith</b>.', `
-      ${tips([['Your keys', 'Price check, Gear check and My gear. The last two follow your price check key until you pick your own.'],
+      ${tips([['Your keys', 'Price check, Gear check, My gear and Stash search. The last three follow your price check key until you pick your own.'],
+        ['Symbol in the game', 'Click the Lootsmith symbol over the game for the gear check, My gear, Stash search and the guides. Drag it where you like, and right-click it to pin or hide it. Settings brings it back.'],
         ['Display size', 'Make everything bigger or smaller.'],
         ['Pop-up place', 'Drag the pop-up by its title and it opens there from then on. Reset puts it back on the side away from your mouse.'],
         ['League', 'Which league’s prices to use. Left on the current league, it moves to each new league by itself.'],
@@ -269,7 +272,7 @@
         ['The filter file', '<b>Show the filter text</b>, in the same window, shows exactly what goes in it.']])}`],
     ['pricecheck', 'Price check', 'In game, hover over any item and press <b>Ctrl + D</b>, or the key you picked in Settings. This panel opens over the game with the item’s price.', `${fig('pricecheck')}
       ${tips([['Change the search', 'Click a line to switch it on or off, or change its number. Then press <b>Search</b>.'],
-        ['Few sellers?', 'Lootsmith looks once more for items that may miss one line, and shows that price under the main one. <b>Show</b> lists those sellers.'],
+        ['Few sellers?', 'Click <b>Find similar items</b> to search once for items that may miss one line. Their price shows under the main one, and <b>Show</b> lists those sellers.'],
         ['“Not searched yet”', 'The trade site only allows a few searches a minute. An orange banner counts down, then Lootsmith searches by itself.'],
         ['Closed it by accident?', 'Press your price check key with nothing under the mouse, then click <b>Show my last check</b>.'],
         ['Hover for help', 'Point at any tag or button, like P3, S4, Close or Broad, for a short explanation.'],
@@ -289,11 +292,14 @@
         ['Gems', 'Compared with gems of the same level first. Change the minimum or maximum to see other levels.'],
         ['Tablets and trial keys', 'A tablet shows <b>Uses left</b>, and a trial key its <b>Area level</b>. Switch them on like any other line.'],
         ['Currency and runes', 'They show their market price straight away, with the last week.'],
-        ['Find similar items', 'Does the extra look again after you change something. It uses one or two more searches, or a few more for armour and weapons. Settings can stop it happening by itself.']])}
+        ['One search at a time', 'Pressing the key is one search. Change as much as you like: Lootsmith only searches again when you press <b>Search</b>.'],
+        ['Paused by the trade site', 'It can refuse all searches from your connection for a while, often 10 minutes. Searches in your browser and other apps count too. Lootsmith sends nothing until the time is up.']])}
       ${more('The list of sellers', [['Hover a seller', 'See their whole item, with its empty slots. A tag marks a modifier that is <b>Fractured</b>, <b>Desecrated</b> or <b>Crafted</b>.'],
-        ['Match', 'How much of your item theirs has. 80% often means one line of five is missing.'],
+        ['Match', 'How close their item is to yours, by the lines you search with. A much better item scores lower, just like a much worse one.'],
         ['Sort', 'Click <b>Price</b>, the number beside it, <b>Match</b> or <b>Listed</b>. Click again to turn the order round.'],
         ['More sellers', '<b>Next</b> shows ten more, up to 50. It doesn’t use up another search.'],
+        ['Lit lines on a card', 'Hover a seller to see their item. A faded light marks the modifiers yours has too, with your number under <b>Yours</b>: green when yours is better, red when it is worse.'],
+        ['White items', '<b>Good for crafting</b> opens the base in the White bases guide. <b>Good for chancing</b> means a unique worth a divine or more has this base, and shows which ones. Hover a name to see its card.'],
         ['Compare', 'Click up to three sellers, then <b>Compare with yours</b>. The highest number in each row is green.'],
         ['Travel', 'Opens the trade site on just that item, where you press its own travel button. Each press uses one search. <b>Gone</b> means it’s no longer for sale at that price. <b>Full list</b> means the site was busy, so the whole search opened.'],
         ['Keep cards open', 'Press <b>Shift</b> while an item’s card is showing, then drag it anywhere. Open as many as you like. <b>Close all</b> closes them together.']])}
@@ -306,30 +312,45 @@
       ${steps(['Check any ring, body armour or other piece of gear.', 'Mark the modifiers you want: click ☆ next to one, or click <b>Add a modifier you want</b> and type to find any other.', 'Use − and + to set the lowest tier you accept.'])}
       ${tips([['From then on', 'Every item of that kind gets a verdict: Perfect, Great, Good, Weak or Not for you.'],
         ['Compared with yours', `Save what you wear in ${go('mygear', 'My gear')}, and every new item is compared with it.`],
+        ['Side by side', 'Press <b>My gear</b> at the top of the gear check to keep what you wear open beside it. It stays on for the next items until you close it. In My gear, <b>Gear check</b> does the same the other way round.'],
+        ['Check what you wear', 'Right-click a piece in My gear to open it in the gear check, with its craft guide.'],
         ['As often as you like', 'It never searches the trade site, so it opens straight away.'],
         ['Unidentified items', 'Identify them first. Their modifiers aren’t known yet.']])}
       <h3>More about gear check</h3>
       ${more('Your lists and the comparison', [['One list per kind', 'Rings, boots and every other kind have their own list. It doesn’t change your loot filter or the price check.'],
+        ['Open and close', 'Click a section’s bar to fold it. Lootsmith remembers which ones you folded, for every item.'],
         ['The verdict is fair', 'It compares with the most an item can hold, so marking ten modifiers doesn’t make a six-modifier item look bad.'],
         ['Two rings or weapon sets', 'Click the one to compare with.'],
         ['Quality and runes', 'Yours count, so a new item without them can look worse than it would be when finished. Lootsmith tells you when that’s the case.']])}
-      ${more('What the item can still get', [['Craft guide', 'What you can do next, best step first, with the chance that it adds a modifier you want. Click a step for everything it can add.'],
+      ${more('What the item can still get', [['Craft guide', 'What you can do next, best step first, with the chance that it adds a modifier you want. Click a step for every version, every omen and every pair of omens that works together, and what each can take off. Hover the name of a currency to see its card.'], ['Finishing touches', 'Everything else that can improve it: Forgemarks, quality, anoints, sockets, the Vaal Orb and more, in the right order, and what can go wrong.'], ['Pictures, prices and Copy', 'Open a step to see what each currency costs. Copy puts its name on your clipboard, ready to paste into the Currency Exchange.'],
         ['Can still roll', 'The free slots, and every modifier the item can still get. Hover one for all its tiers and their chances.'],
         ['When a side is full', 'The list shows what could take a modifier’s place.'],
         ['A ≈ before a chance', 'A few chances aren’t known yet, so it’s roughly right.'],
         ['Not in the list', 'Special modifiers from essences or desecration. It shows what ordinary crafting orbs can add.'],
         ['Try crafting this', `Opens a copy of the item in the ${go('sim', 'crafting simulator')}.`]])}`],
     ['mygear', 'My gear', 'Tell Lootsmith what you’re wearing, and the gear check compares every new item with it. You save each piece once.', `${fig('mygear')}
-      ${steps(['Open your inventory in game, hover something you’re wearing and press <b>Ctrl + M</b>, or <b>Alt + 3</b> if you price check with Alt + 1. You can change the key in Settings.', 'Click the lit box it belongs in. That’s it.', 'When you change an item, do the same again: the new one replaces the old one. Clicked the wrong box? Press <b>Undo</b>.'])}
+      ${steps(['Open your inventory in game, hover something you’re wearing and press <b>Ctrl + M</b>, or <b>Alt + 3</b> if you price check with Alt + 1. You can change the key in Settings.', 'It goes into its own box by itself. Leave the window open, hover the next piece and press the key again.', 'If a box lights up, click where you wear the item. That happens with weapons that fit in either hand, and when both rings or all your charms are saved already.', 'When you change an item, do the same again: the new one replaces the old one. Wrong box? Press <b>Undo</b>.'])}
       ${tips([['Weapons', 'They’re saved in the set you’re looking at, so pick I, II or III first. A two-handed weapon fills both boxes.'],
         ['After crafting', 'Save the item again. Lootsmith keeps it as it was on the day you saved it.'],
         ['Each character', 'Has its own gear. Check the name before you save on another character: the game only tells Lootsmith who you’re playing when you level up or die.'],
         ['See it all', `The ${go('character', 'Character')} page shows your gear added up, and lets you remove an item.`],
         ['Sockets', 'The game only copies what the runes add up to, so Lootsmith works out which ones they are. If more than one mix fits, it shows the most likely and says so.'],
         ['Private', 'Your gear stays on this PC.']])}`],
+    ['stash', 'Stash search', 'Find the good items in a full stash tab or a shop. You mark what you want, and Lootsmith makes the search for the game’s own search box.', `
+      ${steps(['Open <b>Stash search</b> at the top and pick a kind of item.', 'Click ✓ on what you want and ⚠ on what to avoid.', 'Press <b>Copy the search</b>, click the search box in the game and press <b>Ctrl + V</b>. Items that fit light up.'])}
+      ${tips([['At least', 'Type the lowest number you accept, such as item level 82 or 80 life. An empty box is ignored.'],
+        ['In the game', 'Press <b>Ctrl + B</b>, or <b>Alt + 4</b> if you price check with Alt + 1, or click the Lootsmith symbol. A small Stash search opens over the game.'],
+        ['On one item', 'Hover an item in the game and press the same key. The modifiers you want are green and the ones to avoid are red.'],
+        ['Any or all', 'With more than one ✓ you choose whether an item needs any of them or all of them.'],
+        ['Your stars', 'Under Gear, one click marks what you starred in the gear check.'],
+        ['Saved searches', 'Give a search a name to keep it. Under <b>Your own text</b> you can also keep one a friend sent you.'],
+        ['Waystones', 'They share their marks with the price check, so a change in one shows in the other.'],
+        ['English only', 'The search finds English words, so the game has to be in English.']])}`],
     ['waystone', 'Waystones', 'Some waystone modifiers make a map far harder for your build. Price check a waystone before you run it, and Lootsmith warns you about the ones you avoid.', `${fig('waystone')}
       ${tips([['Your own list', 'Click ⚠ on a modifier you avoid and it turns red, or ✓ on one you want and it turns green. Click again to undo it.'],
         ['Already on the list', 'Five that hurt almost every build: less maximum resistances, less life and energy shield recovery, extra projectiles, Temporal Chains and elemental penetration.'],
+        ['Stash search', 'Press <b>Copy</b> under the waystone, then paste it into the search box of your stash. Waystones that fit your list light up.'],
+        ['See your whole list', `Press <b>Change</b> to open ${go('stash', 'Stash search')}, where every modifier is listed.`],
         ['Any roll counts', 'Avoiding “Monsters fire 2 additional Projectiles” also warns about 3.'],
         ['Another tier', 'Raise the first number, say from 10 to 11, and press <b>Search</b> to find tier 11 or better. The second number sets a highest tier.'],
         ['Bonuses', 'Pack size, item rarity and waystone drop chance start off, because waystones mostly sell by tier. Switch one on to find at least your bonus.']])}`],

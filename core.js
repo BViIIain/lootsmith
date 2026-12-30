@@ -511,6 +511,11 @@
   };
   // What an Orb of Chance can turn each white base into, dearest first: { base: [{ n, dl, ex }] }. info: the wiki's uniques (ch: can be chanced); market: the priced ones.
   // Only the plain base's own price: Runeforged and Runemastered copies sell for far more, and a white base can't become one.
+  // The market's copy, else the wiki's. An item with random lines comes from the market with every line it could have; the wiki says it in one, "<Random skill>", its choices in a table.
+  function uniqueCard(m, w) {
+    const pick = [], mods = w?.mods && w.mods.join('\n').replace(/<table[\s\S]*?<th[^>]*>([\s\S]*?)<\/th>[\s\S]*?<td>([\s\S]*?)<\/td>[\s\S]*?<\/table>/g, (x, head, all) => { pick.push(...all.split(/<hr[^>]*>/)); return head; }).replace(/ \(Hidden\)/g, '').replace(/<([^<>]*)>/g, (x, t) => /^\(/.test(t) ? t : `(${t})`).split('\n');
+    return !m ? w ? { ...w, mods, pick } : null : mods && m.mods.length > mods.length + 2 ? { ...m, mods, pick } : m;
+  }
   function chanceList(info, market) {
     const best = {}, out = {};
     for (const x of market || []) if (!x.corrupted && x.ex != null && x.base === info[x.name]?.b && !(best[x.name] >= x.ex)) best[x.name] = x.ex;
@@ -777,7 +782,7 @@
     return lo <= hi;
   }
 
-  const Core = { MODES, WEAPONS, ARMOUR_KINDS, gearFor, gearMaps, filterName, fileName, sameFile, pickFilter, playChar, renameFilter, removeFilter, stillShows, chanceList, CUSTOM_SOUNDS, soundFile, PLAIN, plainEdited, tierName, tierLetter, RARITIES, MAX_OWN, STYLED, TIERS, STRICTNESS, STRICT_INFO, AUTO_MODES, CAMPAIGN_MAX, COLORS, BEAM_COLORS, SHAPES, THEMES, CAT_HINTS,
+  const Core = { MODES, WEAPONS, ARMOUR_KINDS, gearFor, gearMaps, filterName, fileName, sameFile, pickFilter, playChar, renameFilter, removeFilter, stillShows, chanceList, uniqueCard, CUSTOM_SOUNDS, soundFile, PLAIN, plainEdited, tierName, tierLetter, RARITIES, MAX_OWN, STYLED, TIERS, STRICTNESS, STRICT_INFO, AUTO_MODES, CAMPAIGN_MAX, COLORS, BEAM_COLORS, SHAPES, THEMES, CAT_HINTS,
     autoBands, strictnessAt, recommend, hiddenRanges, buildDb, autoTier, normStyle, uniqueStyle, normalizeProfile, tierOf, isHidden, generate, forConsole, clean };
   root.Core = Core;
   if (typeof module !== 'undefined') module.exports = Core;

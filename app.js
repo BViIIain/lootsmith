@@ -26,10 +26,12 @@ function guard(win) {
 // ---------- item cards on their own ----------
 // Shift on a listed item (pinCard in pc-ui.js) opens its card as a little window over the panel it came from, to drag anywhere.
 // Opened by the page itself, so they all share its process: many of them cost little.
+const sentBy = (e, ...wins) => wins.some(w => w && !w.isDestroyed() && e.sender === w.webContents); // each message only from the window it belongs to
 const cards = new Map(); // window -> { id, from }
 const cardsOf = from => [...cards.values()].filter(c => c.from === from).map(c => c.id);
 const closeCards = from => { for (const [w, c] of [...cards]) if (c.from === from) w.close(); };
 function cardWindow(from, url) {
+  if (from === overlay && url === server.APP_URL + 'mark.html') return { action: 'allow', overrideBrowserWindowOptions: { width: MARK, height: MARK, frame: false, transparent: true, backgroundColor: '#00000000', resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, focusable: false, show: false, alwaysOnTop: true, webPreferences: pre } }; // it doesn't get the bridge by itself
   if (!url.startsWith(server.APP_URL + 'card.html#') || cards.has(from)) return null;
   const [x, y, w, h] = url.split('#')[1].split(',').map(Number); if (![x, y, w, h].every(Number.isFinite)) return { action: 'deny' };
   const z = server.settings().zoom || 1, b = from.getContentBounds(), area = screen.getDisplayMatching(b).workArea, height = Math.min(Math.round((h + 12) * z), area.height); // 6px round it for the shadow
@@ -39,12 +41,51 @@ function cardWindow(from, url) {
 }
 function watchCards(win) {
   win.webContents.on('did-create-window', (w, { url }) => {
+    if (url === server.APP_URL + 'mark.html') { guard(w); mark = w; w.on('closed', () => { if (mark === w) mark = null; }); return; }
     let id = url.split(',')[4] || ''; try { id = decodeURIComponent(id); } catch {} // a stray %
     guard(w); cards.set(w, { id, from: win });
     const tell = () => { if (!quitting && !win.isDestroyed()) win.webContents.send('cards', cardsOf(win)); };
     w.once('ready-to-show', () => { w.showInactive(); if (win === overlay) keepOnTop(); tell(); }); w.on('closed', () => { cards.delete(w); tell(); });
   });
 }
+
+// ---------- the Lootsmith symbol over the game ----------
+// A small window with only the symbol (mark.html), there while the game is in front. Its menu opens Stash search and the guides in the pop-up.
+// The pop-up's page opens it, so they share one process and it costs little memory.
+let mark = null, markAsked = 0, markAt = null, markSize = [0, 0], grab = null;
+const MARK = 52, markUp = () => !!mark && !mark.isDestroyed(); // the symbol with the room round it
+const saveMark = patch => { try { server.setSettings(patch); } catch (e) { plog('symbol not saved: ' + e.message); } };
+function placeMark() { // the symbol stays at markAt; what is open goes to its left, or up, when there is no room on the other side
+  const z = server.settings().zoom || 1, s = Math.round(MARK * z), [w, h] = markSize.map(v => Math.max(s, Math.round(v * z))), a = screen.getDisplayNearestPoint(markAt).bounds;
+  markAt = { x: Math.max(a.x, Math.min(markAt.x, a.x + a.width - s)), y: Math.max(a.y, Math.min(markAt.y, a.y + a.height - s)) };
+  const left = markAt.x + w > a.x + a.width, up = markAt.y + h > a.y + a.height;
+  mark.setBounds({ x: left ? markAt.x + s - w : markAt.x, y: up ? markAt.y + s - h : markAt.y, width: w, height: h });
+  return { left, up, pin: !!server.settings().markPin };
+}
+const shutMark = () => { if (markUp()) mark.webContents.executeJavaScript('window.lsShut?.()').catch(() => {}); };
+function syncMark() {
+  const s = server.settings();
+  if (!s.mark) { if (markUp()) mark.destroy(); mark = null; return; }
+  if (!gameInFront) { if (markUp() && mark.isVisible()) { shutMark(); mark.hide(); } return; }
+  if (!markUp()) { if (!overlay || overlay.isDestroyed()) return; if (Date.now() - markAsked > 5000) { markAsked = Date.now(); overlay.webContents.executeJavaScript("void open('mark.html', 'mark')", true).catch(() => {}); } return; }
+  if (!mark.isVisible()) {
+    const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds; // until you drag it: the left edge of the screen you play on
+    markAt = s.markAt || { x: a.x + 8, y: a.y + Math.round(a.height * 0.4) }; grab = null; placeMark(); mark.showInactive();
+  }
+  mark.setAlwaysOnTop(true, 'screen-saver'); mark.moveTop();
+}
+ipcMain.handle('mark', (e, what, w, h) => {
+  if (!markUp() || e.sender !== mark.webContents) return;
+  const c = screen.getCursorScreenPoint(); markAt ||= { x: 0, y: 0 }; // asked before it is first shown
+  if (what === 'size') { if ([w, h].every(v => v > 0 && v < 1000)) markSize = [w, h]; }
+  else if (what === 'grab') grab = { x: c.x - markAt.x, y: c.y - markAt.y };
+  else if (what === 'drag') { if (grab) markAt = { x: c.x - grab.x, y: c.y - grab.y }; }
+  else if (what === 'drop') { grab = null; saveMark({ markAt }); }
+  else if (what === 'pin') saveMark({ markPin: !server.settings().markPin });
+  else if (what === 'hide') return saveMark({ mark: false }); // its window goes with it
+  else if (['stash', 'mine', 'gear', 'boss', 'maps', 'temple', 'bases'].includes(what)) showOverlay(what, 'open');
+  return placeMark();
+});
 
 // ---------- which window is in front (a small PowerShell helper kept running) ----------
 // Each question carries a number and the answer echoes it, so a late answer can never be mistaken for another.
@@ -97,8 +138,8 @@ function plog(msg) {
 let busy = false, gameInFront = false, siteInFront = false, watchTimer = null;
 const isGame = t => t.startsWith(POE_TITLE) && !/ [-—–] /.test(t); // not a folder or web page with that name: "… - Google Chrome"
 const SITE = /^Builds - .*Path of Exile 2 - poe\.ninja\b/, PANEL = 'Lootsmith price check'; // window titles. shortcut: the site's English pages, add others if it gets them
-const KEYS = { price: { of: () => server.settings().hotkey }, gear: { of: () => server.settings().gearHotkey }, mine: { of: () => server.settings().mineHotkey } };
-const CALLS = { price: 'lsCheck', gear: 'lsGear', mine: 'lsMine', site: 'lsSite' }; // what the panel is asked to show // each also has: registered, lastFire, lastHookPress
+const KEYS = { price: { of: () => server.settings().hotkey }, gear: { of: () => server.settings().gearHotkey }, mine: { of: () => server.settings().mineHotkey }, stash: { of: () => server.settings().stashHotkey } };
+const CALLS = { price: 'lsCheck', gear: 'lsGear', mine: 'lsMine', site: 'lsSite', open: 'lsOpen', item: 'lsItem' }; // what the panel is asked to show // each also has: registered, lastFire, lastHookPress
 const accelerator = h => [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join('+');
 const keyName = () => accelerator(server.settings().hotkey); // the price check key as you set it, e.g. "Alt+1"
 const unregister = k => { if (k.registered) globalShortcut.unregister(k.registered); k.registered = null; };
@@ -120,7 +161,7 @@ async function watchGame() { // checks twice a second which window is in front
   // The price panel counts as "in the game" too, so you can check the next item without clicking back first.
   const panelUp = overlayUp();
   if (t != null) { const onPanel = panelUp && t === PANEL; siteInFront = SITE.test(t) || (onPanel && siteInFront); const now = isGame(t) || (onPanel && !siteInFront); if (now !== gameInFront) { gameInFront = now; plog(now ? 'game in front: price check key active' : 'game not in front'); } }
-  syncHotkey();
+  syncHotkey(); syncMark();
   if (panelUp) keepOnTop();
   checkAfk();
 }
@@ -187,7 +228,7 @@ async function priceCheck(how, kind = 'price') {
     else { try { if (t && (SITE.test(t) || (overlayUp() && t === PANEL))) await siteCheck(); } catch (e) { plog('website price check failed: ' + e.message); } finally { clearTimeout(release); busy = false; } return; }
   }
   const hk = KEYS[kind].of();
-  plog({ price: '', gear: 'gear check, ', mine: 'my gear, ' }[kind] + how + ': ' + accelerator(hk));
+  plog({ price: '', gear: 'gear check, ', mine: 'my gear, ', stash: 'stash search, ' }[kind] + how + ': ' + accelerator(hk));
   if (server.settings().keySound && overlay && !overlay.isDestroyed()) overlay.webContents.executeJavaScript('window.lsKey()').catch(() => {}); // heard at once: the copy can take a second
   try {
     // EE2: release every key of the shortcut (last first), then press the copy keys and let go 10 ms later (the game
@@ -208,6 +249,7 @@ async function priceCheck(how, kind = 'price') {
       return '';
     };
     let text = await copy(!plain);
+    if (!isItem(text) && kind === 'stash') return showOverlay('stash', 'open'); // no item under the mouse: the whole search
     if (!isItem(text) && !plain) missed = { t: Date.now(), ...at };
     if (!isItem(text) && kind === 'mine') return showOverlay('', kind); // no item under the mouse: just show what is saved
     if (!isItem(text)) {
@@ -219,7 +261,7 @@ async function priceCheck(how, kind = 'price') {
     }
     text = text.replace(/^\uFEFF?\s*/, '');
     plog('item copied' + (plain ? ' with plain Ctrl+C' : '') + ': ' + (text.split(/\r?\n/)[2] || '').trim());
-    showOverlay(text, kind);
+    showOverlay(text, kind === 'stash' ? 'item' : kind);
   } catch (e) { plog('price check failed: ' + e.message); }
   finally { clearTimeout(release); busy = false; }
 }
@@ -238,23 +280,62 @@ async function siteCheck() {
   showOverlay(ok ? text : '', 'site');
 }
 
+// My gear beside the gear check: the window grows towards the middle of the screen, so the gear check itself stays where it is.
+let side = 0; // -1: My gear is on its left, 1: on its right, 0: not shown
+const sideW = z => Math.round(356 * z), panelX = b => b.x + (side < 0 ? sideW(server.settings().zoom || 1) : 0); // where the gear check itself starts
+// The Temple planner needs a wide window: rooms, map and information side by side. narrow: where the pop-up goes back to after it.
+let wide = false, narrow = null;
+function placePanel({ x, y, height }) {
+  const z = server.settings().zoom || 1, w = Math.round(424 * z);
+  if (wide) { const a = screen.getDisplayMatching({ x, y, width: w, height }).workArea, at = placeIn(a), full = 1280 * z * (server.settings().templeSize || 1), width = Math.min(Math.round(full), a.width - 40), h = Math.min(Math.max(height, Math.round(full * 0.55)), Math.round(a.height * 0.94));
+    return overlay.setBounds({ x: Math.max(a.x, Math.min(at ? at.x : a.x + Math.round((a.width - width) / 2), a.x + a.width - width)), y: Math.max(a.y, Math.min(at ? at.y : a.y + Math.round((a.height - h) / 2), a.y + a.height - h)), width, height: h }); } if (!side) return overlay.setBounds({ x, y, width: w, height });
+  const a = screen.getDisplayMatching({ x, y, width: w, height }).workArea, all = w + sideW(z); side = x + w / 2 > a.x + a.width / 2 ? -1 : 1;
+  overlay.setBounds({ x: Math.max(a.x, Math.min(side < 0 ? x - sideW(z) : x, a.x + a.width - all)), y, width: all, height });
+}
+ipcMain.handle('overlay:side', (e, on) => {
+  if (!overlay || overlay.isDestroyed() || e.sender !== overlay.webContents) return 0;
+  if (!!side !== !!on) { const b = overlay.getBounds(), x = panelX(b); side = on ? 1 : 0; placePanel({ x, y: b.y, height: b.height }); }
+  return side;
+});
+ipcMain.on('overlay:wide', (e, on) => {
+  if (!overlay || overlay.isDestroyed() || e.sender !== overlay.webContents || wide === !!on) return;
+  const b = overlay.getBounds(); if (on) narrow = { x: panelX(b), y: b.y }; wide = !!on; placePanel({ x: b.x, y: b.y, ...(on ? {} : narrow), height: b.height });
+});
+// A corner of the wide window is dragged: everything in it grows or shrinks together, and the opposite corner stays where it is.
+let pull = null;
+ipcMain.on('overlay:corner', (e, what, corner) => {
+  if (!overlay || overlay.isDestroyed() || e.sender !== overlay.webContents || !wide) return void (pull = null);
+  const c = screen.getCursorScreenPoint(), full = 1280 * (server.settings().zoom || 1);
+  if (what === 'grab') pull = { b: overlay.getBounds(), c, west: /w/.test(corner), north: /n/.test(corner) };
+  else if (what === 'drag' && pull) {
+    const { b, west, north } = pull, a = screen.getDisplayMatching(b).workArea, dx = (c.x - pull.c.x) * (west ? -1 : 1), dy = (c.y - pull.c.y) * (north ? -1 : 1);
+    const room = Math.min((west ? b.x + b.width - a.x : a.x + a.width - b.x) / b.width, (north ? b.y + b.height - a.y : a.y + a.height - b.y) / b.height, a.height * 0.94 / b.height); // not past the edge of the screen
+    const k = Math.max(full * 0.5 / b.width, Math.min(1 + (dx * b.width + dy * b.height) / (b.width ** 2 + b.height ** 2), Math.max(1, room))), width = Math.round(b.width * k), height = Math.round(b.height * k);
+    overlay.setBounds({ x: west ? b.x + b.width - width : b.x, y: north ? b.y + b.height - height : b.y, width, height });
+  } else if (what === 'drop' && pull) {
+    const b = overlay.getBounds(), moved = b.width !== pull.b.width; pull = null;
+    if (moved) try { server.setSettings({ templeSize: b.width / full, templeAt: { x: b.x, y: b.y } }); } catch (err) { plog('size not saved: ' + err.message); }
+  }
+});
 function showOverlay(text, kind = 'price') {
   if (!overlay || overlay.isDestroyed()) return;
-  const pt = screen.getCursorScreenPoint(), area = screen.getDisplayNearestPoint(pt).workArea;
+  const pt = screen.getCursorScreenPoint(), area = screen.getDisplayNearestPoint(pt).workArea, b = overlay.getBounds(), was = wide && narrow ? narrow.x : panelX(b); if (kind !== 'gear') side = 0;
+  if (!wide) narrow = { x: was, y: b.y }; wide = kind === 'open' && text === 'temple';
   const z = server.settings().zoom || 1, w = Math.round(424 * z), h = overlay.isVisible() ? overlay.getBounds().height : Math.min(Math.round(340 * z), area.height - 40); // grows to fit (overlay:size)
   // Open on the side away from the item, like EE2, so the item tooltip stays visible.
   const x = pt.x - area.x > area.width / 2 ? area.x + 24 : area.x + area.width - w - 24;
   const at = placeIn(area); // where you dragged it last
   // already open on that side (or the mouse is on it): it stays exactly where it is
-  const b = overlay.getBounds(), over = pt.x >= b.x && pt.x <= b.x + b.width && pt.y >= b.y && pt.y <= b.y + b.height;
-  if (at) overlay.setBounds({ ...at, width: w, height: h });
-  else if (!overlay.isVisible() || !(over || Math.abs(b.x - x) <= 2)) overlay.setBounds({ x, y: area.y + Math.round((area.height - h) / 2), width: w, height: h });
+  const over = pt.x >= b.x && pt.x <= b.x + b.width && pt.y >= b.y && pt.y <= b.y + b.height;
+  if (at) placePanel({ ...at, height: h });
+  else if (!overlay.isVisible() || !(over || Math.abs(was - x) <= 2)) placePanel({ x, y: area.y + Math.round((area.height - h) / 2), height: h });
+  else placePanel({ x: was, y: b.y, height: h });
   overlay.webContents.executeJavaScript(`window.${CALLS[kind]}(${JSON.stringify(text)})`).catch(() => {});
   overlay.showInactive(); // the game keeps the keyboard
   keepOnTop();
 }
 // The place you dragged the pop-up to, if that is still on this screen; else null and it picks the side away from the item.
-const placeIn = a => { const p = server.settings().panelAt; return p && p.x > a.x - 200 && p.x < a.x + a.width - 100 && p.y >= a.y - 10 && p.y < a.y + a.height - 100 ? p : null; };
+const placeIn = a => { const p = server.settings()[wide ? 'templeAt' : 'panelAt']; return p && p.x > a.x - 200 && p.x < a.x + a.width - 100 && p.y >= a.y - 10 && p.y < a.y + a.height - 100 ? p : null; };
 const overlayUp = () => !!overlay && !overlay.isDestroyed() && overlay.isVisible();
 let pinned = false; // the pin in the pop-up: it stays until its own ✕
 ipcMain.on('overlay:pin', (e, on) => { if (overlay && e.sender === overlay.webContents) pinned = !!on; });
@@ -278,9 +359,10 @@ function startHook() {
     // any input means you're back: the AFK screen goes
     uIOhook.on('mousemove', () => { if (!afkMouse) return; const p = screen.getCursorScreenPoint(); if (Math.abs(p.x - afkMouse.x) + Math.abs(p.y - afkMouse.y) > 30) hideAfk(); });
     uIOhook.on('keydown', () => hideAfk()); uIOhook.on('mousedown', () => hideAfk()); uIOhook.on('wheel', () => hideAfk());
-    uIOhook.on('keydown', e => { if (e.keycode === UiohookKey.Escape) { if (!typing && !held()) hideOverlay(); } else onHookKey(e); }); // Esc in a box only cancels the edit
+    uIOhook.on('keydown', e => { if (e.keycode === UiohookKey.Escape) { shutMark(); if (!typing && !held()) hideOverlay(); } else onHookKey(e); }); // Esc in a box only cancels the edit
     // Shift keeps the listed item's card open in the panel, which can't hear keys itself
     uIOhook.on('keydown', e => { if ((e.keycode === UiohookKey.Shift || e.keycode === UiohookKey.ShiftRight) && overlayUp()) { const p = screen.getCursorScreenPoint(), b = overlay.getBounds(); if (p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height) overlay.webContents.executeJavaScript('window.lsShift()', true).catch(() => {}); } });
+    uIOhook.on('mousedown', () => { if (!markUp() || !mark.isVisible()) return; const b = mark.getBounds(), p = screen.getCursorScreenPoint(); if (p.x < b.x || p.x > b.x + b.width || p.y < b.y || p.y > b.y + b.height) shutMark(); });
     uIOhook.on('mousedown', e => { // clicking back into the game closes the overlay; clicks on other screens don't
       if (!overlayUp()) return; if (held()) return void setTimeout(() => { if (overlayUp()) keepOnTop(); }, 80); // the click brought the game forward
       const b = overlay.getBounds(), p = screen.screenToDipPoint({ x: e.x, y: e.y });
@@ -317,7 +399,7 @@ function createWindows() {
   const tip = () => tray.setToolTip(server.say(`Lootsmith: hover an item in game and press ${keyName()}`));
   const menu = () => tray.setContextMenu(Menu.buildFromTemplate([{ label: server.say('Open Lootsmith'), click: showMain }, { type: 'separator' }, { label: server.say('Quit Lootsmith'), click: () => { quitting = true; app.quit(); } }]));
   tip(); menu(); server.onSettings(tip);
-  let langWas = server.settings().lang; server.onSettings(() => { const l = server.settings().lang; if (l === langWas) return; langWas = l; menu(); if (!overlay.isDestroyed()) { closeCards(overlay); overlay.reload(); } }); // the main window reloads itself
+  let langWas = server.settings().lang; server.onSettings(() => { const l = server.settings().lang; if (l === langWas) return; langWas = l; menu(); if (!overlay.isDestroyed()) { closeCards(overlay); overlay.reload(); if (markUp()) mark.reload(); } }); // the main window reloads itself
   tray.on('click', showMain);
   main.loadURL(server.APP_URL);
 
@@ -327,29 +409,29 @@ function createWindows() {
     show: false, fullscreenable: false, backgroundColor: '#00000000', webPreferences: pre });
   guard(overlay); watchCards(overlay);
   overlay.on('close', e => { if (!quitting) { e.preventDefault(); hideOverlay(); } }); // Alt+F4 while typing in a box only hides it
-  overlay.on('moved', () => { const { x, y } = overlay.getBounds(); try { server.setSettings({ panelAt: { x, y } }); } catch (e) { plog('place not saved: ' + e.message); } }); // only when you drag it, not when Lootsmith places it
+  overlay.on('moved', () => { const b = overlay.getBounds(), x = panelX(b), { y } = b; try { server.setSettings(wide ? { templeAt: { x: b.x, y } } : { panelAt: { x, y } }); } catch (e) { plog('place not saved: ' + e.message); } }); // only when you drag it, not when Lootsmith places it
   overlay.loadURL(server.APP_URL + 'overlay.html');
   let zoomWas; const applyZoom = () => { const z = server.settings().zoom || 1; if (z !== zoomWas) { zoomWas = z; closeCards(main); closeCards(overlay); } // their windows were sized for the old one
-    for (const w of [main, overlay, afkWin]) if (w && !w.isDestroyed()) w.webContents.setZoomFactor(z); };
+    for (const w of [main, overlay, afkWin, mark]) if (w && !w.isDestroyed()) w.webContents.setZoomFactor(z); };
   main.webContents.on('did-finish-load', applyZoom); overlay.webContents.on('did-finish-load', applyZoom);
   server.onSettings(applyZoom);
 }
 
-ipcMain.on('overlay:hide', hideOverlay);
-ipcMain.on('main:show', showMain); // Try crafting this, in the gear check
+ipcMain.on('overlay:hide', e => { if (sentBy(e, overlay)) hideOverlay(); });
+ipcMain.on('main:show', e => { if (sentBy(e, overlay)) showMain(); }); // Try crafting this, in the gear check
 // The panel reports how tall its contents are (CSS pixels); the window fits them, centred, never taller than the screen.
 ipcMain.on('overlay:size', (e, cssHeight) => {
-  if (!overlay || overlay.isDestroyed() || !Number.isFinite(cssHeight)) return;
+  if (!sentBy(e, overlay) || pull || !Number.isFinite(cssHeight)) return;
   const b = overlay.getBounds(), area = screen.getDisplayMatching(b).workArea, z = server.settings().zoom || 1;
-  const h = Math.max(200, Math.min(Math.round(cssHeight * z), Math.round(area.height * 0.82))); // the rest scrolls: it shouldn't fill the screen
+  const h = Math.max(200, Math.min(Math.round(cssHeight * z), Math.round(area.height * (wide ? 0.94 : 0.82)))); // the rest scrolls: it shouldn't fill the screen
   // keep the top edge still (re-centring made the panel jump on every change); move up only to stay on screen
   const at = placeIn(area), y = at ? Math.max(area.y, Math.min(at.y, area.y + area.height - h)) : Math.max(area.y + 20, Math.min(b.y, area.y + area.height - 20 - h));
   if (Math.abs(h - b.height) > 2 || y !== b.y) overlay.setBounds({ ...b, y, height: h });
 });
-ipcMain.handle('pickGame', async () => { const r = await dialog.showOpenDialog(main, { title: server.say('Your Path of Exile 2 folder'), properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
-// "Copy whisper" in the price panel: only one line that starts with "@Name " can be put on the clipboard. Trade messages come in several languages.
-ipcMain.handle('copy', async (e, text) => { const ok = typeof text === 'string' && text.length <= 500 && /^@\S+ \S.*$/.test(text); if (ok) await clipboard.writeText(text); return ok; });
-ipcMain.on('open', (e, url) => { if (typeof url === 'string' && SAFE_LINK.test(url)) shell.openExternal(url); });
+ipcMain.handle('pickGame', async e => { if (!sentBy(e, main)) return null; const r = await dialog.showOpenDialog(main, { title: server.say('Your Path of Exile 2 folder'), properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
+// Copy buttons in the price panel: only one line that starts with "@Name " (a whisper), a stash search in quotes or a currency's name (a capital, then only letters) can be put on the clipboard. Trade messages come in several languages.
+ipcMain.handle('copy', async (e, text) => { const ok = sentBy(e, main, overlay) && typeof text === 'string' && text.length <= 500 && /^(@\S+ \S.*|"[^"\n]+"( "[^"\n]+")*|\p{Lu}[\p{L}\p{M} '’«»:-]{1,79})$/u.test(text); if (ok) await clipboard.writeText(text); return ok; });
+ipcMain.on('open', (e, url) => { if (sentBy(e, main, overlay) && typeof url === 'string' && SAFE_LINK.test(url)) shell.openExternal(url); });
 
 // ---------- updates ----------
 // The installed app checks the public releases page (package.json build.publish) at start and every 4 hours. A new
@@ -398,13 +480,14 @@ function installUpdate() {
   if (updater && updateState.status === 'ready') { quitting = true; updater.quitAndInstall(); }
   else if (updater && updateState.status === 'available') { wanted = updater.autoInstallOnAppQuit = true; setUpdate({ ...updateState, status: 'downloading', startup: true }); updater.downloadUpdate().catch(() => {}); }
 }
-ipcMain.handle('update:check', async () => {
+ipcMain.handle('update:check', async e => {
+  if (!sentBy(e, main)) return null;
   if (!updater) return { status: 'dev', current: app.getVersion() };
   if (!['ready', 'downloading', 'checking'].includes(updateState.status)) await updater.checkForUpdates().catch(() => {});
   return { ...updateState, current: app.getVersion() };
 });
-ipcMain.handle('update:state', () => ({ ...updateState, current: app.getVersion() }));
-ipcMain.on('update:install', installUpdate);
+ipcMain.handle('update:state', e => sentBy(e, main) ? { ...updateState, current: app.getVersion() } : null);
+ipcMain.on('update:install', e => { if (sentBy(e, main)) installUpdate(); });
 
 function showMain() { if (!main) return; if (main.isMinimized()) main.restore(); main.show(); main.focus(); }
 app.on('second-instance', showMain);
@@ -425,7 +508,7 @@ app.whenReady().then(async () => {
   try { require('fs').rmSync(path.join(app.getPath('userData'), 'Partitions', 'poe'), { recursive: true, force: true }); } catch {}
   createWindows();
   startUpdates(); server.onSettings(updateMode);
-  if (startHook()) { fg = startFg(); watchTimer = setInterval(watchGame, 500); server.onSettings(() => syncHotkey()); }
+  if (startHook()) { fg = startFg(); watchTimer = setInterval(watchGame, 500); server.onSettings(() => { syncHotkey(); syncMark(); }); }
   if (process.env.LOOTSMITH_SELFTEST) selfTest(); // shortcut: developer check only, needs LOOTSMITH_TEST_PROFILE too
 });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); try { hook && hook.stop(); } catch {} fg && fg.kill(); });

@@ -146,7 +146,7 @@ function view(item, icon, augs = {}) {
 const safe = (text, f) => { try { return f(read(text)); } catch { return null; } };
 function state(name, icon, augs) {
   const slots = {}, gear = wornBy(name);
-  for (const [k, g] of Object.entries(gear)) { const v = SLOTS.includes(k) && safe(g.text, i => view(i, icon, augs)); if (v) slots[k] = { ...v, at: g.at }; }
+  for (const [k, g] of Object.entries(gear)) { const v = SLOTS.includes(k) && safe(g.text, i => view(i, icon, augs)); if (v) slots[k] = { ...v, at: g.at, text: g.text }; } // text: for the gear check
   // what is written on your gear, added up, once for each weapon set
   const WANT = ['Life', 'Mana', 'Energy Shield', 'Runic Ward', 'Armour', 'Evasion', 'Spirit', ...RES.map(r => r + ' Resistance'), 'Chaos Resistance', ...ATT, '#% increased movement speed'];
   const totals = SETS.map(n => { const sum = {};
@@ -161,7 +161,7 @@ function compare(name, text) {
   return slotsFor(item.cls).filter(s => gear[s]).map(s => safe(gear[s].text, old => {
     if (/^[wo]\d$/.test(s) && OFFHAND.test(old.cls) !== off) return null; // a sword isn't compared with a shield
     const roll = pc.canRoll(old);
-    return { slot: SLOT_NAMES[s], name: old.name || old.base, same: gear[s].text.trim() === text.trim(), rows: changes(old, item), note: unfinished(old, item), roll: roll && { own: roll.own, P: { max: roll.P.max }, S: { max: roll.S.max } } };
+    return { id: s, slot: SLOT_NAMES[s], name: old.name || old.base, same: gear[s].text.trim() === text.trim(), rows: changes(old, item), note: unfinished(old, item), roll: roll && { own: roll.own, P: { max: roll.P.max }, S: { max: roll.S.max } } };
   })).filter(Boolean);
 }
 module.exports = { slotsFor, read, numbers, view, state, compare, save, current, pick, names: () => Object.keys(load().chars), reset: () => { data = picked = null; } };

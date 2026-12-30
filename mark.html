@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lootsmith symbol</title>
+<!--LANG-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+  :root { --gold-hi:#e6c98d; --bone:#e3d7c1; --text:"Alegreya Sans", "Segoe UI", system-ui, sans-serif; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:transparent; overflow:hidden; user-select:none; }
+  body { font:14.5px/1.4 var(--text); color:var(--bone); }
+  /* the symbol stays where it is; what opens goes to the side that has room */
+  #box { position:fixed; left:0; top:0; display:flex; align-items:flex-start; gap:4px; width:max-content; padding:4px; }
+  .left #box { left:auto; right:0; flex-direction:row-reverse; } .up #box { top:auto; bottom:0; align-items:flex-end; }
+  button { font:inherit; color:var(--bone); border:0; background:none; cursor:pointer; }
+  #m { flex:none; width:44px; height:44px; padding:0; opacity:.85; touch-action:none; } #m:hover, .on #m { opacity:1; } #m img { display:block; width:44px; height:44px; pointer-events:none; }
+  .card { border:1px solid #c9a86a80; border-radius:12px; box-shadow:0 1px 3px #000a; background:radial-gradient(90% 190px at 0% 0%, #c4532c40, transparent 75%), radial-gradient(135% 300px at 100% 0%, #2f6d7f8c, #2e617047 45%, transparent 88%), #131114f7; }
+  #menu { display:grid; padding:5px; } #menu button { padding:7px 16px 7px 12px; border-radius:8px; text-align:left; white-space:nowrap; } #menu button:hover { color:#fff3dc; background:#ffffff1f; }
+  #tools { display:flex; gap:4px; margin:6px 0; padding:3px; } #tools button { display:grid; place-items:center; width:26px; height:26px; padding:0; border-radius:8px; font-size:13px; } #tools button:hover { color:#fff3dc; background:#ffffff26; }
+  #tools [aria-pressed=true], #tools [aria-pressed=true]:hover { color:#17110b; background:#e3bd79; }
+  #tools svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div id="box">
+  <button id="m" aria-label="Lootsmith" aria-haspopup="true"><img src="icon.svg" alt=""></button>
+  <div id="menu" class="card" hidden><button data-open="boss">Bosses</button><button data-open="gear">Gear check</button><button data-open="maps">Map content</button><button data-open="mine">My gear</button><button data-open="stash">Stash search</button><button data-open="temple">Temple planner</button><button data-open="bases">White bases</button></div>
+  <div id="tools" class="card" hidden><button id="pin" title="Pin it here, so it can’t be dragged" aria-label="Pin it here, so it can’t be dragged" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M5.5 1.8h5M6.3 1.8v4.7L4 9.3h8L9.700 6.500V1.800M8 9.300v5"/></svg></button><button id="hide" title="Hide it. Settings brings it back" aria-label="Hide it. Settings brings it back">✕</button></div>
+</div>
+<script>
+  // The Lootsmith symbol over the game: a click opens the menu, a right-click the pin and the cross, and it can be dragged.
+  // app.js moves the window. It is only as big as what it shows, because a window takes every click on it away from the game.
+  const $ = id => document.getElementById(id), ask = (what, a, b) => window.lootsmith.mark(what, a, b);
+  let open = '', pinned = false, down = null;
+  async function show(what) {
+    open = what; $('menu').hidden = what !== 'menu'; $('tools').hidden = what !== 'tools'; document.body.classList.toggle('on', !!what);
+    const s = await ask('size', $('box').offsetWidth, $('box').offsetHeight); if (!s) return;
+    document.body.classList.toggle('left', s.left); document.body.classList.toggle('up', s.up); pinned = s.pin; $('pin').setAttribute('aria-pressed', pinned);
+  }
+  window.lsShut = () => { if (open) show(''); }; // you clicked in the game
+  const m = $('m');
+  m.onpointerdown = e => { if (e.button) return; m.setPointerCapture(e.pointerId); down = { x: e.screenX, y: e.screenY, moved: false }; };
+  m.onpointermove = e => { if (!down || pinned) return;
+    if (!down.moved) { if (Math.hypot(e.screenX - down.x, e.screenY - down.y) < 5) return; down.moved = true; ask('grab'); if (open) show(''); } // a small slip is still a click
+    ask('drag'); };
+  m.onpointerup = e => { if (!down || e.button) return; const { moved } = down; down = null; if (moved) ask('drop'); else show(open === 'menu' ? '' : 'menu'); };
+  m.onpointercancel = () => { if (down?.moved) ask('drop'); down = null; };
+  document.oncontextmenu = e => { e.preventDefault(); if (!down) show(open === 'tools' ? '' : 'tools'); };
+  if (window.Lang) { const T = b => Lang.T(b.textContent); $('menu').append(...[...$('menu').children].sort((a, b) => T(a).localeCompare(T(b)))); } // A to Z in your language too
+  $('menu').onclick = e => { const b = e.target.closest('[data-open]'); if (b) { show(''); ask(b.dataset.open); } };
+  $('pin').onclick = async () => { await ask('pin'); show('tools'); };
+  $('hide').onclick = () => ask('hide');
+  show('');
+</script>
+</body>
+</html>

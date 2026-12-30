@@ -29,6 +29,12 @@ function limiter(policy) {
   }
   return lim[policy];
 }
+// Once the trade site refuses anything, it refuses everything from this connection until the time is up (10 minutes, Dec 2026): nothing at all is sent before that.
+let block = null; // { until, at, policy, said }: what it answered is kept in the file, to see which limit it was
+function blockedFor() {
+  if (!block) { try { block = JSON.parse(fs.readFileSync(WAIT_FILE, 'utf8')).block; } catch {} if (!(block?.until > 0)) block = { until: 0 }; }
+  return Math.max(0, block.until - Date.now());
+}
 function waitTime(l, now = Date.now()) {
   let w = Math.max(0, l.until - now);
   for (const { max, per, hits } of l.rules) { // each rule keeps its own count: "600 per 6 hours" must not slow the 10-second rule
@@ -60,22 +66,30 @@ function saveLimits() {
     let all = {}; try { all = JSON.parse(fs.readFileSync(WAIT_FILE, 'utf8')) || {}; } catch {} // keep the limits this run hasn't used yet
     const now = Date.now();
     for (const [k, v] of Object.entries(lim)) { const keep = Math.max(...v.rules.map(r => r.per)) * 1000; all[k] = { until: v.until, hits: [...new Set(v.rules.flatMap(r => r.hits))].filter(t => t > now - keep).sort((a, b) => a - b).slice(-100) }; }
+    if (block?.until) all.block = block;
     fs.mkdirSync(CACHE_DIR, { recursive: true }); fs.writeFileSync(WAIT_FILE, JSON.stringify(all));
   } catch {}
 }
 const busyError = ms => new Error(`The trade site only allows a few searches a minute. Ready again in ${Math.ceil(ms / 1000)} seconds.`);
-async function request(policy, url, body, patience = MAX_WAIT) {
+const pausedError = ms => new Error(`The trade site has paused searches from your connection. Ready again in ${Math.ceil(ms / 1000)} seconds.`); // pc-ui.js looks for "paused"
+async function request(policy, url, body) {
   const l = limiter(policy);
   const run = async () => {
-    const w = waitTime(l);
-    if (w > patience) throw busyError(w);
-    if (w > 0) await new Promise(r => setTimeout(r, w));
+    for (;;) { // again after a wait: another request may have been refused meanwhile
+      const b = blockedFor(), w = waitTime(l); if (b) throw pausedError(b);
+      if (w > MAX_WAIT) throw busyError(w);
+      if (!w) break; await new Promise(r => setTimeout(r, w));
+    }
     { const t = Date.now(); for (const r of l.rules) r.hits.push(t); saveLimits(); }
     const res = await fetch(url, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(15000),
       headers: { 'user-agent': UA, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) })
       .catch(e => { throw new Error(e.name === 'TimeoutError' ? 'The trade site took too long to answer. Try again in a moment.' : 'Could not reach the trade site. Check your internet connection.'); });
     noteLimits(l, res.headers);
-    if (res.status === 429) { const s = +res.headers.get('retry-after') || 60; setTimeout_(l, s); throw busyError(s * 1000); }
+    if (res.status === 429) {
+      const s = +res.headers.get('retry-after') || 60, now = Date.now();
+      block = { until: now + s * 1000, at: now, policy, said: Object.fromEntries([...res.headers].filter(([k]) => /^(x-rate-limit|retry-after|server$)/.test(k))) };
+      saveLimits(); throw pausedError(s * 1000);
+    }
     const j = await res.json().catch(() => null);
     if (!res.ok) throw new Error(j?.error?.message || `trade site answered ${res.status}`);
     if (!j) throw new Error('The trade site is not answering properly right now. Try again in a few minutes.'); // e.g. a maintenance page
@@ -290,7 +304,7 @@ function parseItem(text) {
     else if ((m = raw.match(/^Unidentified(?: \(Tier (\d+)\))?$/))) { item.unid = true; if (m[1]) item.unidTier = +m[1]; }
     else if ((m = raw.match(/^\{ (.+?) \}$/))) { // advanced copy (Ctrl+Alt+C): "{ Prefix Modifier "Hale" (Tier: 3) — Life }"
       const h = m[1].toLowerCase();
-      modType = TAGS.find(x => h.startsWith(x)) || (/unique|prefix|suffix/.test(h) ? 'explicit' : modType);
+      modType = TAGS.find(x => h.startsWith(x)) || (/enhancement/.test(h.split('"')[0]) ? 'enchant' : /unique|prefix|suffix/.test(h) ? 'explicit' : modType); // the game heads an anointment and a corruption enchantment "Enhancement"
       incr = +(h.match(/(\d+)% increased$/)?.[1] || 0);
       const a = h.match(/(prefix|suffix) modifier/), tier = h.match(/\(tier: (\d+)\)/);
       affix = a ? { slot: a[1] === 'prefix' ? 'P' : 'S', tier: tier ? +tier[1] : null } : null;
@@ -578,19 +592,15 @@ async function resolveBase(item) {
   if (found) item.base = found;
 }
 
-const crowded = new Map(); // kinds of search whose first try gave mostly items below the numbers asked for -> when: for 10 minutes that try is skipped
-// Besides its stated limits the trade site blocked us for 10 minutes after some 14 requests in 10 seconds (Dec 2026): the extra ones keep a distance.
-const breathe = () => new Promise(r => setTimeout(r, 500));
-// The next ten of one search ({ q, ids, at, link, last }): those whose own numbers really are what was asked for go on pool.left. Returns how many fitted.
-async function fetchTen(pool, src) {
-  const { result } = await request('fetch', `${SITE}/api/trade2/fetch/${src.ids.slice(src.at, src.at + 10).join(',')}?query=${src.id}&realm=poe2`); let kept = 0; src.at += 10;
+// The next ten of a search: those whose own numbers really are what was asked for go on pool.out.
+async function fetchTen(pool) {
+  const { src } = pool, { result } = await request('fetch', `${SITE}/api/trade2/fetch/${src.ids.slice(src.at, src.at + 10).join(',')}?query=${src.id}&realm=poe2`); src.at += 10;
   for (const r of result || []) {
     if (!r || !r.listing.price) continue;
-    const p = r.listing.price, ex = pool.rates[p.currency] != null ? p.amount * pool.rates[p.currency] : null; if (ex != null) src.last = ex;
+    const p = r.listing.price, ex = pool.rates[p.currency] != null ? p.amount * pool.rates[p.currency] : null;
     const stats = listingStats(r.item); if (!asAsked(stats, pool.eq)) continue;
-    kept++; if (r.id && pool.seen.has(r.id)) continue; pool.seen.add(r.id);
     if (r.id && r.listing.account?.name) { offers.delete(r.id); offers.set(r.id, { lg: src.lg, q: src.q, account: r.listing.account.name, price: p }); if (offers.size > 1000) offers.delete(offers.keys().next().value); }
-    pool.left.push({ id: r.id, amount: p.amount, currency: p.currency, ex: ex && +ex.toPrecision(3), indexed: r.listing.indexed,
+    pool.out.push({ id: r.id, amount: p.amount, currency: p.currency, ex: ex && +ex.toPrecision(3), indexed: r.listing.indexed,
       online: r.listing.account?.online ? (r.listing.account.online.status || 'online') : 'offline', seller: r.listing.account?.lastCharacterName || r.listing.account?.name || '',
       ilvl: r.item.ilvl, corrupted: !!r.item.corrupted, stats, url: src.link,
       // Instant buyout listings carry a gold fee; in-person ones a whisper to copy. The picture and card let
@@ -599,7 +609,6 @@ async function fetchTen(pool, src) {
       icon: /^https:\/\/web\.poecdn\.com\//.test(r.item.icon || '') ? r.item.icon : '',
       card: card(r.item) });
   }
-  return kept;
 }
 // Travel: the same search again for one listing only, by its seller and exact price, so the trade site opens on just that item. No url: it isn't for sale any more.
 const offers = new Map(); // listing id -> what finds it
@@ -610,21 +619,20 @@ async function travel(id) {
   const s = await request('search', `${SITE}/api/trade2/search/poe2/${o.lg}`, q);
   return s.result?.includes(id) ? { url: o.url = `${SITE}/trade2/search/poe2/${o.lg}/${s.id}` } : { gone: true };
 }
-const cost = l => l.ex ?? Infinity, open = pool => pool.from.filter(s => s.at < s.ids.length);
-// Results that can go on: "Next page" in the panel fetches ten more of the same search, without searching again.
+// Results that can go on: a click on "Next" in the panel fetches ten more of the same search, without searching again.
 const lists = new Map(); let listId = 0;
+const open = pool => pool.src.at < pool.src.ids.length;
+// about: the number listed isn't exact, as some don't really have the numbers. looked: how many of the cheapest were looked at.
+function tell({ src, out }) {
+  const looked = Math.min(src.at, src.ids.length), all = looked >= src.total;
+  const total = all ? out.length : Math.max(out.length, Math.round(src.total * out.length / (looked || 1)));
+  return { total, looked, estimate: estimate(out.slice(0, 10), total), ...(!all && out.length < looked ? { about: true } : {}) };
+}
 async function nextPage(id, page) {
   const pool = lists.get(id); if (!pool) throw new Error('This list is too old to go on. Press Search for a new one.');
   const run = async () => {
-    const want = page * 10;
-    // two searches side by side: a listing is safe to show once neither search can still bring a cheaper one
-    for (let tries = 0; pool.out.length < want; tries++) {
-      const more = open(pool), edge = Math.min(...more.map(s => s.last ?? 0)), done = !more.length || tries === 4;
-      pool.left.sort((a, b) => cost(a) - cost(b)); const ready = done ? pool.left.length : pool.left.filter(l => cost(l) <= edge).length;
-      if (done || ready >= want - pool.out.length) { pool.out.push(...pool.left.splice(0, Math.min(ready, want - pool.out.length))); break; }
-      if (tries) await breathe(); await fetchTen(pool, more.reduce((a, b) => (b.last ?? 0) < (a.last ?? 0) ? b : a));
-    }
-    return { listings: pool.out.map(l => ({ ...l, like: like(l, pool.want || []) })), end: !pool.left.length && !open(pool).length };
+    if (pool.out.length < page * 10 && open(pool)) await fetchTen(pool); // one request a click, however few of them fit
+    return { ...tell(pool), listings: pool.out.map(l => ({ ...l, like: like(l, pool.want || []) })), end: !open(pool) };
   };
   return pool.busy = (pool.busy || Promise.resolve()).catch(() => {}).then(run); // one at a time: two clicks must not fetch the same ten twice
 }
@@ -632,36 +640,20 @@ async function search(league, query, rates, quick) {
   const key = league + JSON.stringify(query), hit = cache.get(key), lg = encodeURIComponent(league);
   if (hit && Date.now() - hit.at < 5 * 60 * 1000) return { ...hit.value, cached: true };
   if (quick) return { league, pending: true, total: 0, listings: [], estimate: null, url: `${SITE}/trade2/search/poe2/${lg}` };
-  // The cheapest listings whose own numbers really are what was asked for. One search is mostly enough; the others (see realQueries) only run when too many of its results fall short.
-  const eq = query.query.filters.equipment_filters?.filters || {}, queries = realQueries(query), pool = { eq, rates, seen: new Set(), left: [], out: [], from: [] }; let total = 0, all, about, url, failed;
-  const kind = JSON.stringify([query.query.type, query.query.filters.type_filters?.filters.category, Object.keys(eq)]), skip = queries.length > 1 && Date.now() - crowded.get(kind) < 10 * 60 * 1000;
-  for (const [n, q] of queries.entries()) try {
-    if (!n && skip) continue; if (n > (skip ? 1 : 0)) await breathe();
-    const s = await request('search', `${SITE}/api/trade2/search/poe2/${lg}`, q, n ? 12000 : undefined), ids = s.result || [], link = `${SITE}/trade2/search/poe2/${lg}/${s.id}`, src = { id: s.id, ids, at: 0, link, lg, q }; url ||= link; pool.from.push(src);
-    let kept = 0;
-    // shortcut: looks at the 30 cheapest at most, raise it if a search with a DPS or defence comes back too short
-    while (src.at < Math.min(ids.length, 30) && kept < 10 && !(src.at && !n && queries.length > 1 && kept < 4 && ids.length > 30)) {
-      if (src.at) await breathe(); kept += await fetchTen(pool, src);
-    }
-    const share = kept / Math.min(src.at, ids.length || 1); all = src.at >= ids.length;
-    if (!n) { total = all ? kept : Math.round((s.total || 0) * share); about = !all && share < 1; if (all || kept >= 10 || queries.length === 1) break; crowded.set(kind, Date.now()); pool.from.pop(); /* the others find the same ones and more */ }
-    else { total = Math.max(n > 1 ? total : 0, all ? kept : s.total || 0); about = true; }
-  } catch (e) { failed = e; }
-  if (failed && !pool.left.length) throw failed;
-  total = Math.max(total, pool.left.length); if (queries.length > 1) pool.left.sort((a, b) => cost(a) - cost(b)); const listings = pool.left.splice(0, 10); pool.out = [...listings];
-  const more = pool.left.length || open(pool).length ? ++listId : 0; if (more) { lists.set(more, pool); if (lists.size > 20) lists.delete(lists.keys().next().value); }
-  // about: the number listed isn't exact. part: the trade site refused a search, so there may be cheaper ones.
-  const value = { league, total, listings, estimate: estimate(listings, total), url: listings[0]?.url || url, ...(about ? { about: true } : {}), ...(failed ? { part: true } : {}), ...(more ? { more } : {}) };
-  if (failed) return value;
+  // One search and the sellers of its ten cheapest, never more by itself: extra ones used up the player's own and got us blocked for 10 minutes (Dec 2026).
+  const q = realQuery(query), s = await request('search', `${SITE}/api/trade2/search/poe2/${lg}`, q), ids = s.result || [], url = `${SITE}/trade2/search/poe2/${lg}/${s.id}`;
+  const pool = { eq: query.query.filters.equipment_filters?.filters || {}, rates, out: [], src: { id: s.id, ids, total: Math.max(s.total || 0, ids.length), at: 0, link: url, lg, q } };
+  if (ids.length) await fetchTen(pool);
+  const more = open(pool) ? ++listId : 0; if (more) { lists.set(more, pool); if (lists.size > 20) lists.delete(lists.keys().next().value); }
+  const value = { league, ...tell(pool), listings: [...pool.out], url, ...(more ? { more } : {}) };
   for (const [k, v] of cache) if (Date.now() - v.at >= 5 * 60 * 1000) cache.delete(k); // forget expired results
   cache.set(key, { at: Date.now(), value });
   return value;
 }
 
-// One search and one fetch per check, like EE2: with GGG's limits of a few searches a minute, loosening a search
-// automatically used them up and got us timed out. "Search again" with fewer ticks loosens it on request.
+// One search and one fetch per check, like EE2. near: the "Find similar items" button, also one search: with lower rolls and one line allowed to be missing.
 // quick: the item and its lines at once, without asking the trade site ("pending"), so the panel needn't stay empty until it answers.
-async function check({ text, item, picked, near, auto = true, sameBase, broad, mins = {}, maxes = {}, trade = {}, league: wanted, rates = {}, swaps = {}, exact, best, quick }) {
+async function check({ text, item, picked, near, sameBase, broad, mins = {}, maxes = {}, trade = {}, league: wanted, rates = {}, swaps = {}, exact, best, quick }) {
   item = item || parseItem(text);
   await matchMods(item); await resolveBase(item);
   await swapMods(item, swaps); addLimits(item);
@@ -674,28 +666,22 @@ async function check({ text, item, picked, near, auto = true, sameBase, broad, m
   const used = (picked || startPick(item, best)).filter(i => item.mods[i]) /* a saved check can know more lines than there are now */, own = item.mods.filter((m, i) => m.id && (OWN_TYPE.includes(m.type) || m.key) && (m.inTotal || (used.includes(i) && OWN(m)))).length; // lines inside a total still count as yours
   // Two unique jewels are seldom the same: Broad takes one with half of the lines or so, down to a single one.
   const mode = b => [b ? 0.8 : 0.9, !b ? 0 : randomOf(item) ? Math.max(0, Math.min(2, own - 1)) : own >= 3 ? 1 : 0];
-  let value = await search(league, buildQuery(item, used, sameBase, ...mode(broad).slice(0, 1), mins, mode(broad)[1], maxes, trade), rates, quick), autoBroad = false;
-  // Nothing at all with your rolls: one Broad search straight away (only on the first look, never in a loop).
+  near = near && !broad && !!own;
+  // near only uses the exact answer it still has: asking for that again would be a second search
+  let value = await search(league, buildQuery(item, used, sameBase, mode(broad)[0], mins, mode(broad)[1], maxes, trade), rates, quick || near), similar = null, autoBroad = false;
   // One of your own lines may be missing. With just one left outside the totals, that means not asking for it.
   const spare = mode(true)[1], lone = spare && used.filter(i => OWN(item.mods[i])).length <= spare, want = scored(item, used), few = !value.pending && !broad && !!own && value.total < 10 && new Set(value.listings.map(l => l.seller)).size < 5;
-  const wider = (f, lines) => search(league, buildQuery(item, lone ? used.filter(i => !OWN(item.mods[i])) : used, sameBase, f, lines, spare, maxes, trade), rates, quick);
-  let similar = null;
-  // refused (trade limit) or failed: keep the first answer rather than turning it into an error, unless it was asked for by hand (near)
-  if (few && (near || !picked)) try {
-    if (!value.total) { value = await wider(0.8, mins); broad = autoBroad = !value.pending; }
-    // A few sellers can ask anything, so similar items go beside their price. Those are only worth less than yours: when the cheap ones all lack the same line, that line makes the price, and it is insisted on once.
-    else if (near || auto && waitTime(limiter('search')) < 1000) for (let must = { ...mins }, has = [], round = 0; round < 2; round++) {
-      const got = await wider(spare ? 0.9 : 0.8, must); if (got.pending) { value = got; break; } if (got.total <= value.total) break;
-      const lack = lacking(got.listings, want), text = lack && lack.at.map(i => item.mods[i].text).join(' + '); similar = { total: got.total, listings: got.listings, estimate: got.estimate, url: got.url, more: got.more, about: got.about, spare: !!spare, has: [...has], lacks: text };
-      if (!lack || lone || got.total < 10 || want.some(w => w.stat)) break; // a DPS or defence takes several searches as it is
-      has.push(text); for (const i of lack.at) must[i] = minFor(item, item.mods[i], 0.9, mins);
-    }
-  } catch (e) { if (near && !similar) throw e; }
+  if (near && !quick) {
+    const got = await search(league, buildQuery(item, lone ? used.filter(i => !OWN(item.mods[i])) : used, sameBase, spare ? 0.9 : 0.8, mins, spare, maxes, trade), rates);
+    if (!value.total) { value = got; broad = autoBroad = true; } // nothing exact to show it beside
+    // A few sellers can ask anything, so similar items go beside their price. When the cheap ones mostly lack the same line, that line makes the price.
+    else if (got.total > value.total) { const lack = lacking(got.listings, want); similar = { ...got, spare: !!spare, lacks: lack && lack.at.map(i => item.mods[i].text).join(' + ') }; }
+  }
   const factor = mode(broad)[0];
   // For the panel: the minimum each line would search for (mine: worked out from your own roll, which its box shows), and which lines start folded away: only text the trade site has no search for, never one of the item's modifiers.
   for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins, maxes) : null; m.max = maxFor(item, m, factor, maxes, mins); m.mine = !m.span && !m.exact && m.value != null && (m.low ? !Number.isFinite(maxes[i]) : !Number.isFinite(mins[i]) && m.min === rollMin(m.value, factor)); m.hidden = !m.id && !m.affix; }
   for (const v of [value, similar]) if (v?.listings) { const pool = lists.get(v.more); if (pool) pool.want = want; v.listings = v.listings.map(l => ({ ...l, like: like(l, want) })); }
-  return { ...value, item, picked: used, broad: !!broad, autoBroad, ...(similar ? { similar } : few && !autoBroad && !value.pending ? near ? { none: true } : { near: true } : {}) };
+  return { ...value, item, picked: used, broad: !!broad, autoBroad, ...(similar ? { similar } : few && !autoBroad ? near ? { none: true } : { near: true } : {}) };
 }
 // A listed item's own numbers, as the game shows them now. The trade site's ("extended") are as if it had 20% quality: kept as "full".
 const DEFENCES = { ar: 'Armour', ev: 'Evasion Rating', es: 'Energy Shield', ward: 'Runic Ward' };
@@ -713,18 +699,12 @@ function listingStats(it) {
 const asAsked = (stats, eq) => ['dps', 'pdps', 'edps', ...Object.keys(DEFENCES)].every(k => !eq[k] || !((stats[k] || 0) < (eq[k].min ?? -Infinity) - 0.05) && !((stats[k] || 0) > (eq[k].max ?? Infinity) + 0.05));
 // The trade site searches armour, evasion, energy shield, ward and physical DPS as if every item had 20% quality: "at least 905 Armour"
 // also finds 757 (checked on 80 listed items, Dec 2026; corrupted items and those with 20% or more count as they are). We want the real
-// numbers. The search as asked finds them all, among others; when those crowd them out: items with some quality as asked, plus all items at
-// 1.2 times the number, which is what one without quality needs.
-// (Its quality filter never finds items without quality.) What still doesn't fit is dropped by asAsked.
-function realQueries(query) {
-  const f = query.query.filters, eq = f.equipment_filters?.filters || {}, keys = [...Object.keys(DEFENCES), 'pdps', 'dps'].filter(k => eq[k]), rotten = f.misc_filters?.filters?.corrupted?.option;
-  if (!keys.length || rotten === 'true') return [query];
-  const make = (change = {}, by) => { const q = structuredClone(query), e = q.query.filters.equipment_filters.filters;
-    for (const k of keys) { if (e[k].max != null) e[k].max = Math.ceil(e[k].max * 1.2) + 1; if (by && e[k].min != null) e[k].min = k === 'dps' ? e[k].min + Math.floor((eq.pdps?.min || 0) * 0.2) : Math.floor(e[k].min * 1.2) - 1; }
-    for (const [g, x] of Object.entries(change)) q.query.filters[g] = { ...q.query.filters[g], filters: { ...q.query.filters[g]?.filters, ...x } };
-    return q; };
-  if (f.type_filters?.filters?.quality || !keys.some(k => eq[k].min != null && (k !== 'dps' || eq.pdps?.min != null))) return [make()];
-  return [make(), make({ type_filters: { quality: { min: 1 } } }), make({}, true), ...(rotten ? [] : [make({ misc_filters: { corrupted: { option: 'true' } } })])];
+// numbers. The search as asked finds them all, among others, which asAsked drops; only a maximum has to be asked for higher.
+function realQuery(query) {
+  const f = query.query.filters, keys = [...Object.keys(DEFENCES), 'pdps', 'dps'].filter(k => f.equipment_filters?.filters[k]?.max != null);
+  if (!keys.length || f.misc_filters?.filters?.corrupted?.option === 'true') return query;
+  const q = structuredClone(query), e = q.query.filters.equipment_filters.filters; for (const k of keys) e[k].max = Math.ceil(e[k].max * 1.2) + 1;
+  return q;
 }
 // A listed item as the game shows it. The trade site sends a modifier as a plain string or as an object:
 // { description: "64% increased [Physical] Damage", domain: "fractured", mods: [{ tier: "P7" }] }. "[a|b]" is its link markup.
@@ -772,16 +752,17 @@ function scored(item, used) {
   }
   return [...out.values()];
 }
-// How much of each of those a listed item has: 1 is as good as yours or better, 0 means it isn't there.
+// How much of each of those a listed item has: 1 is as good as yours, 2 twice as good, 0 means it isn't there.
 function parts(l, want) {
   const have = [...(l.card?.groups || []).flat(), ...(l.card?.props || []).filter(p => p[0] === 'Grants Skill').map(p => ({ text: p.join(': '), kind: 'skill' }))].filter(m => m.kind !== 'free').flatMap(m => [...new Set([m.text, ...m.text.split('\n')])].map(text => ({ text, line: lineOf(m.kind, text) })));
   const num = (text, label) => { const n = rolls(text, label).nums.map(Math.abs); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : /\ban additional/i.test(text) ? 1 : 0; };
   // a line without a number to compare: there or not. A timeless jewel of the same name with another number: half.
-  return want.map(w => w.named ? Math.max(0, ...have.filter(h => h.line === w.line).map(h => w.value > 0 && num(h.text, w.label) !== w.value ? 0.5 : 1)) : Math.min(1, (w.stat ? l.stats?.[w.stat] || 0 : have.reduce((sum, h) => sum + (w.total ? w.total(h.line.replace(/^\w+\|/, '')) * num(h.text) : h.line === w.line ? num(h.text, w.label) : 0), 0)) / w.value));
+  return want.map(w => w.named ? Math.max(0, ...have.filter(h => h.line === w.line).map(h => w.value > 0 && num(h.text, w.label) !== w.value ? 0.5 : 1)) : (w.stat ? l.stats?.[w.stat] || 0 : have.reduce((sum, h) => sum + (w.total ? w.total(h.line.replace(/^\w+\|/, '')) * num(h.text) : h.line === w.line ? num(h.text, w.label) : 0), 0)) / w.value);
 }
 // The line that most of the cheapest ones lack
 const lacking = (listings, want) => { const all = listings.map(l => parts(l, want)), n = want.map((w, i) => all.filter(p => p[i] < 0.5).length), top = Math.max(...n, 0); return top >= 3 && top >= listings.length * 0.6 ? want[n.indexOf(top)] : null; };
-const like = (l, want) => want.length > 1 ? Math.round(parts(l, want).reduce((a, b) => a + b, 0) / want.length * 100) : null;
+// How close it is to yours. Twice your number is as far off as half of it: a much better item isn't a match, and its price says little about yours.
+const like = (l, want) => want.length > 1 ? Math.round(parts(l, want).reduce((a, p) => a + (p > 1 ? 1 / p : p), 0) / want.length * 100) : null;
 // Ignore a lone bait listing far below the rest, then take the median of the cheapest few.
 // Range: cheapest to the fifth-cheapest real listing. Reliability: how much there is to go on and how close the
 // cheapest prices sit together (a wide spread means sellers disagree and the estimate is a guess).
@@ -994,7 +975,7 @@ function kindMods(base) {
 function craftable(text) {
   const item = parseItem(text), roll = canRoll(item);
   if (!roll) throw new Error(item.unid ? 'Identify this item first. Its modifiers aren’t known yet.'
-    : !['Normal', 'Magic', 'Rare'].includes(item.rarity) || !item.ilvl ? 'The gear check is for Normal, Magic and Rare gear. This item can’t be crafted on.'
+    : !['Normal', 'Magic', 'Rare'].includes(item.rarity) || !item.ilvl ? 'Nothing can be crafted on this item.'
     : item.rarity !== 'Normal' && !item.advanced ? 'The game didn’t say which of its modifiers are prefixes and suffixes. Hover the item and press the key again.'
     : 'Lootsmith doesn’t know what can roll on this item.');
   return { item, roll };
@@ -1004,27 +985,45 @@ function gearInfo(text) {
   const { item, roll } = craftable(text);
   return { item: { name: item.name || item.base, base: roll.base, cls: item.cls, rarity: item.rarity, ilvl: item.ilvl, corrupted: !!item.corrupted }, roll, all: kindMods(roll.base) };
 }
+// The kinds the game names in a modifier's heading ("{ Unique Modifier — Elemental, Fire }"), as craft.js calls them: { line: [kinds] }
+function headKinds(text) {
+  const out = {}; let l = null;
+  for (const raw of text.split('\n').map(x => x.trim())) { const h = /^\{ .*?(?: [—-] (.*?))?\s*\}$/.exec(raw);
+    if (h) l = (h[1] || '').toLowerCase().split(/ [—-] /)[0].split(/,\s*/).map(t => /^(armour|evasion|energy shield|defences?)$/.test(t) ? 'defences' : t); else if (/^-+$/.test(raw)) l = null; else if (l && raw) out[norm(raw.replace(/\([^()]*\d[^()]*\)/g, ''))] = l; }
+  return out;
+}
+// The skill it grants is at level 20 already, so a Perfect Flux does nothing
+const skilled = text => { const l = [...text.matchAll(/^Grants Skill: .*?Level (\d+)/gm)]; return l.length && l.every(m => m[1] >= 20) ? { skilled: true } : {}; };
+// A unique can't be crafted on, but it has upgrades too
+function uniqueGuide(text) {
+  const p = modPools(), item = parseItem(text), base = item.base; if (!p.bases[base] || item.unid) return { steps: [] }; const kinds = headKinds(text), lines = k => item.mods.filter(m => m.type === k).map(m => ({ text: m.text })), rolled = k => item.mods.filter(m => m.type === k).map(m => ({ text: m.text, rolled: m.roll != null || !/^\{ /m.test(text) && /\d/.test(m.text) })) /* a plain copy doesn't say what can roll */, locked = lockedBy(item), tag = craftTag(item);
+  const it = { base, cls: p.bases[base][1], ilvl: item.ilvl, rarity: 'Unique', ...skilled(text), ...(locked ? { locked } : {}), ...(item.twice ? { twice: true } : {}), enchants: lines('enchant'), implicits: rolled('implicit'), ...(item.quality ? { quality: { pct: item.quality, ...(tag ? { tag } : {}) } } : {}), sockets: Array.from({ length: item.sockets || 0 }, (x, i) => lines('rune')[i] || null),
+    mods: rolled('explicit').map(m => ({ ...m, n: null, slot: '', tags: kinds[norm(m.text)] })) };
+  return { rarity: 'Unique', steps: [], ...(locked ? { locked } : {}), finish: item.mirrored || item.sanctified ? [] : Craft.finish(p, it) };
+}
 // The craft guide of the gear check. wants: the modifiers you marked for this kind of item, { key: [tier or 0, …] }; none: the ones most builds want.
 function craftGuide(text, wants = {}) {
+  if (/^Unique$/.test(parseItem(text).rarity)) return uniqueGuide(text);
   const p = modPools(), item = craftItem(text), own = p.pools[p.bases[item.base][0]], keyOf = n => wantKey(p.mods[n][0], p.mods[n][5]), any = Object.keys(wants).length > 0, mine = {};
-  if (item.locked) return { steps: [] };
+  if (item.locked) return { steps: [], locked: item.locked, finish: (i => i.mirrored || i.sanctified)(parseItem(text)) ? [] : Craft.finish(p, item) };
   const levels = new Map(); for (const n of own) { const k = keyOf(n); if (k in wants) levels.set(k, [...(levels.get(k) || []), p.mods[n][3]]); }
   for (const l of levels.values()) l.sort((a, b) => b - a); // the level of each tier, best first: what an essence or a bone gives is measured by it too
   const ok = any ? n => { const w = wants[keyOf(n)]; return !!w && (!w[0] || p.mods[n][3] >= (levels.get(keyOf(n))?.[w[0] - 1] ?? 0)); } : n => Craft.good(p, item, { n, text: p.mods[n][5] });
   if (any) for (const n of [...own, ...item.mods.filter(m => m.n != null).map(m => m.n)]) mine[Craft.kind(item, p.mods[n][5])] = item.mods.some(m => m.n === n) ? ok(n) : keyOf(n) in wants;
   if (any) for (const m of item.mods) if (m.n == null) mine[Craft.kind(item, m.text)] = wantKey(m.slot, m.text) in wants;
-  return { any, base: item.base, rarity: item.rarity, ilvl: item.ilvl, ...Craft.guide(p, item, ok, mine) };
+  return { any, base: item.base, rarity: item.rarity, ilvl: item.ilvl, gear: Craft.gearFits('Equipment', item.cls), ...Craft.guide(p, item, ok, mine) };
 }
 // A copied item as the crafting simulator starts from it (craft.js): its prefixes and suffixes by their place in the modifier list
+const craftTag = item => { const kind = item.qualityKind?.toLowerCase().replace(/s$/, ''); return kind && modPools().craft.tags.find(t => t.replace(/s$/, '') === kind); }; // what a catalyst raised
 function craftItem(text) {
   const { item, roll: { base, locked, P, S } } = craftable(text), { mods, pools: lists, bases, craft } = modPools(), at = bases[base][0], key = t => norm(t.replace(RANGE, '#')).toLowerCase();
   const pool = [...lists[at], ...craft.des[at], ...craft.other[at], ...Object.values(craft.made).flatMap(m => m.at[at] || [])], lines = k => item.mods.filter(m => m.type === k).map(m => m.text);
-  const kind = item.qualityKind?.toLowerCase().replace(/s$/, ''), tag = kind && craft.tags.find(t => t.replace(/s$/, '') === kind);
-  return { base, cls: bases[base][1], ilvl: item.ilvl, rarity: item.rarity, ...(locked ? { locked } : {}), ...(item.twice ? { twice: true } : {}), extra: { P: P.max - most(item), S: S.max - most(item) }, // beyond a Rare's own
-    implicits: lines('implicit').map(text => ({ text })), enchants: lines('enchant').map(text => ({ text })), ...(item.quality ? { quality: { name: 'Quality', pct: item.quality, ...(tag ? { tag } : {}) } } : {}),
+  const tag = craftTag(item), kinds = headKinds(text);
+  return { base, cls: bases[base][1], ilvl: item.ilvl, rarity: item.rarity, ...skilled(text), ...(locked ? { locked } : {}), ...(item.twice ? { twice: true } : {}), ...(item.fractured ? { fractured: true } : {}), extra: { P: P.max - most(item), S: S.max - most(item) }, // beyond a Rare's own
+    implicits: item.mods.filter(m => m.type === 'implicit').map(m => ({ text: m.text, ...(m.roll != null ? { rolled: true } : {}) })), enchants: lines('enchant').map(text => ({ text })), ...(item.quality ? { quality: { name: 'Quality', pct: item.quality, ...(tag ? { tag } : {}) } } : {}),
     sockets: Array.from({ length: item.sockets || 0 }, (x, i) => lines('rune')[i] ? { name: 'Socketed', text: lines('rune')[i] } : null),
     mods: item.affixes.filter(a => a.text).map(a => { const same = pool.filter(n => mods[n][0] === a.slot && key(mods[n][5]) === key(a.text)), n = same.find(n => mods[n][4] === a.name) ?? null;
-      return { n, slot: a.slot, text: a.text, ...Object.fromEntries([['fractured', 'fixed'], ['desecrated', 'des'], ['crafted', 'crafted']].filter(([k]) => lines(k).some(l => a.text.split('\n').includes(l))).map(([, f]) => [f, true])),
+      return { n, slot: a.slot, text: a.text, ...(n == null && kinds[norm(a.text.split('\n')[0])] ? { tags: kinds[norm(a.text.split('\n')[0])] } : {}), ...Object.fromEntries([['fractured', 'fixed'], ['desecrated', 'des'], ['crafted', 'crafted']].filter(([k]) => lines(k).some(l => a.text.split('\n').includes(l))).map(([, f]) => [f, true])),
         ...(/^(Unrevealed )?Desecrated (Prefix|Suffix)( Modifier)?$/i.test(a.text.trim()) ? { n: null, des: true, hidden: { min: 0 } } : {}) }; }) }; // still to be revealed at the Well of Souls
 }
 async function swapMods(item, swaps) {

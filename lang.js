@@ -10,7 +10,7 @@
   const squash = s => s.replace(/\s+/g, ' ').trim(), up = s => s.charAt(0).toUpperCase() + s.slice(1), down = s => s.charAt(0).toLowerCase() + s.slice(1);
   const LATIN = /[A-Za-z]/;
   // 1 предмет, 2 предмета, 5 предметов; 1 objeto, 2 objetos
-  const plural = (n, a, es) => { n = Math.abs(parseFloat(String(n).replace(/[\s,]/g, ''))); if (es) return a[n === 1 ? 0 : 1]; if (n % 1) return a[1]; const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a[0] : d >= 2 && d <= 4 && (h < 12 || h > 14) ? a[1] : a[2] ?? a[1]; };
+  const plural = (n, a, es) => { n = Math.abs(parseFloat(/[\d.]+(?=\D*$)/.exec(String(n).replace(/[\s,]/g, '')))); /* the last number: "Free: 2 prefixes, 3" suffixes */ if (es) return a[n === 1 ? 0 : 1]; if (n % 1) return a[1]; const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a[0] : d >= 2 && d <= 4 && (h < 12 || h > 14) ? a[1] : a[2] ?? a[1]; };
   const put = (to, args, es) => to.replace(/\{(\d+)(?:\|([^}]*))?\}/g, (m, i, w) => w ? plural(args[i], w.split('|'), es) : args[i] ?? '');
 
   // One modifier wording as a key with its numbers taken out, and which of them change: "+{0} to Strength" -> "# to Strength", ['{0}']

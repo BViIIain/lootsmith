@@ -38,6 +38,11 @@
   Object.assign(OMENS, { 'Omen of Greater Exaltation': { on: 'exalt', two: true }, 'Omen of Catalysing Exaltation': { on: 'exalt', boost: true }, 'Omen of Whittling': { on: 'chaos', low: true }, 'Omen of Light': { on: 'annul', des: true },
     'Omen of the Sovereign': { on: 'bone', lich: 'Ulaman' }, 'Omen of the Liege': { on: 'bone', lich: 'Amanamu' }, 'Omen of the Blackblooded': { on: 'bone', lich: 'Kurgal' }, 'Omen of Putrefaction': { on: 'bone', all: true }, 'Omen of Abyssal Echoes': { on: 'reveal' },
     'Omen of the Blessed': { on: 'divine', implicit: true }, 'Omen of Sanctification': { on: 'divine', holy: true } });
+  // Runes and cores that change what can be crafted on an item (the game's texts): [name, gear, what it does, only: 'R' Rare, 'U' also Unique, '!' only Unique]
+  const SPECIAL = [["Serle's Triumph", 'All Equipment', '+1 Suffix Modifier allowed'], ["Astrid's Creativity", 'All Equipment', 'Can have 1 additional Crafted Modifier'], ["Uhtred's Sidereus", 'Boots', 'Can roll Chronomancy modifiers'], ["Kolr's Hunt", 'Gloves', 'Can roll Marksman modifiers'], ["Katla's Gloom", 'Gloves', 'Can roll Decay modifiers'],
+    ["Vorana's Carnage", 'Helmet', 'Can roll Berserking modifiers'], ["Medved's Tending", 'Body Armour', 'Can roll Soul modifiers'], ["Thrud's Might", 'Weapon', 'Can roll Destruction modifiers'], ['Passion of Aldur', 'Weapon', 'Transforms all Cold and Lightning modifiers on the item into equivalent Fire modifiers', 'R'], ['Breath of Aldur', 'Weapon', 'When socketed, transforms all Fire and Lightning modifiers to equivalent Cold modifiers', 'R'],
+    ['Ire of Aldur', 'Weapon', 'Transforms all Fire and Cold modifiers on the item into equivalent Lightning modifiers', 'R'], ['Betrayal of Aldur', 'Weapon', 'Transforms all Fire, Cold and Lightning modifiers on the item into equivalent Chaos modifiers', 'R'], ["Cadigan's Epiphany", 'Gloves', 'Destroys all Augment Sockets on the item to create a Jewel Socket', 'U'], ['Raven-Touched Shard', 'Helmet', 'The helmet can take a notable passive skill, like an amulet', 'U'],
+    ...[['Devotion', 'Helmet'], ['Vitality', 'Body Armour'], ['Alacrity', 'Gloves'], ['Inoculation', 'Boots']].map(([n, gear]) => ["Atziri's Soul Core of " + n, gear, 'Corrupting will always result in change', 'U']), ["Aldur's Legacy", 'All Equipment', 'Destroys a Kalguuran or Ezomyte Unique to create a Rune with its power', '!']];
   // what a name does: { op, … }, or null when it isn't a crafting currency we know
   function tool(p, name) {
     if (TOOLS[name]) return TOOLS[name];
@@ -53,7 +58,8 @@
   const most = (item, s) => item.rarity === 'Normal' ? 0 : item.rarity === 'Magic' ? 1 : (jewel(item) ? 2 : 3) + (item.extra?.[s] || 0);
   const slotOf = (p, m) => m.slot || p.mods[m.n][0];
   const free = (p, item, s) => Math.max(0, most(item, s) - item.mods.filter(m => slotOf(p, m) === s).length);
-  const socketsMost = item => gearFits('Armour', item.cls) || gearFits('Weapon', item.cls) ? (['Body Armour', 'Staff', ...TWO, ...GEAR['ranged weapon']].includes(item.cls) ? 2 : 1) : 0;
+  const BEJEWELLED = ['Twilight Longsword', 'Montante', 'Ornate Longsword', 'Primordial Blade']; // the game: they can't gain sockets
+  const socketsMost = item => BEJEWELLED.includes(item.base) ? 0 : gearFits('Armour', item.cls) || gearFits('Weapon', item.cls) ? (['Body Armour', 'Staff', ...TWO, ...GEAR['ranged weapon']].includes(item.cls) ? 2 : 1) : 0;
   const qualityMost = (p, item) => Math.min(50, Math.max({ 'Breach Ring': 40, 'Refined Breach Ring': 45 }[item.base] || 20, ...(item.sockets || []).map(s => +/Maximum Quality is (\d+)%/i.exec(s?.text)?.[1] || 0)) + (item.mods.some(m => /to Maximum Quality$/i.test(m.text)) ? 20 : 0));
   // "+1 Suffix Modifier allowed" and the like, from a base's own line, a jewel's modifier or a rune. by: -1 when it goes again
   function allow(item, text, by = 1) { const extra = { P: item.extra?.P || 0, S: item.extra?.S || 0 }, l = [...text.matchAll(/([+-]\d) (Prefix|Suffix) Modifiers? allowed/g)]; for (const m of l) extra[m[2][0]] += by * m[1]; return l.length ? { ...item, extra } : item; }
@@ -62,7 +68,7 @@
   const roll = (text, rnd) => text.replace(RANGE, (all, a, b) => { const d = Math.max(...[a, b].map(x => (x.split('.')[1] || '').length)), k = 10 ** d, lo = Math.round(a * k), hi = Math.round(b * k);
     return String((Math.min(lo, hi) + Math.floor(rnd() * (Math.abs(hi - lo) + 1))) / k); });
   const ranges = text => [...text.matchAll(RANGE)].map(m => m[1] + '-' + m[2]).join(', ');
-  const tagged = (p, m, tag) => !!tag && m.n != null && (p.craft?.modTags[m.n] || []).includes(p.craft.tags.indexOf(tag));
+  const tagged = (p, m, tag) => !!tag && (m.n != null ? (p.craft?.modTags[m.n] || []).includes(p.craft.tags.indexOf(tag)) : !!m.tags?.includes(tag)); // m.tags: from the game's own heading, for a unique's modifiers
   const scale = x => 10 ** (x.split('.')[1] || '').length; // 10 for "0.6": its decimals are kept, and whole numbers don't drift
   // A modifier as the item shows it: catalyst quality raises the ones of its kind. shortcut: implicits aren't raised, the list has no kinds for them.
   const shown = (p, item, m) => tagged(p, m, item.quality?.tag) ? m.text.replace(/\d+(\.\d+)?/g, x => { const k = scale(x); return String(Math.floor(Math.round(x * k) * (100 + item.quality.pct) / 100) / k); }) : m.text;
@@ -142,7 +148,7 @@
       case 'aug': return r === 'Magic' ? full() : 'Only on a Magic item';
       case 'regal': return small(item) ? 'This can’t be Rare' : r === 'Magic' ? '' : 'Only on a Magic item';
       case 'alch': return small(item) ? 'This can’t be Rare' : r === 'Rare' ? 'Only on Normal or Magic' : '';
-      case 'exalt': return r !== 'Rare' ? 'Only on a Rare item' : o.boost && !item.quality?.tag ? 'The omen needs catalyst quality' : full();
+      case 'exalt': return r !== 'Rare' ? 'Only on a Rare item' : o.boost && !item.quality?.tag ? 'The omen needs catalyst quality' : full() || (o.two && (o.side ? free(p, item, o.side) : free(p, item, 'P') + free(p, item, 'S')) < 2 ? 'The omen needs two free slots' : '');
       case 'chaos': return r !== 'Rare' ? 'Only on a Rare item' : loose(p, item, o).length ? '' : 'Nothing to swap';
       case 'annul': return loose(p, item, o).length ? '' : o.des ? 'No desecrated modifier' : 'Nothing to remove';
       case 'divine': return o.holy ? (r === 'Rare' ? '' : 'The omen needs a Rare item') : (!o.implicit && item.mods.some(m => !m.fixed && m.n != null && ranges(p.mods[m.n][5]))) || (item.implicits || []).some(i => i.from) ? '' : 'No numbers to reroll';
@@ -212,8 +218,6 @@
         const what = Math.floor(rnd() * 4);
         if (what === 1 && loose(p, item).length) { const l = loose(p, item), k = 1 + Math.floor(rnd() * Math.min(3, l.length)); for (let i = 0; i < k; i++) out = drop(out, pick(loose(p, out).filter(m => !added.includes(m)), rnd)); for (let i = 0; i < k; i++) out = add(out, {}); }
         else if (what === 2) { const two = item.mods.some(m => /gains two Enchantments/i.test(m.text)); out = enchant(out); if (two) out = enchant(out); if (!added.length) nothing(); }
-        // shortcut: how much a wand or staff gains isn't published, so any amount up to 23% is as likely
-        else if (what === 3 && /^(Wand|Staff)$/.test(item.cls)) { const was = item.quality?.pct || 0; if (was < 23) { out.quality = { ...(item.quality || { name: 'Quality' }), pct: was + 1 + Math.floor(rnd() * (23 - was)) }; note = `Quality: ${out.quality.pct}%`; } else nothing(); }
         else if (what === 3 && socketsMost(item)) { out = { ...out, sockets: [...item.sockets || [], null] }; note = '1 extra socket'; }
         else if (what === 3 && jewel(item)) { if (rnd() < 0.5 && loose(p, item).length) out = drop(out, pick(loose(p, item), rnd)); else { const before = out; out = add({ ...as(out, 'Rare'), extra: { P: (item.extra?.P || 0) + 1, S: (item.extra?.S || 0) + 1 } }, {}); if (out.mods.length === before.mods.length) { out = before; nothing(); } } }
         else nothing(); }
@@ -261,7 +265,7 @@
     if (t.op === 'bone' && !o.all) { const l = boneWays(p, item, o); return total(l.map(([, s]) => [s, `Unrevealed ${s === 'P' ? 'prefix' : 'suffix'}`, 100 / l.length])); }
     if (t.op === 'augment') return even([['', t.aug.filter(a => gearFits(a[0], item.cls)).flatMap(a => a[1]).join('\n')]]);
     if (t.op === 'architect') return even([['', 'A second corruption enchantment'], ['', 'The item is destroyed']]);
-    if (t.op === 'vaal') return small(item) ? even([['', 'Quality goes up or down by up to 10%']]) : even([['', 'Nothing changes'], ['', loose(p, item).length ? 'Up to 3 modifiers are replaced' : 'Nothing changes (no modifiers to replace)'], ['', 'A corruption enchantment is added'], ['', jewel(item) ? 'A modifier is added or removed' : /^(Wand|Staff)$/.test(item.cls) ? 'Quality goes up (to 23% at most)' : socketsMost(item) ? 'An extra socket' : 'Nothing changes (no sockets on jewellery)']]);
+    if (t.op === 'vaal') return small(item) ? even([['', 'Quality goes up or down by up to 10%']]) : even([['', 'Nothing changes'], ['', loose(p, item).length ? 'Up to 3 modifiers are replaced' : 'Nothing changes (no modifiers to replace)'], ['', 'A corruption enchantment is added'], ['', jewel(item) ? 'A modifier is added or removed' : socketsMost(item) ? 'An extra socket' : 'Nothing changes (no sockets on jewellery)']]);
     const picked = t.op === 'mark' && markable(item).includes(at) && item.mods[at]; if (t.op === 'mark' && !picked) return { list: [], guess: false, note: NOTES.mark };
     if (!['trans', 'aug', 'regal', 'alch', 'exalt', 'chaos', 'mark'].includes(t.op)) return { list: [], guess: false };
     const sum = new Map(); let guess = false, rough = false;
@@ -377,6 +381,9 @@
     const each = (ns, part) => { for (const n of ns) { add(n, part / ns.length); if (ok(n)) hit += part / ns.length; } };
     if (t.op === 'trans' || t.op === 'aug' || t.op === 'regal' || (t.op === 'exalt' && !o.two)) one(t.op === 'trans' ? as(item, 'Magic') : t.op === 'regal' ? as(item, 'Rare') : item, 100, o);
     else if (t.op === 'chaos') { const l = loose(p, item, o); for (const m of l) { one(without(item, m), 100 / l.length); if (wanted(m)) lose += 100 / l.length; } }
+    else if (t.op === 'annul') { const l = loose(p, item, o); for (const m of l) if (wanted(m)) lose += 100 / l.length; }
+    else if (t.op === 'lock') return { op: t.op, name, omens, hit: 0, lose: 0, about: false, list: [] };
+    else if (t.op === 'fracture') { const l = item.mods.filter(m => !m.des); return { op: t.op, name, omens, hit: l.filter(wanted).length / l.length * 100, lose: 0, about: false, list: l.map(m => ({ slot: slotOf(p, m), text: m.text, p: 100 / l.length, want: wanted(m) })) }; }
     else if (t.op === 'up') each(ups(p, item, t), 100);
     else if (t.op === 'swap' || t.op === 'emotion') { const l = swaps(p, item, t, o); for (const [m, ns] of l) { each(ns, 100 / l.length); if (wanted(m)) lose += 100 / l.length; } }
     else { const RUNS = 400, rnd = seeded(7); about = true; // several at once, or three to choose from: tried out
@@ -385,22 +392,102 @@
     return { op: t.op, name, omens, hit, lose, about, list: [...rows.values()].map(r => ({ slot: r.slot, text: r.text, p: r.good || r.p, want: r.good > 0 })).sort((x, y) => y.want - x.want || y.p - x.p) };
   }
   // For each kind of step the version with the best chance (plain: the simple one, when that isn't it), best first
-  function moves(p, item, ok, wanted) {
+  function moves(p, item, ok, wanted, first) { // first: the orb the guide puts first, so its omens are counted on the same one
     const grades = n => ['', 'Greater ', 'Perfect '].map(g => g + n), both = free(p, item, 'P') && free(p, item, 'S'), sides = end => [['Omen of Sinistral ' + end], ['Omen of Dextral ' + end]], at = here(p, item);
-    const level = n => Math.max(0, ...(p.craft.made[n].at[at] || []).map(k => p.mods[k][3])), made = Object.keys(p.craft.made).filter(n => p.craft.made[n].at[at]?.some(ok)).sort((a, b) => level(b) - level(a));
+    const level = n => Math.max(0, ...(p.craft.made[n].at[at] || []).map(k => p.mods[k][3])), made = Object.keys(p.craft.made).filter(n => p.craft.made[n].at[at]?.length).sort((a, b) => level(b) - level(a));
     const bones = Object.keys(TOOLS).filter(n => TOOLS[n].op === 'bone').sort((a, b) => /^Preserved/.test(b) - /^Preserved/.test(a)), lords = Object.keys(OMENS).filter(n => OMENS[n].lich).map(n => [n]);
     const all = [[grades('Orb of Transmutation'), [[]]], [grades('Orb of Augmentation'), [[]]], [grades('Regal Orb'), [[]]], [['Orb of Alchemy'], [[]]],
       [grades('Exalted Orb'), [[], ...(both ? sides('Exaltation') : []), ['Omen of Greater Exaltation']]], [bones, [[], ...sides('Necromancy'), ...lords]], [grades('Chaos Orb'), [[], ['Omen of Whittling'], ...sides('Erasure')]],
-      [made.filter(n => tool(p, n).op === 'up'), [[]]], [made.filter(n => tool(p, n).op !== 'up'), [[], ...sides('Crystallisation')]]];
+      [made.filter(n => tool(p, n).op === 'up'), [[]]], [made.filter(n => tool(p, n).op !== 'up'), [[], ...sides('Crystallisation')]], [['Orb of Annulment'], [[], ...sides('Annulment'), ['Omen of Light']]], [['Fracturing Orb'], [[]]], [["Hinekora's Lock"], [[]]]].filter(([names]) => names.length);
+    // The other essences or alloys that do the same job: which one is best depends on the build, so the player picks. Each kind once, in the best version this item can take.
+    const choices = b => { const kin = new Map(); for (const g of ['Perfect ', 'Greater ', '', 'Lesser ']) for (const n of Object.keys(p.craft.made)) { const k = n.replace(/^(Perfect|Greater|Lesser) /, ''); if (kin.has(k) || !(g ? n.startsWith(g) : n === k) || !p.craft.made[n].at[at]?.length || tool(p, n).op !== b.op) continue;
+        const r = [b.omens, [], ...(b.op === 'swap' ? sides('Crystallisation') : [])].map(o => look(p, item, n, o, ok, wanted)).find(Boolean); if (r) kin.set(k, { name: n, want: r.hit > 0, lose: r.lose, texts: [...new Set(p.craft.made[n].at[at].map(i => p.mods[i][5]))] }); }
+      return [...kin.values()].sort((x, y) => y.want - x.want || x.name.localeCompare(y.name)); };
+    // Every way to use a currency: each version of the orb, and each omen or pair of omens the game lets work together on this item.
+    // takes: what it can take off, so the player sees which one goes
+    const has = s => item.mods.some(m => !m.fixed && slotOf(p, m) === s), mix = (...l) => l.reduce((a, b) => a.flatMap(x => b.map(y => [...x, ...y])), [[]]), side = (end, ok = true) => [[], ...(ok ? sides(end) : [])];
+    const PAIRS = { exalt: () => mix(side('Exaltation', both), [[], ['Omen of Greater Exaltation']], [[], ...(item.quality?.tag ? [['Omen of Catalysing Exaltation']] : [])]), chaos: () => mix([[], ['Omen of Whittling']], side('Erasure', has('P') && has('S'))),
+      annul: () => [...side('Annulment', has('P') && has('S')), ['Omen of Light']], swap: () => side('Crystallisation', has('P') && has('S')), bone: () => [...mix(side('Necromancy'), [[], ...lords]), ['Omen of Abyssal Echoes'], ['Omen of Putrefaction']] };
+    // An essence or alloy the player still has to choose: what an omen can take off counts for all of them together, and `only` names those it works with when it isn't every one.
+    // An omen goes with the best orb; where that one can't have it (Altered bones), with the best of the others.
+    const every = (best, names, pick) => { const base = first && tool(p, first).op === best.op && !pick.length ? first : best.name, l = [], row = m => ({ slot: slotOf(p, m), text: m.text, want: wanted(m) }), push = (n, o) => { const t = tool(p, n), e = effect(t.op, o);
+        if (t.op === 'swap') { const fit = (pick.length ? pick.map(c => c.name) : [n]).map(x => [x, blocked(p, item, x, o) ? [] : swaps(p, item, tool(p, x), e).map(y => y[0])]).filter(x => x[1].length); if (!fit.length) return;
+          const out = [...new Set(fit.flatMap(x => x[1]))], risk = fit.map(x => x[1].filter(wanted).length / x[1].length * 100); return l.push({ name: '', omens: o, lose: Math.max(...risk), upTo: risk.some(x => Math.abs(x - risk[0]) > 1), takes: out.map(row), ...(fit.length < pick.length ? { only: fit.map(x => x[0]) } : {}) }); }
+        if (o[0] === 'Omen of Abyssal Echoes') return l.push({ name: n, omens: o, says: 'echo' });
+        if (e.all) return blocked(p, item, n, o) || l.push({ name: n, omens: o, says: 'all' });
+        const r = look(p, item, n, o, ok, wanted) || (o.length ? names.map(x => look(p, item, x, o, ok, wanted)).filter(Boolean).sort((a, b) => b.hit - b.lose - (a.hit - a.lose))[0] : null); if (!r) return;
+        if (e.low && loose(p, item, { side: e.side }).some(m => m.n == null && !m.hidden)) return l.push({ name: r.name, omens: o, says: 'low' }); // the level of one of them isn't known, so neither is which one goes
+        l.push({ name: r.name, ...(r.name !== n ? { other: true } : {}), omens: o, hit: t.op === 'annul' ? undefined : r.hit, lose: r.lose, about: r.about, ...(/^(chaos|annul)$/.test(t.op) ? { takes: loose(p, item, e).map(row) } : {}) }); };
+      for (const n of names) push(n, []); for (const o of (PAIRS[best.op] || (() => []))()) if (o.length) push(base, o); return l; };
     return all.flatMap(([names, omens]) => { let best = null, plain = null;
       for (const o of omens) for (const n of names) { const r = look(p, item, n, o, ok, wanted); if (!r) continue; plain = plain || r; if (!best || r.hit - r.lose > best.hit - best.lose + 1) best = r; } // 1: a costlier one has to be worth it
-      return best && best.hit > best.lose ? [{ ...best, ...(plain !== best && !p.craft.made[best.name] ? { plain: { name: plain.name, hit: plain.hit } } : {}) }] : []; }).sort((a, b) => b.hit - b.lose - (a.hit - a.lose));
+      const pick = best && p.craft.made[best.name] ? choices(best) : [], many = pick.length > 1 ? { choices: pick, lose: Math.max(...pick.map(c => c.lose)), upTo: pick.some(c => Math.abs(c.lose - pick[0].lose) > 1) } : {};
+      if (!best) return []; const ways = every(best, p.craft.made[best.name] ? [best.name] : names, pick);
+      return [{ ...best, ...many, ...(ways.length > 1 ? { ways } : {}), ...(best.hit > best.lose && best.op !== 'fracture' ? {} : { weak: true }), ...(plain !== best && !p.craft.made[best.name] ? { plain: { name: plain.name, hit: plain.hit } } : {}) }]; }).sort((a, b) => !!a.weak - !!b.weak || b.hit - b.lose - (a.hit - a.lose));
   }
+  // The currencies that can't be used on it now but could be later, or could have been: { name, why }. Not the ones only for an item of a lower rarity.
+  function later(p, item, steps) {
+    const have = new Set(steps.map(s => s.op)), at = here(p, item), past = ['Normal', 'Magic', 'Rare'].indexOf(item.rarity), made = Object.keys(p.craft.made).filter(n => p.craft.made[n].at[at]?.length), any = op => made.find(n => tool(p, n).op === op);
+    const names = ['Orb of Augmentation', 'Regal Orb', any('up'), 'Exalted Orb', Object.keys(TOOLS).find(n => TOOLS[n].op === 'bone' && gearFits(TOOLS[n].gear, item.cls) && !(TOOLS[n].most < item.ilvl)), 'Chaos Orb', any('swap'), any('emotion'), 'Orb of Annulment', 'Fracturing Orb'].filter(Boolean);
+    // for the ones that can be used: the omens and stronger versions that don't work on it now
+    const used = new Set(steps.flatMap(s => [s, ...(s.ways || [])]).flatMap(w => [w.name, ...(w.omens || [])])), plain = { exalt: 'Exalted Orb', chaos: 'Chaos Orb', annul: 'Orb of Annulment', swap: any('swap'), trans: 'Orb of Transmutation', aug: 'Orb of Augmentation', regal: 'Regal Orb', bone: names.find(n => tool(p, n).op === 'bone') };
+    const extra = [...have].flatMap(op => !plain[op] ? [] : [...Object.keys(TOOLS).filter(n => TOOLS[n].op === op && !(op === 'bone' && !gearFits(TOOLS[n].gear, item.cls))).map(n => [n, TOOLS[n].min > item.ilvl ? `Needs item level ${TOOLS[n].min} or higher` : blocked(p, item, n, [])]), ...Object.keys(OMENS).filter(o => OMENS[o].on === op).map(o => [o, op === 'swap' && !item.mods.some(m => !m.fixed && slotOf(p, m) === OMENS[o].side) ? 'Nothing to remove' : blocked(p, item, plain[op], [o]).replace('Not with this omen', 'Only for weapons, quivers and jewellery') || (OMENS[o].side ? 'The orb already does this without it' : '')])]).filter(([n, why]) => why && !used.has(n)).map(([name, why]) => ({ name, why }));
+    return names.filter(n => !have.has(tool(p, n).op)).map(n => ({ name: n, op: tool(p, n).op, why: blocked(p, item, n, []) })).filter(x => x.why && x.why !== 'This can’t be Rare' && !(small(item) && x.why === 'Only on a Rare item') && !(past > 0 && /a Normal item$/.test(x.why)) && !(past > 1 && /a Magic item$/.test(x.why))).concat(extra);
+  }
+  // Every upgrade that isn't about filling the slots, for any piece of gear, in the order to do it (a later step can rule out an earlier one).
+  // Always all of them, also on an unfinished item: pc-ui.js then says to fill its slots first.
+  // { id, names (what to use), omens, list: [{ slot, text }] the modifiers it is about, … }. Checked against game texts and guides for 1.0.1 (Dec 2026).
+  // What isn't known for sure is left out here or said in the text (pc-ui.js): sockets on sceptres, Vaal Siphoner on belts, marking desecrated or crafted modifiers.
+  function finish(p, item, wanted = () => true) {
+    if (item.gone) return []; const rare = item.rarity === 'Rare', unique = item.rarity === 'Unique', white = item.rarity === 'Normal';
+    const out = [], add = (id, names, x = {}) => out.push({ id, names, ...x }), fits = g => gearFits(g, item.cls), row = m => ({ slot: unique ? '' : slotOf(p, m), text: m.text }), by = op => Object.keys(TOOLS).filter(n => TOOLS[n].op === op && fits(TOOLS[n].gear));
+    const cor = p.craft.cor[here(p, item)] || [], empty = !!item.sockets?.length && !item.sockets.some(Boolean); // equal runes share one line, so with any rune in it nobody knows
+    if (item.locked) {
+      if (item.locked !== 'Corrupted') return [];
+      const top = t => Math.max(...[...t.matchAll(/\d+(?:\.\d+)?/g)].map(Number)), up = (item.enchants || []).map(e => [e, cor.find(c => c[1] && bare(c[0]) === bare(e.text) && top(e.text) <= top(c[0]))]).filter(x => x[1]); // over the first range: raised already
+      if (unique && !small(item)) add('cultivate', ['Vaal Cultivation Orb'], { locked: true });
+      if (cor.length && !item.twice) add('architect', ["Architect's Orb"], { second: (item.enchants || []).some(e => cor.some(c => c.some(t => t && bare(t) === bare(e.text)))) }); // first: it can destroy the item
+      if (empty) add('rune', [], { locked: true });
+      if (rare && up.length) add('sacrifice', by('sacrifice'), { list: up.map(([, c]) => ({ slot: '', text: c[1] })) });
+      if (rare && /^(Ring|Amulet)$/.test(item.cls)) add('siphon', ['Vaal Siphoner']);
+      if (item.sockets?.some(Boolean)) add('extract', ['Orb of Extraction']);
+      return out;
+    }
+    const fixed = !!item.fractured || item.mods.some(m => m.fixed), bad = item.mods.filter(m => !m.fixed && !m.hidden && !m.mark && !wanted(m)), sure = bad.filter(m => !m.des && !m.crafted), marks = by('mark').filter(n => !(TOOLS[n].most < item.ilvl) && !(TOOLS[n].min > item.ilvl));
+    const vials = { Ring: ['Rithva'], Amulet: ['Rithva', 'Sevira'], Belt: ['Sevira'] }[item.cls] || (fits('Armour') ? ['Eldra'] : fits('Weapon') && !/Axe|Claw|Flail/.test(item.cls) ? ['Komaki'] : []), ends = rare ? sure.filter(m => slotOf(p, m) === 'S') : [];
+    const runes = socketsMost(item) || item.sockets?.length ? SPECIAL.filter(([, gear, , only]) => fits(gear) && (unique ? /[U!]/.test(only) : only !== '!' && (only !== 'R' || rare))) : []; if (runes.length) add('special', runes.map(r => r[0]), { runes: runes.map(([name, , text]) => ({ name, want: true, texts: [text] })), none: !empty });
+    const raise = fits('Weapon or Quiver') ? 'Resin' : fits('Armour or Belt') ? 'Thread' : fits('Amulet or Ring') ? 'Oil' : ''; if (rare && !fixed && item.ilvl <= 35 && raise) add('raise', ['Sanguar ' + raise]);
+    if (rare && jewel(item)) add('stone', ['Bloodstone of Sevira']);
+    if (rare && !fixed && item.ilvl >= 65 && vials.length && ends.length) add('vial', vials.map(v => 'Bloodvial of ' + v), { list: ends.map(row) });
+    if (rare && marks.length) add('mark', marks, fixed ? { no: 'fixed' } : !bad.length ? { no: 'good' } : { list: sure.map(row), unsure: sure.length < bad.length });
+    const flux = Object.keys(TOOLS).filter(n => TOOLS[n].op === 'flux' && fluxes(p, item, TOOLS[n].to).length); if (flux.length) add('flux', flux);
+    const cap = qualityMost(p, item), pct = item.quality?.pct || 0, kinds = /Grasping Mail$/.test(item.base) ? [...Object.keys(TOOLS).filter(n => TOOLS[n].tag && TOOLS[n].gear === 'Ring or Amulet'), ...by('quality')] : by('quality'), fit = (n, l) => l.filter(m => tagged(p, m, TOOLS[n].tag)), raised = n => fit(n, item.mods.filter(m => wanted(m)));
+    if (TOOLS[kinds[0]]?.tag) {
+      const now = kinds.find(n => TOOLS[n].tag === item.quality?.tag), some = f => kinds.map(n => [n, f(n)]).filter(x => x[1].length), best = some(n => TOOLS[n].tag ? raised(n) : []), l = (best.length ? best : some(n => fit(n, item.mods))).sort((a, b) => b[1].length - a[1].length || (b[0] === now) - (a[0] === now)); // no better than what it has: that one stays first
+      if (pct > cap || (pct === cap && (!l.length || l[0][0] === now))) add('catalyst', now ? [now] : [], { no: 'full', cap }); else add('catalyst', l.length ? [l[0][0]] : [], !l.length ? { cap, list: [], other: kinds, none: true } : { list: l[0][1].map(row), other: kinds.filter(n => n !== l[0][0]), swap: !!pct && l[0][0] !== now, cap });
+    } else if (kinds.length) add('quality', kinds, { ...(pct >= cap ? { no: 'full' } : {}), cap, skill: /^(Wand|Staff|Sceptre)$/.test(item.cls) });
+    if (/^(Wand|Staff|Sceptre)$/.test(item.cls)) add('skill', ['Perfect Flux'], item.skilled ? { no: 'full' } : {});
+    const next = item.base.replace(/^Runeforged /, 'Runemastered ').replace(/^Runemastered (?=Grasping Mail$)/, m => item.base.startsWith(m) ? 'Runefather\'s ' : m); // the ones that go on in steps
+    if (next !== item.base ? (unique || /Grasping Mail$/.test(next)) && p.bases[next] : unique ? fits('Equipment') : fits('Armour') && p.bases['Runeforged ' + item.base]) add('forge', ['Verisium', ...(unique || /Grasping Mail|Sacrificial Regalia/.test(item.base) ? ['Exceptional Verisium'] : []), ...(unique ? ['Medved\'s Crest of the Circle', 'Olroth\'s Crest of the Sun', 'Uhtred\'s Crest of the Chalice', 'Vorana\'s Crest of the Scythe'] : [])], { unique });
+    const more = item.cls !== 'Sceptre' && (item.sockets || []).length < socketsMost(item); if (more) add('socket', ["Artificer's Orb"]); else if (empty) add('rune', []);
+    if (item.cls === 'Amulet') add('anoint', [], { has: (item.enchants || []).some(e => /^Allocates /.test(e.text)) });
+    if ([...item.mods, ...(item.implicits || [])].some(m => m.rolled || m.from) || item.mods.some(m => !m.fixed && m.n != null && ranges(p.mods[m.n][5]))) add('divine', ['Divine Orb'], { bless: (item.implicits || []).some(m => m.rolled || m.from) });
+    if (item.sockets?.some(Boolean)) add('master', ['Masterwork Rune']);
+    if (rare && !small(item)) add('mirror', ['Mirror of Kalandra']);
+    if (!white && by('infuse').length && pct < Math.min(50, cap + 10)) add('infuse', by('infuse'), { cap, most: Math.min(50, cap + 10), full: pct >= cap });
+    add('vaal', ['Vaal Orb'], { white, unique, kind: small(item) ? 'flask' : fits('Jewellery') ? 'jewellery' : jewel(item) ? 'jewel' : socketsMost(item) ? 'socket' : 'other', fixed, list: cor.map(c => ({ slot: '', text: c[0] })) });
+    if (rare) add('holy', ['Divine Orb'], { omens: ['Omen of Sanctification'], fixed });
+    if (unique && !small(item)) add('cultivate', ['Vaal Cultivation Orb']);
+    if (item.sockets?.some(Boolean)) add('extract', ['Orb of Extraction']);
+    return out;
+  }
+  // Room left for modifiers? Then those come first
+  const unfinished = (p, item) => !item.locked && item.rarity !== 'Unique' && (item.rarity === 'Normal' || !small(item) && item.rarity !== 'Rare' || !!(free(p, item, 'P') || free(p, item, 'S')) || item.mods.some(m => m.hidden));
   // The guide: the step Guide me would take first, in its best version, then the others. stop: when it wouldn't go on with this item
   function guide(p, item, ok, mine) {
-    const wanted = m => m.n != null ? ok(m.n) : good(p, item, m, { mine }), l = moves(p, item, ok, wanted), a = advise(p, item, { goal: item.rarity === 'Rare' ? 'fix' : 'best', mine }); if (!a.name) return { stop: a.say, steps: l };
-    const op = tool(p, a.name).op, first = (a.omens.length ? look(p, item, a.name, a.omens, ok, wanted) : l.find(x => x.op === op) || look(p, item, a.name, [], ok, wanted)) || { op, name: a.name, omens: a.omens, hit: null, lose: 0, list: [] };
-    return { steps: [{ ...first, best: true }, ...l.filter(x => x.op !== first.op)] };
+    const wanted = m => m.n != null ? ok(m.n) : good(p, item, m, { mine }), a = advise(p, item, { goal: item.rarity === 'Rare' ? 'fix' : 'best', mine }), l = moves(p, item, ok, wanted, a.omens?.length ? a.name : null); const last = { finish: finish(p, item, wanted), open: unfinished(p, item), later: later(p, item, l) }; if (!a.name) return { stop: a.say, steps: l, ...last };
+    const op = tool(p, a.name).op, first = (a.omens.length ? (r => r && { ...r, ...(l.find(x => x.op === op)?.ways ? { ways: l.find(x => x.op === op).ways } : {}) })(look(p, item, a.name, a.omens, ok, wanted)) : l.find(x => x.op === op) || look(p, item, a.name, [], ok, wanted)) || { op, name: a.name, omens: a.omens, hit: null, lose: 0, list: [] };
+    return { steps: [{ ...first, weak: false, best: true }, ...l.filter(x => x.op !== first.op)], ...last };
   }
   // ---- What are my chances?: a list of steps, tried many times
   // The kinds of modifier a base can have: [{ f: its family, slot, text, tiers: [n, …] best first, best: the first tier the item level allows }]
@@ -460,6 +547,6 @@
     return tally;
   }
   const start = (p, base, ilvl, implicits = [], rnd = Math.random) => allow({ base, cls: p.bases[base][1], ilvl, rarity: 'Normal', mods: [], implicits: implicits.map(t => ranges(t) ? { from: t, text: roll(t, rnd) } : { text: t }) }, implicits.join('\n'));
-  const Craft = { TOOLS, OMENS, tool, markable, reforge, gearFits, start, options, blocked, use, reveal, choose, chances, tier, free, slotOf, ranges, roll, shown, socketsMost, loose, exclusive, INFO, guide, PATHS, good, kind, advise, kinds, ways, tryOut };
+  const Craft = { TOOLS, OMENS, tool, markable, reforge, gearFits, start, options, blocked, use, reveal, choose, chances, tier, free, slotOf, ranges, roll, shown, socketsMost, loose, exclusive, INFO, guide, finish, PATHS, good, kind, advise, kinds, ways, tryOut };
   if (typeof module === 'object') module.exports = Craft; else root.Craft = Craft;
 })(typeof window === 'object' ? window : globalThis);

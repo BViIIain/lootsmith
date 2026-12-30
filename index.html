@@ -507,7 +507,7 @@
   .few { margin-right:4px; color:var(--ash); cursor:help; }
   .mlist td.vol { color:var(--ash); font-size:13px; }
   /* Character: violet for the page, and one colour per topic: time blue, maps amber, deaths red, levels green */
-  .charview { --dead:#eb6263; --k-time:#4d9ad6; --k-map:#d9913f; --k-lvl:#4fb39a; flex:1; overflow:auto; padding:22px 28px 40px; display:grid; grid-template-columns:repeat(12, 1fr); gap:16px; align-content:start; }
+  .charview { --dead:#eb6263; --k-time:#4d9ad6; --k-map:#d9913f; --k-lvl:#4fb39a; flex:1; overflow:auto; padding:22px 28px 40px; overflow-anchor:none; display:grid; grid-template-columns:repeat(12, 1fr); gap:16px; align-content:start; }
   .c-hero { border-radius:14px; grid-column:1 / -1; display:flex; align-items:center; gap:22px; flex-wrap:wrap; padding:20px 24px; background:linear-gradient(100deg, color-mix(in srgb, var(--a) 38%, var(--card)), color-mix(in srgb, var(--a) 9%, var(--card)) 70%); }
   .c-ring { width:74px; height:74px; flex:none; border-radius:50%; display:grid; place-items:center; background:conic-gradient(var(--gold) 0 75%, #ffffff14 0); }
   .c-ring b { width:62px; height:62px; border-radius:50%; display:grid; place-items:center; background:var(--card); font:700 26px/1 var(--text); color:var(--gold-hi); }
@@ -521,6 +521,14 @@
   .c-tile small { display:block; margin-top:4px; font-size:13px; line-height:1.4; color:var(--ash); }
   .c-card { border-radius:14px; padding:16px 18px; min-width:0; }
   .c-card h3 { margin:0 0 12px; font:600 17px var(--text); color:#fff4e0; display:flex; align-items:center; gap:8px; } .c-card h3 small { font:400 13px var(--text); color:var(--ash); }
+  #rewards > p { margin:0 0 14px; max-width:92ch; } #rewards > p b { color:var(--bone); }
+  .rwd-act { display:grid; grid-template-columns:104px minmax(0,1fr); gap:6px 14px; padding:12px 0; border-top:1px solid #ffffff14; } .rwd-act h4 { margin:6px 0 0; font:600 15px var(--text); color:#fff4e0; } .rwd-act h4 small { display:block; font:400 13px var(--text); color:var(--ash); } .rwd-act h4 .ok { color:#8fbf6a; }
+  .rwd-act > div { display:grid; grid-template-columns:repeat(auto-fill, minmax(215px, 1fr)); gap:8px; } .rwd-act.far { opacity:.55; }
+  .rwd { display:grid; grid-template-columns:38px minmax(0,1fr) 16px; align-items:center; gap:10px; padding:7px 10px; text-align:left; font:14px/1.3 var(--text); color:var(--bone); background:none; border:1px dashed #ffffff2e; border-radius:10px; cursor:pointer; }
+  .rwd img { width:38px; height:38px; object-fit:contain; filter:grayscale(1) opacity(.55); } .rwd img.rwd-place { object-fit:cover; border-radius:7px; } .rwd b { display:block; font-weight:600; color:#d2cdc8; } .rwd small { color:var(--ash); font-size:13px; } .rwd i { font-style:normal; color:#8fbf6a; }
+  .rwd.ask { border-style:solid; } .rwd.ask img { filter:none; } .rwd.ask i, #rewards > p .q { color:var(--gold-hi); font-weight:700; } #rewards > p { margin-bottom:6px; } .rwd-all { margin-top:6px; padding:3px 10px; font:13px var(--text); }
+  .rwd.on { border:1px solid transparent; background:#ffffff0d; } .rwd.on img { filter:none; } .rwd.on b { color:#fff4e0; } .rwd:is(:hover, :focus-visible) { border-color:var(--gold-hi); }
+  @media (max-width:800px) { .rwd-act { grid-template-columns:1fr; } }
   .c-fold { margin-left:auto; width:28px; height:26px; padding:0; font:700 18px/1 var(--text); } .c-card h3:has([data-fold]) { cursor:pointer; } .c-card.shut h3 { margin:0; } .c-card.shut > :not(h3) { display:none; }
   .c-half { grid-column:span 6; } .c-full { grid-column:1 / -1; } .c-third { grid-column:span 4; }
   .hbar { display:grid; grid-template-columns:104px 1fr 62px; gap:8px; align-items:center; font-size:13px; margin:4px 0; color:var(--ash); }
@@ -569,7 +577,7 @@
   #wBody h3 { margin:26px 0 8px; } #wBody .wtop { grid-template-columns:repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
   .why { display:flex; flex-wrap:wrap; gap:5px 20px; margin:0 0 10px; padding:0; list-style:none; font-size:13.5px; color:#d9d3ca; } .why b { margin-right:6px; font-weight:700; color:#ffe2a8; }
   .wgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap:12px; }
-  .ar.wb { padding:12px 14px; text-align:left; font-size:13.5px; line-height:1.45; } .wb:has(.lstbox:not(:empty)) { grid-column:1 / -1; } .wb.tiered { border-left:3px solid var(--tc); }
+  .ar.wb { padding:12px 14px; text-align:left; font-size:13.5px; line-height:1.45; } .wb:has(.lstbox:not(:empty)) { grid-column:1 / -1; } .wb.tiered { border-left:3px solid var(--tc); } .wb.found { outline:2px solid var(--gold-hi); outline-offset:2px; }
   .wb header { padding:0; border:0; background:none; display:flex; align-items:center; gap:12px; } .wb header img { flex:none; width:44px; height:52px; object-fit:contain; } .wb header b { display:block; font-size:16px; color:#fff; } .wb header small { font-size:12.5px; color:var(--ash); } .wb header > i { align-self:flex-start; margin-left:auto; font-style:normal; font-size:12.5px; white-space:nowrap; color:var(--ash); } .wb header > i.w3 { font-weight:700; color:#ffd77a; } .wb header > i.w2 { color:#e9e2d6; }
   .wb p { margin:8px 0 0; color:#f0eae0; } .wb p.imp { color:#8fa9d8; } .wb dl { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:8px 0 10px; } .wb dt { color:var(--ash); } .wb dd { margin:0; color:#f7f2ea; }
   .wb footer { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:auto; } .wb footer button { padding:4px 10px; font-size:13px; } .wb footer .mine { border-color:var(--tc); } .wb .lstbox:not(:empty) { max-width:760px; margin-top:12px; }
@@ -595,6 +603,17 @@
   .mgo { margin-top:12px; } .mparts { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; } .mparts .mbox p b { color:#fff; }
   @media (max-width:1100px) { .mcols, .mparts { grid-template-columns:minmax(0, 1fr); } } @media (max-width:800px) { .mc { grid-template-columns:minmax(0, 1fr); gap:14px; } .mnav { position:static; flex-direction:row; flex-wrap:wrap; gap:6px; } .mnav small { display:none; } .mnav button { min-height:44px; background:#ffffff0d; } }
   @media (max-width:640px) { .mbox.bs tr { grid-template-columns:34px minmax(0, 1fr) auto; } .mbox.bs :is(td, td:nth-child(3)) { width:auto; padding:0; } .mbox.bs td:nth-child(3) { grid-area:1 / 3 / 3; } }
+  /* Stash search: every modifier on the left, what you marked and the button on the right */
+  #stKind button { padding:7px 14px; font-size:14px; } .stc { display:grid; grid-template-columns:minmax(0, 1fr) 400px; gap:22px; align-items:start; } .stc .gctl { margin:0; padding:8px 0; } .stc .gctl [hidden] { display:none; }
+  #stList { display:grid; gap:2px; margin-top:8px; } #stList .pc-wm { min-height:32px; padding:3px 8px; border-radius:8px; font-size:14.5px; color:#e6e1dc; } #stList .pc-wm:hover { background:#ffffff0a; } #stList .pc-wm button { width:30px; height:26px; font-size:14px; color:#a59eae; } #stList .pc-wm [aria-pressed=true] { color:#fff; } #stList .pc-wm.bad { color:#ff8a70; } #stList .pc-wm.good { color:#9fd07a; }
+  #stPanel { position:sticky; top:8px; display:grid; gap:14px; max-height:calc(100vh - 150px); overflow-y:auto; } .stbox { display:grid; gap:10px; padding:14px 16px 16px; background:var(--card); border-radius:12px; } .stbox h3 { margin:0; font:700 19px/1.2 var(--display); color:#fff3dc; } .stbox p { margin:0; } .stbox ul { margin:0; padding:0; list-style:none; }
+  .sth { display:flex; align-items:center; gap:8px; margin-top:4px; font-size:14px; color:var(--bone); } .sth select { padding:3px 6px; font-size:13px; }
+  .stbox li { display:flex; align-items:center; gap:8px; padding:3px 0; font-size:14px; line-height:1.35; } .stbox li > span:nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; } .stbox li.good { color:#9fd07a; } .stbox li.bad { color:#ff8a70; } .stbox li > button:last-child { flex:none; padding:3px 8px; border:0; background:none; box-shadow:none; color:var(--ash); } .stbox li > button:last-child:hover { color:#fff; }
+  .stmin { display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--ash); } .stbox input[type=number] { width:62px; padding:4px 6px; font-size:14px; } .stnum { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px 16px; } .stnum label { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13.5px; line-height:1.25; color:#e6e1dc; } .stnum select { min-width:0; padding:5px 6px; font-size:13px; }
+  #stOut { display:grid; gap:9px; margin-top:4px; } .sttop { display:flex; align-items:center; justify-content:space-between; gap:12px; } .stbox button:disabled { opacity:.5; cursor:default; } .stbox .long { color:#ffb09c; font-size:14px; } .stbox .long:empty, #stOut [hidden] { display:none; } #stOut summary { cursor:pointer; font-size:13px; color:var(--ash); } #stOut code { display:block; margin-top:6px; padding:8px 10px; border-radius:8px; background:#0006; font-size:12.5px; overflow-wrap:anywhere; color:#d8d2cb; user-select:all; }
+  #stSave { display:flex; flex-wrap:wrap; gap:8px; } #stSave input { flex:1 1 140px; min-width:0; padding:6px 10px; font-size:14px; } .stsaved li + li { border-top:1px solid #ffffff12; } .stsaved [data-stopen] { flex:1; min-width:0; text-align:left; border:0; background:none; box-shadow:none; overflow-wrap:anywhere; } .stsaved small { display:block; color:var(--ash); }
+  .stown { display:grid; gap:8px; font-size:14.5px; color:#e6e1dc; } .stown textarea { width:100%; box-sizing:border-box; padding:10px 12px; font:15px/1.5 var(--text); resize:vertical; }
+  @media (max-width:900px) { .stc { grid-template-columns:minmax(0, 1fr); } #stPanel { position:static; order:-1; max-height:none; } }
   #tip.boss { width:440px; } #tip.boss .pic img { width:420px; height:280px; }
   /* The simulator fits the window: each column scrolls by itself */
   #guide-sim h2 { display:none; } #area-guides:has(#guide-sim.on) .toolbar > :is(.hint, .spacer) { display:none; } @media (max-width:1750px) { #area-guides .toolbar > :is(.hint, .spacer) { display:none; } }
@@ -714,10 +733,11 @@
   .gb[data-name]:hover { background:#ffffff0a; }
   .gb.tiered { border-color:var(--tc); border-left:3px solid var(--tc); }
   /* Colour: Market, Guides and Character sit on charcoal, each page has one colour of its own (--a). Colour never comes from an item's picture: in the Market a row is green when its price is rising and red when it is falling */
-  #area-market, #area-guides, #area-character { --card:#1b1b20; --a:#4fb39a; }
+  #area-market, #area-guides, #area-stash, #area-character { --card:#1b1b20; --a:#4fb39a; }
+  #area-stash { --a:#3f8fa6; }
   #area-market { --bg:radial-gradient(ellipse 60% 75% at 100% 100%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), radial-gradient(ellipse 50% 60% at 45% 0%, color-mix(in srgb, var(--a) 20%, transparent), transparent 75%), #111115; }
   #area-character { --a:#7f6fdc; --bg:radial-gradient(ellipse 60% 70% at 100% 100%, color-mix(in srgb, var(--a) 22%, transparent), transparent 75%), radial-gradient(ellipse 60% 55% at 30% 0%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), #111115; }
-  #area-guides { --bg:radial-gradient(ellipse 60% 70% at 100% 100%, color-mix(in srgb, var(--a) 22%, transparent), transparent 75%), radial-gradient(ellipse 60% 55% at 30% 0%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), #111115; }
+  :is(#area-guides, #area-stash) { --bg:radial-gradient(ellipse 60% 70% at 100% 100%, color-mix(in srgb, var(--a) 22%, transparent), transparent 75%), radial-gradient(ellipse 60% 55% at 30% 0%, color-mix(in srgb, var(--a) 17%, transparent), transparent 75%), #111115; }
   #area-guides:has(#guide-chance.on) { --a:var(--verdigris); } #area-guides:has(#guide-anoint.on) { --a:var(--dusk); } #area-guides:has(#guide-socket.on) { --a:var(--slate); } #area-guides:has(#guide-uniques.on) { --a:#b5527f; } #area-guides:has(#guide-craft.on) { --a:#7fae4a; } #area-guides:has(#guide-boss.on) { --a:#c25a48; } #area-guides:has(#guide-maps.on) { --a:#4d9ad6; } #area-guides:has(#guide-bases.on) { --a:#a9a08e; } #area-guides:has(#guide-sim.on) { --a:#8a70d6; }
   /* Loot filter: warm brown. Its one blue is the item that is open in the list on the left */
   #area-filter { --a:#8a5a30; }
@@ -725,7 +745,7 @@
   #area-filter #cats button.on small { color:#cfe6ee; }
   .cathead { margin:0 0 14px; padding:14px 16px 2px; border-radius:14px; background:linear-gradient(100deg, color-mix(in srgb, var(--a) 30%, var(--card)), color-mix(in srgb, var(--a) 8%, var(--card)) 70%); }
   .cathead .hint { color:#d0c6b8; }
-  :is(#area-market, #area-guides, #area-character) > .toolbar { background:#0d0d1066; } .mlist th { background:#141418; } #area-guides .gctl { background:#141418f2; }
+  :is(#area-market, #area-guides, #area-character) > .toolbar { background:#0d0d1066; } .mlist th { background:#141418; } :is(#area-guides, #area-stash) .gctl { background:#141418f2; }
   #mcats button.on { background:linear-gradient(90deg, color-mix(in srgb, var(--a) 45%, var(--card)), color-mix(in srgb, var(--a) 14%, var(--card))); color:#fff; }
   .mlist tbody tr { --g:#7d7d88; } .mlist tr:has(.spark.up) { --g:var(--a); } .mlist tr:has(.spark.down) { --g:#d8443f; } .mlist td { position:relative; } .mlist td:first-child { overflow:hidden; background:linear-gradient(90deg, color-mix(in srgb, var(--g) 34%, var(--card)), color-mix(in srgb, var(--g) 17%, var(--card))); } .mlist td.pr { background:linear-gradient(90deg, color-mix(in srgb, var(--g) 17%, var(--card)), color-mix(in srgb, var(--g) 9%, var(--card))); } .mlist td.trend { background:linear-gradient(90deg, color-mix(in srgb, var(--g) 9%, var(--card)), var(--card)); }
   .mlist tbody tr:is(.wiki, .live):hover td { background:color-mix(in srgb, var(--g) 26%, #26262c); }
@@ -779,7 +799,7 @@
     #cats, #area-filter #cats { width:auto; max-height:180px; border-right:0; border-bottom:1px solid var(--bronze-dim); }
     .cards { grid-template-columns:1fr; } #area-filter .stage { height:176px; padding-top:44px; } .line:has([data-play]) input { width:64px; }
   }
-  /* The website on a phone: the whole page scrolls (no boxes inside boxes), the four sections sit at the bottom under your thumb */
+  /* The website on a phone: the whole page scrolls (no boxes inside boxes), the sections sit at the bottom under your thumb */
   @media (max-width:820px), (max-height:500px) {
     html.web, html.web body { height:auto; } html.web body { min-height:100vh; min-height:100dvh; padding-bottom:calc(58px + env(safe-area-inset-bottom)); }
     html.web body::before { content:''; position:fixed; inset:0; z-index:-1; background:inherit; }
@@ -787,7 +807,7 @@
     html.web :is(input, select, textarea) { font-size:16px !important; } /* smaller, and iPhones zoom in on every tap */
     html.web .webbar { padding:4px 16px; } html.web .webbar .getapp { display:none; } html.web .webbar a { padding:5px 0; }
     html.web header { z-index:20; padding-top:8px; padding-bottom:8px; } html.web .brand { margin-right:auto; } html.web #updLight { display:none; } html.web .hbtn, html.web .hdr-btn { min-width:40px; min-height:40px; justify-content:center; }
-    html.web nav.areas { position:fixed; inset:auto 0 0; z-index:20; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:0; margin:0; padding-bottom:env(safe-area-inset-bottom); background:#17110ef7; border-top:1px solid var(--line); }
+    html.web nav.areas { position:fixed; inset:auto 0 0; z-index:20; display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:0; margin:0; padding-bottom:env(safe-area-inset-bottom); background:#17110ef7; border-top:1px solid var(--line); }
     html.web nav.areas button { flex-direction:column; justify-content:center; gap:3px; min-height:57px; min-width:0; padding:6px 1px; border:0; border-top:2px solid transparent; font-size:13px; text-align:center; } html.web nav.areas button[aria-selected=true] { border-top-color:#e0843f; background:#ffffff0a; }
     html.web nav.areas svg { display:block !important; width:21px; height:21px; } html.web [data-area=character]::before { top:5px; right:8px; transform:none; }
     html.web .toolbar { padding-top:12px; } html.web nav.sub { flex:1 0 100%; } html.web nav.sub button { flex:1; min-height:40px; font-size:15.5px; } html.web #area-filter .toolbar > button { flex:1 1 auto; min-height:44px; }
@@ -822,6 +842,7 @@
     <button role="tab" aria-selected="true" data-area="filter" aria-controls="area-filter" title="What drops show, how they look and sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg><span>Loot filter</span></button>
     <button role="tab" aria-selected="false" data-area="market" aria-controls="area-market" title="Live prices and price checks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/></svg><span>Market</span></button>
     <button role="tab" aria-selected="false" data-area="guides" aria-controls="area-guides" title="Crafting, uniques, sockets and more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5c-.8 0-1.5-.7-1.5-1.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z"/></svg><span>Guides</span></button>
+    <button role="tab" aria-selected="false" data-area="stash" aria-controls="area-stash" title="Make a search for your stash or a shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V6.500C4 5 5 4 6.500 4h11C19 4 20 5 20 6.500V9M4 9h16M4 9v9.500C4 19.300 4.700 20 5.500 20H11"/><circle cx="16" cy="15.500" r="3.500"/><path d="M18.600 18.100L21 20.500"/></svg><span>Stash search</span></button>
     <button role="tab" aria-selected="false" data-area="character" aria-controls="area-character" title="Play time, maps, levels and deaths"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 11.5l2 2 4-4"/></svg><span>Character</span></button>
   </nav>
   <span class="spacer"></span>
@@ -931,6 +952,7 @@
 <path d="M12 12.2c1.6 0 2.9 1.2 2.9 2.7s-1.3 2.7-2.9 2.7-2.9-1.2-2.9-2.7c0-1.4 1.2-2.6 2.7-2.7"/><path d="M9.4 9.9L8.2 6.6l2.1-2.9h3.4l2.1 2.9-1.2 3.3"/><path class="pf" d="M10.3 3.8L12 6.5l1.7-2.7M8.3 6.6h7.4"/></g></svg></i><span>Budget uniques</span></button>
     <button role="tab" aria-selected="false" data-guide="bases" aria-controls="guide-bases" style="--a:#a9a08e" title="Which white items are worth picking up to craft on, from which item level and why"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M8.300 4.200l-4.900 3 1.900 4.300 2-.9v9.300h9.500v-9.300l2 .9 1.900-4.300-4.900-3c-.7 1.700-2 2.500-3.700 2.500s-3.100-.8-3.800-2.500z"/><path class="pf" d="M12 9.500v7.700M9.600 12.200h4.900"/></g></svg></i><span>White bases</span></button>
     <button role="tab" aria-selected="false" data-guide="maps" aria-controls="guide-maps" style="--a:#4d9ad6" title="Breaches, Expeditions, Vaal Beacons and the rest: how to play each one and what it gives"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M3.600 6.300l5.300-2.200 6.200 2.300 5.300-2.200v13.600l-5.300 2.200-6.200-2.300-5.300 2.200z"/><path class="pf" d="M8.900 4.300v13.300M15.100 6.500v13.300"/><path d="M11 10.200l2.200 2.300M13.300 10.100l-2.400 2.400"/></g></svg></i><span>Map content</span></button>
+    <button role="tab" aria-selected="false" data-guide="temple" aria-controls="guide-temple" style="--a:#c9a03f" title="Plan the rooms of Atziri’s Temple before you spend your cards"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M3.4 20.300h17.200M5 20.200v-3.500h14v3.500M7.200 16.600v-3.700h9.700v3.700M9.300 12.800V9.200h5.500v3.600"/><path d="M8.400 9.200L12 5.300l3.700 3.900"/><path class="pf" d="M12 16.600v-2.100M6.700 18.600h2.600M14.800 18.500h2.500"/></g></svg></i><span>Temple planner</span></button>
     <button role="tab" aria-selected="false" data-guide="boss" aria-controls="guide-boss" style="--a:#c25a48" title="Where each boss is, what it drops and what the drops sell for"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M12 3.600c4.400 0 7.400 2.900 7.400 6.900 0 2.500-1 4-2.700 5.100l-.2 3.200c0 .9-.6 1.500-1.500 1.500H9c-.9 0-1.500-.6-1.500-1.500l-.2-3.200c-1.700-1.100-2.700-2.600-2.700-5.100 0-4 3-6.900 7.400-6.900z"/><path d="M8.200 11.300c.1-1.200 2.600-1.200 2.700.1 0 1.400-2.700 1.500-2.700-.1zM13.100 11.400c.1-1.300 2.600-1.300 2.700-.1 0 1.600-2.700 1.500-2.700.1z"/><path class="pf" d="M12 13.700l-.8 1.500h1.600zM10.300 17.400v2.500M13.700 17.400v2.500M12 17.300v2.700"/></g></svg></i><span>Bosses</span></button>
     <button role="tab" aria-selected="false" data-guide="craft" aria-controls="guide-craft" style="--a:#7fae4a" title="Every crafting currency: what it does and what it costs"><i aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><g filter="url(#pencil)"><path d="M6.2 4.3l8.6-.1c.6 0 1 .5 1 1.1l-.1 2.6c0 .6-.4 1-1 1l-8.5.1c-.6 0-1-.5-1-1.1V5.3c0-.6.4-1 1-1z"/><path class="pf" d="M6.9 5.3l7.6-.1"/>
 <path d="M10.2 8.9l.1 11.2M12.1 8.8l-.1 11.3M10.3 20.1c.6.4 1.2.4 1.8 0"/><path d="M15.8 5.6l2.6-.6c.8-.1 1.3.3 1.3 1.1v.9c0 .8-.5 1.2-1.3 1.1l-2.6-.5"/><path class="pf" d="M7.2 7.4l1.8-.1M11.3 11.6l.6 0"/></g></svg></i><span>Crafting</span></button>
@@ -1041,6 +1063,11 @@
     </div>
     <div id="wBody"></div>
   </div>
+  <div class="guide" id="guide-temple" role="tabpanel" aria-label="Temple planner">
+    <h2>Temple planner</h2>
+    <p class="hint gintro">Plan the rooms of Atziri’s Temple before you spend your cards.<span data-desk> The same plan opens over the game, from the Lootsmith symbol.</span></p>
+    <div id="tpBody"></div>
+  </div>
   <div class="guide" id="guide-maps" role="tabpanel" aria-label="Map content guide">
     <h2>Map content</h2>
     <p class="hint gintro">What you find in maps, how to play each one and what you get for it.</p>
@@ -1079,6 +1106,18 @@
 </div>
 </section>
 
+<section class="area" id="area-stash" role="tabpanel" aria-label="Stash search">
+<div class="gview"><div class="guide on">
+  <h2>Stash search</h2>
+  <p class="hint gintro">Mark what you want and what to avoid, then copy the search and paste it into the search box of your stash or a shop. Items that fit light up.</p>
+  <div class="gsort" id="stKind" role="group" aria-label="Kind of item"></div>
+  <div class="stc">
+    <div><div class="gctl"><input type="search" id="stFind" placeholder="Find a modifier…" aria-label="Find a modifier"><select id="stCls" aria-label="Kind of gear"></select></div><div id="stList"></div></div>
+    <aside id="stPanel" aria-label="Your search"></aside>
+  </div>
+</div></div>
+</section>
+
 <section class="area" id="area-character" role="tabpanel" aria-label="Character">
 <div class="toolbar">
   <label class="fname" data-desk>Character<select id="charPick" aria-label="Character"></select></label>
@@ -1113,19 +1152,21 @@
           <kbd id="setGearHotkey"></kbd><button id="changeGearHotkey">Change</button><button id="resetGearHotkey" class="quiet">Reset</button></div>
         <div class="srow"><div><span class="sl">My gear</span><p>Saves something you’re wearing, so new items can be compared with it.</p></div>
           <kbd id="setMineHotkey"></kbd><button id="changeMineHotkey">Change</button><button id="resetMineHotkey" class="quiet">Reset</button></div>
+        <div class="srow"><div><span class="sl">Stash search</span><p>Shows which of an item’s modifiers you marked. With no item under the mouse it opens the search.</p></div>
+          <kbd id="setStashHotkey"></kbd><button id="changeStashHotkey">Change</button><button id="resetStashHotkey" class="quiet">Reset</button></div>
         <div class="srow"><div><span class="sl">Pop-up place</span><p>Drag the pop-up by its title and it opens there from then on. Reset lets Lootsmith pick the side away from your mouse again.</p></div>
           <button id="resetPlace" class="quiet">Reset</button></div>
       </section>
 
       <section id="set-onoff" hidden>
-        <label class="srow" data-desk><div><span class="sl">Look for similar items</span>
-          <div class="oo"><i>On</i><div>If only a few sellers match, it searches again for items that miss one line, and shows their price too.</div></div>
-          <div class="oo off"><i>Off</i><div>It searches once. A button in the price check still looks for similar items when you want.</div></div></div>
-          <input type="checkbox" class="sw" id="setSimilar" aria-label="Look for similar items"></label>
         <label class="srow" data-desk><div><span class="sl">A filter for each character</span>
           <div class="oo"><i>On</i><div>Each character uses its own filter. Lootsmith switches when another one levels up or dies, or when you pick its filter yourself.</div></div>
           <div class="oo off"><i>Off</i><div>Lootsmith stays on the filter you pick.</div></div></div>
           <input type="checkbox" class="sw" id="setPerChar" aria-label="A filter for each character"></label>
+        <label class="srow" data-desk><div><span class="sl">Symbol in the game</span>
+          <div class="oo"><i>On</i><div>A small Lootsmith symbol sits over the game. Click it for the gear check, My gear, Stash search and the guides, drag it where you like, or right-click it to pin or hide it.</div></div>
+          <div class="oo off"><i>Off</i><div>No symbol. Your keys still work.</div></div></div>
+          <input type="checkbox" class="sw" id="setMark" aria-label="Symbol in the game"></label>
         <label class="srow" data-desk><div><span class="sl">AFK screen</span>
           <div class="oo"><i>On</i><div>When the game marks you AFK, you see your session so far and a tip. Move the mouse to close it.</div></div>
           <div class="oo off"><i>Off</i><div>Nothing appears while you’re AFK.</div></div></div>
@@ -1279,9 +1320,12 @@
 <script src="core.js"></script>
 <script src="craft.js"></script>
 <script src="boss-data.js"></script>
+<script src="rewards.js"></script>
 <script src="map-data.js"></script>
 <script src="bases-data.js"></script>
 <script src="help.js"></script>
+<script src="stash.js"></script>
+<script src="temple.js"></script>
 <script src="pc-ui.js"></script>
 <script>if (!document.querySelector('meta[name="lootsmith-token"]') && window.LOOTSMITH_WEB) PC.check = box => { box.innerHTML = '<p class="hint" style="margin:8px 0">Live listings from the trade site need the desktop app. <a href="../#download">Get Lootsmith for Windows</a>, it\'s free.</p>'; };</script>
 <script>
@@ -1587,6 +1631,7 @@ const FEW = 'Few people traded this in the last 24 hours, so the price is a roug
 const RC = { currency: '#aa9e82', gem: '#1ba29b', unique: '#af6025', normal: '#c8c8c8' };
 async function showTip(c) {
   if (tipPinned) return; // a pinned card stays until it's closed
+  if (c.dataset.rw) { $('#tip').classList.remove('boss'); return rewardTip(c); }
   const boss = c.dataset.boss; $('#tip').classList.toggle('boss', !!boss);
   if (boss) { // a boss's or an area's picture; it comes from its site, so without a connection there is simply no card
     const tip = $('#tip'); tip.style.setProperty('--rc', '#e6cf9a');
@@ -1605,7 +1650,7 @@ async function showTip(c) {
 // Writes an item's card into tip. d: what the hovered element says about it. small: a card opened from a name on another card, without the keys.
 function fillTip(tip, it, all, d, small) {
   const base = it.kind === 'uname' ? it.base : it.base || it.name, inf = all[base];
-  const uq = it.kind === 'uname', u = uq ? uniqueCard(uniqueText(it.name), all.__uniques?.[it.name]) : null,
+  const uq = it.kind === 'uname', u = uq ? Core.uniqueCard(uniqueText(it.name), all.__uniques?.[it.name]) : null,
      gem = /Gem/.test((inf?.c || '') + base), rc = uq ? RC.unique : gem ? RC.gem : inf?.stack ? RC.currency : RC.normal;
   const secs = [];
   // A unique's own lines can change its base values (e.g. "increased Energy Shield"), so those base values are left out rather than shown wrong.
@@ -1680,11 +1725,6 @@ function uniqueText(name) {
   if (!UQ || UQ.src !== window.LOOT_DB) { UQ = { src: window.LOOT_DB, by: {} }; for (const x of window.LOOT_DB?.uniques || []) if (x.mods && (!UQ.by[x.name] || UQ.by[x.name].corrupted)) UQ.by[x.name] = x; }
   return UQ.by[name] || null;
 }
-// The market's copy, else the wiki's. An item with random lines comes from the market with every line it could have; the wiki says it in one, "<Random skill>", its choices in a table.
-function uniqueCard(m, w) {
-  const pick = [], mods = w?.mods && w.mods.join('\n').replace(/<table[\s\S]*?<th[^>]*>([\s\S]*?)<\/th>[\s\S]*?<td>([\s\S]*?)<\/td>[\s\S]*?<\/table>/g, (x, head, all) => { pick.push(...all.split(/<hr[^>]*>/)); return head; }).replace(/ \(Hidden\)/g, '').replace(/<([^<>]*)>/g, (x, t) => /^\(/.test(t) ? t : `(${t})`).split('\n');
-  return !m ? w ? { ...w, mods, pick } : null : mods && m.mods.length > mods.length + 2 ? { ...m, mods, pick } : m;
-}
 const hideTip = () => { clearTimeout(tipTimer); if (!tipPinned) $('#tip').style.display = 'none'; };
 BOARD.addEventListener('mouseover', e => { const c = e.target.closest('.chip'); if (!c || c.contains(e.relatedTarget)) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 350); });
 BOARD.addEventListener('mouseout', e => { const c = e.target.closest('.chip'); if (c && !c.contains(e.relatedTarget)) hideTip(); });
@@ -1696,9 +1736,15 @@ for (const g of [$('#gBody'), $('#wBody')]) g.addEventListener('mouseout', e => 
 $('#mbody').addEventListener('mouseover', e => { const c = e.target.closest('img[data-tipu],img[data-tipm]'); if (!c) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
 $('#mbody').addEventListener('mouseout', e => { if (e.target.closest('img[data-tipu],img[data-tipm]')) hideTip(); });
 for (const box of [$('#bBody'), $('#mBody'), $('#charView'), $('#cBody')]) {
-  box.addEventListener('mouseover', e => { const c = e.target.closest('[data-tipu],[data-tipm],[data-boss]'); if (!c || c.contains(e.relatedTarget)) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
-  box.addEventListener('mouseout', e => { const c = e.target.closest('[data-tipu],[data-tipm],[data-boss]'); if (c && !c.contains(e.relatedTarget)) hideTip(); });
+  box.addEventListener('mouseover', e => { const c = e.target.closest('[data-tipu],[data-tipm],[data-boss],[data-rw]'); if (!c || c.contains(e.relatedTarget)) return; hideTip(); tipTimer = setTimeout(() => showTip(c), 250); });
+  box.addEventListener('mouseout', e => { const c = e.target.closest('[data-tipu],[data-tipm],[data-boss],[data-rw]'); if (c && !c.contains(e.relatedTarget)) hideTip(); });
 }
+$('#charView').addEventListener('focusin', e => { const c = e.target.closest('[data-rw]'); if (c?.matches(':focus-visible')) showTip(c); });
+const tickRewards = change => { const all = ticked(), n = charData.character.name; all[n] = change(all[n] || []); if (!all[n].length) delete all[n]; localStorage.setItem('lootsmith.rewards', JSON.stringify(all)); hideTip(); setHtml($('#rewards'), rewardsBox(charData)); };
+$('#charView').addEventListener('click', e => { const c = e.target.closest('[data-rw]'), act = e.target.closest('[data-rwall]')?.dataset.rwall;
+  if (act) { const ids = Rewards.REWARDS.filter(x => x.act === +act && rwAsk(x, charData)).map(x => x.id); tickRewards(l => [...l, ...ids]); $(`#rewards [data-rw="${ids[0]}"]`).focus({ preventScroll: true }); return; }
+  if (!c || c.dataset.rw in charData.rewards.have) return; // what the log shows can't be unticked
+  const id = c.dataset.rw; tickRewards(l => l.includes(id) ? l.filter(x => x !== id) : [...l, id]); $(`#rewards [data-rw="${id}"]`).focus({ preventScroll: true }); });
 BOARD.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { e.stopPropagation(); openPop(c); } });
 BOARD.addEventListener('keydown', e => { if (e.target.closest('button, a')) return; const c = e.target.closest('.chip'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPop(c); } });
 // an added item's menu reopens after a tier is picked, for the rarity choice below it
@@ -2168,7 +2214,7 @@ const OMEN_GROUPS = [['Omens for Perfect and Corrupted Essences and Alloys', /Es
 const CR_MORE = [
   ['Forgemarks', 'Each puts a Forgemark in place of a modifier you choose. The Reforging Bench then turns every Forgemark into a random Fractured modifier. An item can have any number of them, but none if it already has a Fractured modifier. Greater ones become modifiers of level 35 or higher, Perfect ones 50 or higher.', (n, d) => /^Applies a (Greater |Perfect )?Forgemark/.test(d), /^Applies an? | in place of a modifier of your choice/g],
   ['Upgrading Forgemarks', 'Raises a modifier you choose by 1 tier at the Reforging Bench. Only from Acts 1 and 2, up to item level 35.', n => /^Sanguar (Resin|Thread|Oil)$/.test(n), /^.* on an? |, allowing .*$/g],
-  ['Bloodvials', 'Each puts a Bloodmark in place of a suffix you choose. The Reforging Bench turns it into an exclusive Bloodforged modifier. One per item. Which modifiers you can get, and how often, isn’t published. For Sevira the game’s own texts disagree: “Amulet or Belt” and “amulet or ring”.', n => /^Bloodvial of /.test(n), /^.* on an? /],
+  ['Bloodvials', 'Each puts a Bloodmark in place of a suffix you choose. The Reforging Bench turns it into an exclusive Bloodforged modifier. One per item, and the item must be level 65 or higher. For a ring use Rithva: Sevira only has modifiers for amulets and belts. You can’t choose which one you get.', n => /^Bloodvial of /.test(n), /^.* on an? /],
   ['Fluxes', 'Blazing, Chilling, Crackling and Void Flux work on Magic and Rare items and change one random resistance. They can’t make a second one of the same type.', n => /^(Blazing|Chilling|Crackling|Void|Perfect) Flux$/.test(n)],
   ['Infusers and Vaal Siphoner', 'The chances of these aren’t published.', n => /^(Vaal|Ancient) (.* )?Infuser$|^Vaal Siphoner$/.test(n)],
   ['Catalysts', 'Quality for rings and amulets. It makes one kind of modifier stronger, and replaces any other quality.', n => /^(?!Refined).* Catalyst$/.test(n), /^Adds quality that enhances | on a ring or amulet.*$/g],
@@ -2213,7 +2259,7 @@ $('#cView').onclick = e => { const b = e.target.closest('[data-cview]'); if (!b)
 $('#cSort').onclick = e => { const b = e.target.closest('[data-csort]'); if (!b) return; crSort = b.dataset.csort; pressOne('#cSort', b); renderCrafting(); };
 $('#cSearch').oninput = () => renderCrafting();
 // Bosses: where they are and what only they drop (boss-data.js), with today's prices
-const dropRarity = c => c == null ? ['r0', 'Not known yet'] : c === 100 ? ['r5', 'Always'] : [c >= 20 ? 'r4' : c >= 5 ? 'r3' : c >= 1 ? 'r2' : 'r1', (c >= 20 ? 'Common' : c >= 5 ? 'Uncommon' : c >= 1 ? 'Rare' : 'Very rare') + ' · ' + (c < 0 ? 'under ' + -c : c) + '%'];
+const { dropRarity } = PC;
 // What the Bosses and Map content guides show of an item: its picture, wiki link, card and today's price
 function guideItems() {
   const D = window.LOOT_DB, at = {};
@@ -2305,7 +2351,7 @@ let mapPick = 'breach';
 function renderMaps() {
   if (!KW) itemInfo().then(() => KW && guideTab === 'maps' && renderMaps());
   const { at, px, link, pic, tip } = guideItems(), all = window.MAP_CONTENT, m = all.find(c => c.id === mapPick);
-  const go = m.boss ? `<button type="button" class="mgo" data-toboss="${esc(m.boss)}">See it in the Bosses guide</button>` : '';
+  const go = m.boss ? `<button type="button" class="mgo" data-toboss="${esc(m.boss)}">See it in the Bosses guide</button>` + (m.id === 'vaal' ? ' <button type="button" class="mgo" data-toplan>Plan your temple</button>' : '') : '';
   const box = (t, h, cls = '') => h ? `<section class="mbox${cls}"><h4>${t}</h4>${h}</section>` : '';
   const items = l => l?.length ? `<table>${l.map(([n, note]) => `<tr ${tip(n)} data-ex="${at[n]?.ex ?? ''}"><td>${pic(n)}</td><td>${link(n, esc(n))}<small>${esc(note)}</small></td><td>${at[n]?.ex != null ? px(n) : ''}</td></tr>`).join('')}</table>` : '';
   $('#mNav').innerHTML = [...new Set(all.map(c => c.group))].map(g => `<small>${esc(g)}</small>` + all.filter(c => c.group === g).map(c => `<button type="button" data-map="${c.id}"${c === m ? ' aria-current="page"' : ''}>${at[c.icon]?.icon ? `<img src="${esc(at[c.icon].icon)}" alt="">` : ''}<span>${esc(c.name)}</span></button>`).join('')).join('');
@@ -2319,7 +2365,7 @@ function renderMaps() {
 $('#guide-maps').addEventListener('click', e => {
   const b = e.target.closest('[data-map]'), go = e.target.closest('[data-toboss]');
   if (b) { mapPick = b.dataset.map; renderMaps(); $(`[data-map="${mapPick}"]`).focus({ preventScroll: true }); $('.gview').scrollTop = 0; }
-  if (go) { $('#bSearch').value = go.dataset.toboss; $('[data-guide=boss]').click(); }
+  if (go) { $('#bSearch').value = go.dataset.toboss; $('[data-guide=boss]').click(); } if (e.target.closest('[data-toplan]')) $('[data-guide=temple]').click();
 });
 // The crafting simulator (rules in craft.js): a stash of currencies you drag onto the item, what each could do, and what it all cost
 let MODS = null, sim = null, simCur = 'Orb of Transmutation', simTab = 'orbs', simPick = false, simCls = 'Ring', simLvl = 82, simAll = false, simUp = false, simRune = '', simDrag = null, simHeld = null, simAt = -1; // simHeld: the currency you clicked, simAt: the modifier you point at for a Forgemark
@@ -2625,7 +2671,7 @@ function simStash(p, inf, priced) {
   if (simTab === 'bones') return '<p class="hint">A bone adds a hidden modifier to a Rare item. Reveal it at the Well of Souls and choose one of three.</p>' + head(['Gnawed', 'Preserved', 'Ancient', 'Altered']) + [['Rib, for armour', 'Rib'], ['Jawbone, for weapons', 'Jawbone'], ['Collarbone, for jewellery', 'Collarbone'], ['Cranium, for jewels', 'Cranium']].map(([l, b]) => row(l, ['Gnawed ', 'Preserved ', 'Ancient ', 'Altered '].map(x => is(x + b)))).join('') + omens([['bone', 'Omens that change what a bone does'], ['reveal', 'Omen for the Well of Souls'], ['des', 'Omen that takes the desecrated modifier off again']]);
   if (simTab === 'quality') return wrap('Rings and amulets', T.filter(n => /Catalyst$/.test(n) && !/^Refined/.test(n))) + wrap('Jewels', T.filter(n => /^Refined/.test(n))) + wrap('Weapons and armour', ["Armourer's Scrap", "Blacksmith's Whetstone", "Arcanist's Etcher"]) + wrap('Life and mana flasks', ["Glassblower's Bauble"]) + wrap('Past the maximum', T.filter(n => /Infuser$/.test(n))) + '<p class="hint" style="margin-top:6px">For items at full quality: up to 10% more, but each use can corrupt the item. How often isn’t published.</p>';
   if (simTab === 'marks') return '<p class="hint">Click a material, then click the modifier you want to replace. Mark as many as you like, then reforge them all at once at the Reforging Bench.</p>' + head(['Normal', 'Greater', 'Perfect']) + [['Weapons, quivers', 'Crimson Iron', 'Sanguine Iron', 'Sovereign Iron'], ['Armour, belts', 'Scarlet Hide', 'Incurable Hide', 'Undying Hide'], ['Amulets, rings', 'Vermilion Gold', 'Auric Gold', 'Eternal Gold'], ['Jewels', 'Raw Bloodstone', null, null]].map(([l, ...x]) => row(l, x)).join('') +
-    '<h5>Not in the simulator</h5><p class="hint"><b>Bloodvials</b> put one Bloodmark in place of a suffix. The Reforging Bench turns it into a Bloodforged modifier. Which ones and how often isn’t published.</p><p class="hint"><b>Runeforging</b> adds Runic Ward to armour at the Verisium Anvil. To craft on one, pick a Runeforged base.</p>';
+    '<h5>Not in the simulator</h5><p class="hint"><b>Bloodvials</b> put one Bloodmark in place of a suffix. The Reforging Bench turns it into a Bloodforged modifier. How often each one comes isn’t published.</p><p class="hint"><b>Runeforging</b> adds Runic Ward to armour at the Verisium Anvil. To craft on one, pick a Runeforged base.</p>';
   const cls = sim?.item.cls, word = simRune.toLowerCase(), l = Object.keys(inf).filter(n => inf[n].aug && n !== 'Legacy of Kingsguard' && (!cls || inf[n].aug.some(a => Craft.gearFits(a[0], cls))) && seek([n, ...inf[n].aug.filter(a => !cls || Craft.gearFits(a[0], cls)).flatMap(a => a[1])]).includes(word)).sort((a, b) => (priced[b]?.ex || 0) - (priced[a]?.ex || 0));
   return `<input type="search" id="simRune" placeholder="Find a rune or what it does…" aria-label="Find a rune, soul core or idol" value="${esc(simRune)}"><p class="hint">${sim && !Craft.socketsMost(sim.item) && !sim.item.sockets?.length ? 'This kind of item can’t have sockets.' : `${l.length} fit${sim ? ' this item' : ''}. They need a socket: add one with an Artificer’s Orb.`}</p><div class="st-w">${l.map(tile).join('')}</div>`;
 }
@@ -2770,12 +2816,17 @@ async function takeCraft() {
   try { await simFrom(c.text); } catch (e) { return toast(e.message, 6000); }
   if (odMode) simSetMode('free'); $('[data-area=guides]').click(); if (guideTab === 'sim') renderSim(); else $('[data-guide=sim]').click();
 }
-addEventListener('storage', e => { if (e.key === 'craftsim.from' && e.newValue) takeCraft(); });
+// "Good for crafting" on a white item: its card in the White bases guide
+async function takeBase(n) {
+  $('#wSearch').value = ''; baseKind = ''; pressOne('#wKind', $('#wKind [data-wkind=""]')); $('[data-area=guides]').click(); if (guideTab !== 'bases') $('[data-guide=bases]').click();
+  await renderBases(); const c = $(`#wBody [data-wprice="${CSS.escape(n)}"]`)?.closest('.wb'); c?.scrollIntoView({ block: 'center' }); c?.classList.add('found');
+}
+addEventListener('storage', e => { if (e.key === 'craftsim.from' && e.newValue) takeCraft(); if (e.key === 'lootsmith.base' && e.newValue) takeBase(JSON.parse(e.newValue).base); });
 let guideTab = 'chance';
-const GUIDE_RENDER = { anoint: () => renderAnoints(), socket: () => renderSockets(), uniques: () => renderUniquesGuide(), craft: () => renderCrafting(), boss: () => renderBosses(), maps: () => renderMaps(), bases: () => renderBases(), sim: () => renderSim() };
+const GUIDE_RENDER = { anoint: () => renderAnoints(), socket: () => renderSockets(), uniques: () => renderUniquesGuide(), craft: () => renderCrafting(), boss: () => renderBosses(), maps: () => renderMaps(), temple: () => Temple.mount($('#tpBody')), bases: () => renderBases(), sim: () => renderSim() };
 function renderGuides() { (GUIDE_RENDER[guideTab] || renderGuide)(); }
 $('#area-guides .gtabs').onclick = e => { const b = e.target.closest('[data-guide]'); if (!b || guideTab === b.dataset.guide) return; guideTab = b.dataset.guide;
-  $$('#area-guides .gtabs [data-guide]').forEach(x => x.setAttribute('aria-selected', x === b)); $$('.guide').forEach(g => g.classList.toggle('on', g.id === 'guide-' + guideTab));
+  $$('#area-guides .gtabs [data-guide]').forEach(x => x.setAttribute('aria-selected', x === b)); $$('#area-guides .guide').forEach(g => g.classList.toggle('on', g.id === 'guide-' + guideTab));
   $('.gview').scrollTop = 0; renderGuides(); };
 // "Uncut Skill Gem (Level 20)" has one page for every level.
 const wikiName = n => n.replace(/ \(Level \d+\)$/, '');
@@ -2896,12 +2947,36 @@ $('#charView').addEventListener('click', e => {
 // Boxes that shrink to their title line, and stay that way. My gear starts open, the others shut.
 function foldCards() {
   for (const b of $$('#charView [data-fold]')) {
-    const k = 'lootsmith.' + b.dataset.fold + 'Shut', shut = (localStorage.getItem(k) ?? (b.dataset.fold === 'gear' ? '0' : '1')) === '1', card = b.closest('.c-card');
+    const k = 'lootsmith.' + b.dataset.fold + 'Shut', shut = (localStorage.getItem(k) ?? (/^(gear|rewards)$/.test(b.dataset.fold) ? '0' : '1')) === '1', card = b.closest('.c-card');
     card.classList.toggle('shut', shut); b.textContent = shut ? '+' : '−'; b.title = shut ? 'Open this box' : 'Shrink this box'; b.setAttribute('aria-expanded', !shut);
     card.querySelector('h3').onclick = () => { localStorage.setItem(k, shut ? '0' : '1'); foldCards(); };
   }
 }
 const foldBtn = (id, name) => `<button class="c-fold" id="fold-${id}" data-fold="${id}" aria-label="${name}"></button>`;
+// Campaign rewards: what the game log shows you have, and the ones you ticked yourself (kept for each character)
+const ticked = () => { try { const t = JSON.parse(localStorage.getItem('lootsmith.rewards')); return t && typeof t === 'object' && !Array.isArray(t) ? t : {}; } catch { return {}; } };
+const rwPic = (x, r) => x.art ? 'https://repoe-fork.github.io/poe2/Art/2DItems/' + x.art + '.webp' : r.rewards.pics[x.id] || '';
+const rwHas = (x, r) => x.id in r.rewards.have || !!ticked()[r.character.name]?.includes(x.id);
+// You've been there, but the log can't say if you took it. Skill points and Spirit it does write down, so those are simply missing
+const rwAsk = (x, r) => !rwHas(x, r) && r.rewards.been.includes(x.at) && !x.skull && !(x.pts && Rewards.REWARDS.some(y => y.pts && y.id in r.rewards.have));
+function rewardsBox(r) {
+  const has = x => rwHas(x, r), list = Rewards.REWARDS.filter(x => x.act ? !(r.rewards.old && x.act > 4) : r.rewards.have[x.id]), acts = [...new Set(list.map(x => x.act))], reached = n => !n || r.campaign.acts.some(a => a.act === 'Act ' + n && a.reached);
+  const row = n => { const l = list.filter(x => x.act === n), k = l.filter(has).length, q = l.filter(x => rwAsk(x, r)).length;
+    return `<div class="rwd-act${reached(n) ? '' : ' far'}"><h4>${n ? `Act ${n}` : 'Interludes'}<small class="${k === l.length ? 'ok' : ''}">${reached(n) ? `${k} of ${l.length}` : 'Not reached yet'}</small>${q ? `<button class="rwd-all" data-rwall="${n}" title="Tick everything with a ? in this act">I have all</button>` : ''}</h4><div>${l.map(x => { const on = has(x);
+      const ask = rwAsk(x, r); return `<button class="rwd${on ? ' on' : ask ? ' ask' : ''}" data-rw="${x.id}" aria-pressed="${on}"><img src="${esc(rwPic(x, r))}" alt="" loading="lazy" class="${x.art ? '' : 'rwd-place'}" onerror="this.style.visibility='hidden'"><span><b>${esc(x.pts ? '2 skill points' : x.get)}</b><small>${esc(x.area)}</small></span><i>${on ? '✓' : ask ? '?' : ''}</i></button>`; }).join('')}</div></div>`; };
+  const pts = list.filter(x => x.pts && has(x)).length * 2;
+  return `<p class="hint"><b>${pts} of 24 skill points.</b> <span>Hover one to see where it is.</span></p><p class="hint"><b class="q">?</b> <span>You’ve been there, but Lootsmith can’t tell if you took it, because the game only writes skill points and Spirit to its log. Click the ones you have, or press I have all.</span></p><p class="hint"><b>You can check in the game too.</b> <span>Open your passive tree and look at the circle of your Ascendancy.</span> <span>Your campaign bonuses sit around it, and a question mark is one you’re still missing.</span> <span>Tick off the ones you see there.</span></p>${acts.map(row).join('')}`;
+}
+function rewardTip(c) {
+  const r = charData, x = Rewards.REWARDS.find(y => y.id === c.dataset.rw), log = r.rewards.have[x.id], on = rwHas(x, r), own = typeof log === 'string' ? log.split('\n') : null, tip = $('#tip'), li = l => l.map(t => `<div class="mod">${esc(t)}</div>`).join('');
+  tip.style.setProperty('--rc', '#e6cf9a');
+  tip.innerHTML = `<div class="hd">${esc(x.get)}<small>${x.act ? `<span>Act ${x.act}</span>, <span>${esc(x.area)}</span>` : esc(x.area)}</small></div>
+    ${r.rewards.pics[x.id] ? `<div class="pic"><img src="${esc(r.rewards.pics[x.id])}" alt="" style="max-width:100%;max-height:170px" onerror="this.parentNode.remove()"></div>` : ''}
+    ${x.boss || x.how || x.item ? `<div class="sec">${x.boss ? `<div>Defeat: <b>${esc(x.boss)}</b></div>` : ''}${x.how ? `<div class="desc">${esc(x.how)}</div>` : ''}${x.item ? `<div>Then use: <b>${esc(x.item)}</b></div>` : ''}</div>` : ''}
+    ${own ? `<div class="sec"><div>You have:</div>${li(own)}</div>` : x.pick || x.plus ? `<div class="sec"><div>${x.plus ? 'And one of these, you choose:' : 'You choose one:'}</div>${li(x.pick || x.plus)}</div>` : ''}
+    <div class="ft"><div>${log ? '✓ Your game log shows you have it.' : on ? '✓ You ticked this one. Click to undo.' : rwAsk(x, r) ? 'You’ve been here, but the game doesn’t log this one. If you have it, click to tick it.' : r.rewards.been.includes(x.at) ? 'Not in your game log. If you do have it, click to tick it.' : 'You haven’t been here yet. If you do have it, click to tick it.'}</div></div>`;
+  tip.style.display = 'block'; tipOwner = c; placeTip(c);
+}
 const placeName = (name, pic) => pic ? `<span class="apic" data-boss="${esc(pic)}">${esc(name)}</span>` : `<span>${esc(name)}</span>`; // hover for its picture
 async function renderCharacter() {
   clearTimeout(charTimer);
@@ -2924,7 +2999,7 @@ async function renderCharacter() {
   const groups = PLACE_GROUPS.map(([name, test]) => ({ name, time: r.places.filter(p => test(p.place)).reduce((n, p) => n + p.time, 0) })).filter(g => g.time > 0), all = groups.reduce((n, g) => n + g.time, 0) || 1, most = Math.max(...groups.map(g => g.time), 1);
   const tile = (v, l, more, k) => `<div class="c-tile"${k ? ` style="--a:var(--${k})"` : ''}><div class="v">${v}</div><div>${l}</div>${more.filter(Boolean).map(x => `<small>${x}</small>`).join('')}</div>`;
   charData = r;
-  const gearBox = $('#myGear'), gearFocus = document.activeElement, gearAt = gearBox?.contains(gearFocus); // the card is kept over a refresh, so it doesn't flicker or lose your place
+  const kept = [$('#myGear'), $('#rewards')], focus = document.activeElement, top = $('#charView').scrollTop; // these cards are kept over a refresh, so they don't flicker or lose your place
   $('#charView').innerHTML = `
     <div class="c-hero"><div class="c-ring" title="Level ${c.level}"><b>${c.level}</b></div>
       <div><h2>${esc(c.name)}</h2><div class="cls">Level ${c.level} ${esc(c.cls)}</div>
@@ -2939,6 +3014,7 @@ async function renderCharacter() {
       ${tile(t.zones, 'Zones visited', [`Passive points allocated: ${t.passives}`])}
     </div>
     <div class="c-card c-full"><h3>My gear${foldBtn('gear', 'My gear')}</h3><div id="myGear"></div></div>
+    <div class="c-card c-full"><h3>Campaign rewards <small>Permanent bonuses you only get once.</small>${foldBtn('rewards', 'Campaign rewards')}</h3><div id="rewards"></div></div>
     <div class="c-card c-half" style="--a:var(--k-map)"><h3>Recent maps</h3>${m.recent.length ? `<div class="c-scroll"><table class="c-table"><thead><tr><th>Map</th><th class="n">Area level</th><th class="n">Time</th><th class="n">Deaths</th><th>When</th></tr></thead><tbody>
       ${m.recent.map(x => `<tr><td>${placeName(x.name, x.pic)}</td><td class="n">${x.level}</td><td class="n">${hm(x.time)}</td><td class="n">${x.deaths || ''}</td><td class="hint">${when(x.at)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">No maps yet. They appear here once you reach the endgame.</p>'}</div>
     <div class="c-card c-half" style="--a:var(--dead)"><h3>Deaths ${r.recentDeaths.length ? '<small>Newest first</small>' : ''}</h3>
@@ -2953,9 +3029,9 @@ async function renderCharacter() {
     <div class="c-card c-full"><h3>Campaign and endgame <small>Pick an act or the endgame to see every area in it.</small>${foldBtn('areas', 'Campaign and endgame')}</h3><div id="charAreas"></div></div>
     <div class="c-card c-full"><h3>Sessions${foldBtn('sessions', 'Sessions')}</h3><table class="c-table"><thead><tr><th>Started</th><th class="n">Played</th><th class="n">AFK</th><th class="n">Levels</th><th class="n">Maps</th><th class="n">Deaths</th><th class="n">Trades</th><th class="n">Identified</th></tr></thead><tbody>
       ${r.sessions.map(x => `<tr><td>${when(x.start)}</td><td class="n">${hm(x.time)}</td><td class="n">${x.afk ? hm(x.afk) : ''}</td><td class="n">${x.levels}</td><td class="n">${x.maps}</td><td class="n">${x.deaths}</td><td class="n">${x.trades}</td><td class="n">${x.identified}</td></tr>`).join('')}</tbody></table></div>`;
-  renderAreas();
-  if (gearBox) { $('#myGear').replaceWith(gearBox); if (gearAt) gearFocus?.focus(); }
-  foldCards(); PC.minePage($('#myGear'), c.name);
+  for (const x of kept) if (x) { $('#' + x.id).replaceWith(x); if (x.contains(focus)) focus.focus({ preventScroll: true }); } // before anything measures the page: while they were empty it jumped
+  setHtml($('#rewards'), rewardsBox(r)); foldCards(); renderAreas(); $('#charView').scrollTop = top;
+  PC.minePage($('#myGear'), c.name);
 }
 $('#charPick').onchange = e => { charName = e.target.value; renderCharacter(); };
 
@@ -2964,7 +3040,7 @@ $('#charPick').onchange = e => { charName = e.target.value; renderCharacter(); }
 // ---------- settings ----------
 let settings = { zoom: 1, league: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }, capturing = false;
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-const KEY_BOX = { '#setHotkey': 'hotkey', '#setGearHotkey': 'gearHotkey', '#setMineHotkey': 'mineHotkey' }; // where Settings shows each key; capturing holds the box being changed
+const KEY_BOX = { '#setHotkey': 'hotkey', '#setGearHotkey': 'gearHotkey', '#setMineHotkey': 'mineHotkey', '#setStashHotkey': 'stashHotkey' }; // where Settings shows each key; capturing holds the box being changed
 const hotkeyText = h => [h.ctrl && 'Ctrl', h.alt && 'Alt', h.shift && 'Shift', h.key].filter(Boolean).join(' + ');
 // Updates (desktop app only): version, check now, restart when a new version is ready.
 const UPD = { dev: 'This copy was not installed with the installer, so it doesn\u2019t update itself.', checking: 'Checking\u2026', current: 'You have the latest version.',
@@ -3016,11 +3092,11 @@ async function renderSettings() {
   $('#setLang').value = window.Lang ? document.documentElement.lang : 'en'; $('#setPName').value = profile.pName || '';
   $('#setEmbers').checked = localStorage.getItem('lootsmith.embers') !== 'off';
   $('#setPerChar').checked = profile.perChar; $('#setPerChar').disabled = !TOKEN;
-  $('#setAfk').checked = settings.afkScreen !== false; $('#setAfk').disabled = !window.lootsmith; $('#setKeySound').checked = settings.keySound !== false; $('#setKeySound').disabled = !window.lootsmith; $('#setSimilar').checked = settings.similar !== false; $('#setAutoUpd').checked = settings.autoUpdate !== false;
+  $('#setMark').checked = settings.mark !== false; $('#setMark').disabled = !window.lootsmith; $('#setAfk').checked = settings.afkScreen !== false; $('#setAfk').disabled = !window.lootsmith; $('#setKeySound').checked = settings.keySound !== false; $('#setKeySound').disabled = !window.lootsmith; $('#setAutoUpd').checked = settings.autoUpdate !== false;
   if (TOKEN) api('pclog').then(r => { $('#pcLog').textContent = r.lines.length ? r.lines.join('\n') : 'None yet. With the game in front, hover an item and press your key.'; }).catch(() => {});
   $('#setZoom').innerHTML = ZOOMS.map(z => `<button data-zoom="${z}" aria-pressed="${Math.abs(settings.zoom - z) < 0.01}">${Math.round(z * 100)}%</button>`).join('');
   if (!capturing) for (const [box, k] of Object.entries(KEY_BOX)) $(box).textContent = settings[k] ? hotkeyText(settings[k]) : '';
-  for (const b of ['#changeHotkey', '#resetHotkey', '#changeGearHotkey', '#resetGearHotkey', '#changeMineHotkey', '#resetMineHotkey']) $(b).disabled = !window.lootsmith;
+  for (const b of ['#changeHotkey', '#resetHotkey', '#changeGearHotkey', '#resetGearHotkey', '#changeMineHotkey', '#resetMineHotkey', '#changeStashHotkey', '#resetStashHotkey']) $(b).disabled = !window.lootsmith;
   $('#resetPlace').disabled = !settings.panelAt;
   if (!window.lootsmith) $('#hotkeyMsg').textContent = 'The in-game price check works in the Lootsmith desktop app.';
   // asked each time Settings opens, so a league that starts while Lootsmith is open shows up
@@ -3034,8 +3110,8 @@ function leagueStatus() {
   $('#leagueMsg').textContent = !want || db.league === want ? '' : 'Loading ' + want + '… if it has no market data, the current league stays.';
 }
 $('#setKeySound').onchange = e => saveSettings({ keySound: e.target.checked });
-$('#setSimilar').onchange = e => saveSettings({ similar: e.target.checked });
 $('#setAutoUpd').onchange = e => saveSettings({ autoUpdate: e.target.checked });
+$('#setMark').onchange = e => saveSettings({ mark: e.target.checked });
 $('#setAfk').onchange = e => saveSettings({ afkScreen: e.target.checked });
 $('#setPerChar').onchange = e => {
   profile.perChar = e.target.checked; profile.char = ''; profile.charSeen = 0; // the next look at the game log finds who you play and their filter
@@ -3055,7 +3131,7 @@ document.addEventListener('click', e => { if (!e.target.closest('.fbwrap, #fbMen
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#fbMenu').hidden) { fbOpen(false); $('#openFeedback').focus(); } });
 const setPage = p => { stopCapture(); $$('[data-spage]').forEach(b => b.toggleAttribute('aria-current', b.dataset.spage === p)); $$('.smain > section').forEach(s => s.hidden = s.id !== 'set-' + p); $('.smain').scrollTop = 0; };
 $$('[data-spage]').forEach(b => b.onclick = () => { setPage(b.dataset.spage); renderSettings(); });
-$('#openSettings').onclick = () => { setPage(WEB ? 'general' : 'keys'); renderSettings(); dlgSettings.showModal(); };
+$('#openSettings').onclick = async () => { setPage(WEB ? 'general' : 'keys'); renderSettings(); dlgSettings.showModal(); await loadSettings(); if (dlgSettings.open) renderSettings(); }; // asked again: the symbol can be hidden, and the pop-up moved, in the game
 // Any pop-up closes when you click outside it (press and release both outside, so a drag that ends outside doesn't close it).
 let downOutside = false;
 const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
@@ -3076,6 +3152,8 @@ $('#changeGearHotkey').onclick = () => capture('#setGearHotkey');
 $('#resetPlace').onclick = () => saveSettings({ panelAt: null });
 $('#resetMineHotkey').onclick = () => { stopCapture(); saveSettings({ mineHotkey: null }); };
 $('#changeMineHotkey').onclick = () => capture('#setMineHotkey');
+$('#resetStashHotkey').onclick = () => { stopCapture(); saveSettings({ stashHotkey: null }); };
+$('#changeStashHotkey').onclick = () => capture('#setStashHotkey');
 dlgSettings.addEventListener('close', stopCapture);
 // Records the combo pressed while "Change…" is active. Letters, digits and F1–F12 only.
 document.addEventListener('keydown', async e => {
@@ -3088,12 +3166,88 @@ document.addEventListener('keydown', async e => {
   else renderSettings();
 }, true);
 
+// ---------- stash search ----------
+// What you mark becomes one search text for the game's own search box (stash.js makes it). Waystones share their marks with the price check.
+const ST_KINDS = { ...Stash.NAMES, own: 'Your own text' };
+let stKind = Object.hasOwn(ST_KINDS, Stash.store().kind) ? Stash.store().kind : 'way', stCls = '', stMods = null, stLines = [];
+const stText = (kind, s) => kind === 'own' ? String(s.text || '').trim() : kind === 'way' || stMods ? Stash.search(kind, s, stMods) : ''; // without the list a search would be wrong
+const stSaved = l => { const o = Stash.store(); o.saved = l; Stash.keep(o); };
+async function renderStash() {
+  const last = Stash.store().kind; if (Object.hasOwn(ST_KINDS, last)) stKind = last;
+  const kind = stKind; $('#stKind').innerHTML = Object.entries(ST_KINDS).map(([k, n]) => `<button data-stkind="${k}" aria-pressed="${k === kind}">${n}</button>`).join('');
+  if (!['way', 'own'].includes(kind) && !stMods) { stLines = []; $('#stList').innerHTML = '<p class="hint">Loading…</p>'; $('#stPanel').innerHTML = ''; const p = await modList(); if (p) stMods = p; if (kind !== stKind) return; }
+  stLines = kind === 'own' ? [] : Stash.lines(kind, stMods);
+  const cls = [...new Set(stLines.flatMap(l => [...l.of]))].sort(); if (!cls.includes(stCls)) stCls = '';
+  $('#stCls').hidden = cls.length < 2; $('#stCls').innerHTML = `<option value="">Every kind</option>${cls.map(c => `<option value="${esc(c)}"${c === stCls ? ' selected' : ''}>${esc(CLASS_NAMES[c] || c)}</option>`).join('')}`;
+  $('#stFind').hidden = kind === 'own'; stList(); stPanel();
+}
+function stList() {
+  const s = Stash.read(stKind), box = $('#stList');
+  if (stKind === 'own') { box.innerHTML = `<label class="stown">Type or paste a search you made yourself, or one from a friend<textarea id="stOwn" rows="5" maxlength="500" spellcheck="false" translate="no">${esc(s.text || '')}</textarea></label>`; return; }
+  if (!stLines.length) { box.innerHTML = '<p class="hint">The list of modifiers couldn’t be loaded. Check your internet connection, then open this page again.</p>'; return; }
+  const words = $('#stFind').value.toLowerCase().split(/\s+/).filter(Boolean), l = stLines.filter(x => (!stCls || x.of.has(stCls)) && words.every(w => seek(x.text).includes(w)));
+  box.innerHTML = l.map((x, n) => { const no = s.av.includes(x.key), yes = s.wt.includes(x.key);
+    return `<div class="pc-wm${no ? ' bad' : yes ? ' good' : ''}"><button data-avoid="${esc(x.key)}" aria-pressed="${no}" aria-label="Avoid this modifier" aria-describedby="st${n}" title="Avoid this modifier">⚠</button><button data-want="${esc(x.key)}" aria-pressed="${yes}" aria-label="I want this modifier" aria-describedby="st${n}" title="I want this modifier">✓</button><span id="st${n}">${esc(x.text)}</span></div>`; }).join('') || '<p class="hint">No modifier has those words.</p>';
+}
+function stPanel() {
+  const s = Stash.read(stKind), known = k => stLines.find(l => l.key === k), show = l => l.filter(k => stKind !== 'way' || !Stash.BONUS.test(k)), av = show(s.av), wt = show(s.wt), pick = (id, list, on) => `<select data-stset="${id}" aria-label="${id === 'rarity' ? 'Rarity' : 'Corrupted'}">${list.map(([v, n]) => `<option value="${v}"${v === (on || '') ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+  const row = (k, good) => `<li class="${good ? 'good' : 'bad'}"><span aria-hidden="true">${good ? '✓' : '⚠'}</span><span id="stm-${esc(k).replace(/ /g, '_')}">${esc(known(k)?.text || k[0].toUpperCase() + k.slice(1))}</span>${good && known(k)?.num ? `<label class="stmin">at least<input type="number" min="1" max="999" data-stmin="${esc(k)}" value="${esc(s.n[k] || '')}"></label>` : ''}<button data-stdel="${esc(k)}" title="Unmark" aria-label="Unmark" aria-describedby="stm-${esc(k).replace(/ /g, '_')}">✕</button></li>`;
+  let stars = {}; if (stKind === 'gear') try { stars = JSON.parse(localStorage.getItem('lootsmith.wants')) || {}; } catch {}
+  const starred = Object.keys(stars).filter(c => stStars(stars, c).length), saved = Stash.store().saved;
+  $('#stPanel').innerHTML = `<section class="stbox"><div class="sttop"><h3>What lights up</h3><button class="primary" data-stcopy="now">Copy the search</button></div>
+    <p class="hint">Paste it into the search box of your stash or a shop. The game has to be in English.</p><p class="long" role="status"></p>
+    ${stKind === 'own' ? '' : `${av.length || wt.length ? '' : '<p class="hint">Mark ✓ on what you want and ⚠ on what to avoid.</p>'}
+    ${wt.length ? `<div class="sth"><b>With</b>${wt.length > 1 ? `<select data-stset="all" aria-label="How many of these"><option value="">any of these</option><option value="1"${s.all ? ' selected' : ''}>all of these</option></select>` : ''}</div><ul>${wt.map(k => row(k, true)).join('')}</ul>` : ''}
+    ${av.length ? `<div class="sth"><b>With none of these</b></div><ul>${av.map(k => row(k)).join('')}</ul>` : ''}
+    ${starred.length ? `<div class="sth"><b>Your stars from the gear check</b></div><div class="gsort">${starred.map(c => `<button data-ststar="${esc(c)}" title="Mark the modifiers you starred for this kind">${esc(c)}</button>`).join('')}</div>` : ''}
+    <div class="sth"><b>At least</b></div><div class="stnum">${Stash.NUMBERS[stKind].map(([id, n]) => `<label><span>${n}</span><input type="number" min="1" max="999" data-stf="${id}" value="${esc(s.f[id] || '')}"></label>`).join('')}</div>
+    <div class="stnum">${pick('rarity', [['', 'Any rarity'], ['n', 'Normal'], ['m', 'Magic'], ['r', 'Rare']], s.rarity)}${pick('corrupted', [['', 'Corrupted or not'], ['no', 'Not corrupted'], ['yes', 'Only corrupted']], s.corrupted)}</div>`}
+    <div id="stOut"></div></section>
+    ${saved.length ? `<section class="stbox"><h3>Saved searches</h3><ul class="stsaved">${saved.map((x, n) => `<li><button data-stopen="${n}" title="Open this search"><b translate="no">${esc(x.name)}</b><small>${ST_KINDS[x.kind] || ''}</small></button><button data-stcopy="${n}">Copy</button><button class="x" data-stgone="${n}" title="Delete" aria-label="Delete">✕</button></li>`).join('')}</ul></section>` : ''}`;
+  $('#stOut').innerHTML = `<details><summary>Show the text</summary><code translate="no"></code></details>
+    <form id="stSave"><input type="text" id="stName" maxlength="40" placeholder="Name this search" aria-label="Name this search"><button>Save</button>${stKind === 'own' ? '' : '<button type="button" data-stclear>Clear all</button>'}</form>`;
+  stOut();
+}
+const stStars = (all, c) => Object.values(all[c] || {}).flatMap(x => String(x?.[2] || '').split(' / ').map(Stash.key)).filter(k => stLines.some(l => l.key === k));
+function stOut() { // only what follows from the marks, so a box you type in keeps the keyboard
+  const t = stText(stKind, Stash.read(stKind)), over = t.length > Stash.MAX; $('#stPanel [data-stcopy=now]').disabled = !t || over; $('#stOut code').textContent = t; $('#stOut details').hidden = !t; $('#stSave button').disabled = !t;
+  $('#stPanel .long').textContent = over ? `Too long: the game’s box takes ${Stash.MAX} characters and this has ${t.length}. Unmark something.` : '';
+}
+const stSet = (change, all = true) => { const s = Stash.read(stKind); change(s); Stash.write(stKind, s); if (all) stDraw(); else stOut(); };
+function stDraw() { // marked something: a name you were typing, the opened text and the keyboard stay where they were
+  const name = $('#stName')?.value || '', open = $('#stOut details')?.open, at = Object.entries(document.activeElement?.closest?.('#area-stash button')?.dataset || {})[0];
+  stList(); stPanel(); $('#stName').value = name; $('#stOut details').open = !!open;
+  if (at) [...$$('#area-stash button')].find(b => b.dataset[at[0]] === at[1])?.focus();
+}
+const stCopy = async (b, text) => { try { await navigator.clipboard.writeText(text); if (b.dataset.was) return; const was = b.dataset.was = b.dataset.stcopy === 'now' ? 'Copy the search' : 'Copy'; b.textContent = 'Copied'; setTimeout(() => { b.textContent = was; delete b.dataset.was; }, 1500); } catch { toast('Copying didn’t work. Open “Show the text” and copy it yourself.'); } };
+$('#stFind').oninput = stList; $('#stCls').onchange = e => { stCls = e.target.value; stList(); };
+$('#area-stash').addEventListener('input', e => { const t = e.target, d = t.dataset, v = Math.min(999, Math.max(0, Math.floor(+t.value) || 0));
+  if (d.stmin) stSet(s => { if (v) s.n[d.stmin] = v; else delete s.n[d.stmin]; }, false); else if (d.stf) stSet(s => { if (v) s.f[d.stf] = v; else delete s.f[d.stf]; }, false); else if (d.stset) stSet(s => { s[d.stset] = t.value; }, false); else if (t.id === 'stOwn') stSet(s => { s.text = t.value; }, false); });
+$('#area-stash').addEventListener('change', e => { const t = e.target; if (t.type === 'number' && t.value) t.value = Math.min(999, Math.max(0, Math.floor(+t.value) || 0)) || ''; }); // the box shows what is searched
+$('#area-stash').addEventListener('submit', async e => { e.preventDefault(); const name = $('#stName').value.trim(), s = Stash.read(stKind), l = Stash.store().saved, old = l.findIndex(x => x.name === name && x.kind === stKind); if (!stText(stKind, s)) return; if (!name) { $('#stName').focus(); return toast('Give this search a name first.'); }
+  if (old < 0 && l.length >= 50) return toast('You can save 50 searches. Delete one you don’t need.'); if (old >= 0 && !confirm(`Replace your saved search “${name}”?`)) return;
+  const x = { name, kind: stKind, s }; stSaved(old < 0 ? [...l, x] : l.with(old, x)); stPanel(); toast(`Saved as “${name}”.`); });
+$('#area-stash').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset, saved = Stash.store().saved;
+  if (d.stkind) { stKind = d.stkind; const o = Stash.store(); o.kind = stKind; Stash.keep(o); $('#stFind').value = ''; renderStash(); $('#area-stash .gview').scrollTop = 0; }
+  else if (d.avoid || d.want) { const k = d.avoid || d.want, [to, other] = d.avoid ? ['av', 'wt'] : ['wt', 'av']; stSet(s => { if (s[to].includes(k)) s[to] = s[to].filter(x => x !== k); else { s[to].push(k); s[other] = s[other].filter(x => x !== k); } }); } // one or the other, never both
+  else if (d.stdel) stSet(s => { s.av = s.av.filter(x => x !== d.stdel); s.wt = s.wt.filter(x => x !== d.stdel); });
+  else if (d.ststar) { let all = {}; try { all = JSON.parse(localStorage.getItem('lootsmith.wants')) || {}; } catch {} stSet(s => { const k = stStars(all, d.ststar); s.wt = [...new Set([...s.wt, ...k])]; s.av = s.av.filter(x => !k.includes(x)); }); }
+  else if ('stclear' in d) { if (confirm('Clear every mark and number for this kind of item?')) stSet(s => { Object.assign(s, { av: [], wt: [], n: {}, f: {}, all: '', rarity: '', corrupted: '' }); }); }
+  else if (d.stcopy === 'now') stCopy(b, stText(stKind, Stash.read(stKind)));
+  else if (d.stcopy) { const x = saved[+d.stcopy]; if (!x) return; if (!['way', 'own'].includes(x.kind)) stMods ||= await modList(); const text = stText(x.kind, x.s); if (text) stCopy(b, text); else toast('The list of modifiers couldn’t be loaded. Check your internet connection, then open this page again.'); }
+  else if (d.stopen) { const x = saved[+d.stopen]; if (!x || !Object.hasOwn(ST_KINDS, x.kind)) return; const now = Stash.read(x.kind); if (!['way', 'own'].includes(x.kind)) stMods ||= await modList();
+    const text = stText(x.kind, now); if (text && ![x, ...saved].some(y => y.kind === x.kind && stText(y.kind, y.s) === text) && !confirm(`Open “${x.name}”? What you have marked now isn’t saved, so it will be lost.`)) return;
+    Stash.write(x.kind, x.s); stKind = x.kind; $('#stFind').value = ''; const o = Stash.store(); o.kind = stKind; Stash.keep(o); renderStash(); }
+  else if (d.stgone) { const x = saved[+d.stgone]; if (x && confirm(`Delete “${x.name}”? It can’t be undone.`)) { stSaved(saved.filter(y => y !== x)); stPanel(); } }
+});
+addEventListener('storage', e => { // marked in the price check or the in-game search, or its "Change your list"
+  if (e.key === 'stash.open' && e.newValue) { $$('dialog[open]').forEach(x => x.close()); $('#stFind').value = ''; const o = Stash.store(); o.kind = 'way'; Stash.keep(o); $('[data-area=stash]').click(); } else if ((e.key === 'lootsmith.stash' || /^lootsmith\.(avoid|waywant)$/.test(e.key) && stKind === 'way') && $('#area-stash').classList.contains('on')) stDraw(); });
 // ---------- tabs, header ----------
 // The website on a phone scrolls as one page: another section or list starts at its top
 if (WEB) document.addEventListener('click', e => { const b = e.target.closest('nav.areas button, nav.sub button, .gtabs button, [data-cat], [data-mcat]'); if (!b || document.documentElement.scrollHeight <= innerHeight) return; const list = b.closest('#cats, #mcats'); scrollTo(0, list ? Math.min(scrollY, list.parentElement.getBoundingClientRect().top + scrollY) : 0); }, true);
 $$('nav.areas [data-area]').forEach(b => b.onclick = () => {
   $$('nav.areas [data-area]').forEach(x => x.setAttribute('aria-selected', x === b)); $$('.area').forEach(a => a.classList.toggle('on', a.id === 'area-' + b.dataset.area));
-  if (b.dataset.area === 'character') renderCharacter(); else if (b.dataset.area === 'market') renderMarket(); else if (b.dataset.area === 'guides') renderGuides(); else if ($('#looks').classList.contains('on')) renderLooks(); else renderBoard();
+  if (b.dataset.area === 'character') renderCharacter(); else if (b.dataset.area === 'market') renderMarket(); else if (b.dataset.area === 'guides') renderGuides(); else if (b.dataset.area === 'stash') renderStash(); else if ($('#looks').classList.contains('on')) renderLooks(); else renderBoard();
 });
 $$('nav.sub [data-view]').forEach(b => b.onclick = () => {
   $$('nav.sub [data-view]').forEach(x => x.setAttribute('aria-selected', x === b)); $$('#area-filter .view').forEach(v => v.classList.toggle('on', v.id === b.dataset.view));

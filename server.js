@@ -9,14 +9,16 @@ const os = require('os');
 const crypto = require('crypto');
 const { exec } = require('child_process');
 const { refresh, readOld, dataFile, readHistory, leagueList, INFO_FILE, infoStale, ANOINTS_FILE, ESSENCES_FILE } = require('./update-prices.js');
+const Core = require('./core.js');
 const pc = require('./pricecheck.js');
+const { WHITE_BASES } = require('./bases-data.js');
 const exchange = require('./exchange.js');
 const { createJournal, said, LEVEL_UP, JOINED, heroClass } = require('./journal.js');
 const mygear = require('./mygear.js');
 
 const PORT = +process.env.LOOTSMITH_PORT || 47777, HOST = '127.0.0.1', APP_URL = `http://${HOST}:${PORT}/`;
 const TOKEN = crypto.randomBytes(16).toString('hex');
-const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/boss-data.js': 'boss-data.js', '/map-data.js': 'map-data.js', '/bases-data.js': 'bases-data.js', '/overlay.html': 'overlay.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/lang.js': 'lang.js', '/lang/ru.js': 'lang/ru.js', '/lang/ru-game.js': 'lang/ru-game.js', '/lang/es.js': 'lang/es.js', '/lang/es-game.js': 'lang/es-game.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/core.js': 'core.js', '/craft.js': 'craft.js', '/data.js': 'data.js', '/anoints.js': 'anoints.js', '/essences.js': 'essences.js', '/boss-data.js': 'boss-data.js', '/rewards.js': 'rewards.js', '/map-data.js': 'map-data.js', '/bases-data.js': 'bases-data.js', '/stash.js': 'stash.js', '/temple.js': 'temple.js', '/overlay.html': 'overlay.html', '/ingame.js': 'ingame.js', '/mark.html': 'mark.html', '/afk.html': 'afk.html', '/card.html': 'card.html', '/tips.js': 'tips.js', '/pc-ui.js': 'pc-ui.js', '/lang.js': 'lang.js', '/lang/ru.js': 'lang/ru.js', '/lang/ru-game.js': 'lang/ru-game.js', '/lang/es.js': 'lang/es.js', '/lang/es-game.js': 'lang/es-game.js', '/help.js': 'help.js', '/help/filter.jpg': 'help/filter.jpg', '/help/looks.jpg': 'help/looks.jpg', '/help/market.jpg': 'help/market.jpg', '/help/guides.jpg': 'help/guides.jpg', '/help/pricecheck.jpg': 'help/pricecheck.jpg', '/help/gearcheck.jpg': 'help/gearcheck.jpg', '/help/mygear.jpg': 'help/mygear.jpg', '/help/waystone.jpg': 'help/waystone.jpg', '/help/sim.jpg': 'help/sim.jpg', '/help/guideme.jpg': 'help/guideme.jpg', '/help/chances.jpg': 'help/chances.jpg', '/icon.svg': 'build/icon.svg' };
 const REFRESH_MS = 15 * 60 * 1000; // market refresh; unchanged data costs almost nothing (see update-prices.js)
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 
@@ -42,21 +44,22 @@ const PREFS_SCRIPT = prefs => `<script>(() => { const P = ${JSON.stringify(prefs
   addEventListener('pagehide', () => { if (t) send(true); });
   if (!Object.keys(P).length) t = setTimeout(send, 2000); // first start with this version: copy what this window already remembers
 })();</script>`;
-const DEFAULT_SETTINGS = { zoom: 1, lang: 'en', league: null, afkScreen: true, keySound: true, similar: true, autoUpdate: true, gearHotkey: null, mineHotkey: null, panelAt: null, gameLog: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league; gameLog null = the game played last
+const DEFAULT_SETTINGS = { zoom: 1, lang: 'en', league: null, afkScreen: true, keySound: true, autoUpdate: true, gearHotkey: null, mineHotkey: null, stashHotkey: null, mark: true, markAt: null, markPin: false, panelAt: null, templeAt: null, templeSize: 1, gameLog: null, hotkey: { key: 'D', ctrl: true, alt: false, shift: false } }; // league null = current league; gameLog null = the game played last
 const HOTKEY_KEYS = /^([A-Z0-9]|F([1-9]|1[0-2]))$/;
 let settings = (() => { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) }; } catch { return { ...DEFAULT_SETTINGS }; } })();
 try { settings.hotkey = checkHotkey(settings.hotkey); } catch { settings.hotkey = DEFAULT_SETTINGS.hotkey; } // a saved key that isn't allowed goes back to Ctrl+D
-for (const k of ['gearHotkey', 'mineHotkey']) try { if (settings[k]) settings[k] = checkHotkey(settings[k]); if (sameKey(settings[k], settings.hotkey) || (k === 'mineHotkey' && sameKey(settings[k], settings.gearHotkey))) settings[k] = null; } catch { settings[k] = null; }
-// The gear check and My gear keys. Until you pick them they sit next to the price check key: Alt+1 gives Alt+2 and Alt+3, Ctrl+D gives Ctrl+G and Ctrl+M.
+['gearHotkey', 'mineHotkey', 'stashHotkey'].forEach((k, i, all) => { try { if (settings[k]) settings[k] = checkHotkey(settings[k]); if (['hotkey', ...all.slice(0, i)].some(o => sameKey(settings[k], settings[o]))) settings[k] = null; } catch { settings[k] = null; } });
+// The gear check, My gear and Stash search keys. Until you pick them they sit next to the price check key: Alt+1 gives Alt+2, Alt+3 and Alt+4, Ctrl+D gives Ctrl+G, Ctrl+M and Ctrl+B.
 function sameKey(a, b) { return !!a && !!b && ['key', 'ctrl', 'alt', 'shift'].every(k => a[k] === b[k]); }
 function nextKey(s, letters, taken) {
   const k = s.hotkey.key, f = +(/^F(\d+)$/.exec(k) || [])[1], n = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   const keys = f ? [...n.map(i => f + i), ...n.map(i => f - i)].filter(x => x >= 1 && x <= 12).map(x => 'F' + x) : /\d/.test(k) ? n.map(i => String((+k + i) % 10)) : [...letters];
   return keys.map(key => ({ ...s.hotkey, key })).find(h => !taken.some(t => sameKey(t, h)));
 }
-const gearKey = s => s.gearHotkey || nextKey(s, 'GHJK', [s.hotkey, s.mineHotkey]);
-const mineKey = s => s.mineHotkey || nextKey(s, 'MNJK', [s.hotkey, gearKey(s)]);
-const shownSettings = () => ({ ...settings, gearHotkey: gearKey(settings), mineHotkey: mineKey(settings) }); // what the windows see: always a real key
+const gearKey = s => s.gearHotkey || nextKey(s, 'GHJK', [s.hotkey, s.mineHotkey, s.stashHotkey]);
+const mineKey = s => s.mineHotkey || nextKey(s, 'MNJK', [s.hotkey, gearKey(s), s.stashHotkey]);
+const stashKey = s => s.stashHotkey || nextKey(s, 'BYUH', [s.hotkey, gearKey(s), mineKey(s)]); // not F: Ctrl+F is the game's own search box
+const shownSettings = () => ({ ...settings, gearHotkey: gearKey(settings), mineHotkey: mineKey(settings), stashHotkey: stashKey(settings) }); // what the windows see: always a real key
 const settingsListeners = [];
 // Keys that would clash with copying, pasting or normal typing aren't allowed as any of Lootsmith's keys.
 function checkHotkey(h) {
@@ -77,13 +80,15 @@ function setSettings(patch) {
   if (patch.hotkey !== undefined) next.hotkey = patch.hotkey === null ? DEFAULT_SETTINGS.hotkey : checkHotkey(patch.hotkey);
   if (patch.gearHotkey !== undefined) next.gearHotkey = patch.gearHotkey === null ? null : checkHotkey(patch.gearHotkey);
   if (patch.mineHotkey !== undefined) next.mineHotkey = patch.mineHotkey === null ? null : checkHotkey(patch.mineHotkey);
-  const NAMES = { hotkey: 'price check', gearHotkey: 'gear check', mineHotkey: 'My gear' };
+  if (patch.stashHotkey !== undefined) next.stashHotkey = patch.stashHotkey === null ? null : checkHotkey(patch.stashHotkey);
+  const NAMES = { hotkey: 'price check', gearHotkey: 'gear check', mineHotkey: 'My gear', stashHotkey: 'Stash search' };
   for (const a of Object.keys(NAMES)) if (patch[a] !== undefined) for (const b of Object.keys(NAMES)) if (a !== b && sameKey(next[a], next[b])) throw new Error(`That is your ${NAMES[b]} key. Pick another one.`);
-  if (patch.panelAt !== undefined) { const p = patch.panelAt; if (p !== null && !(Number.isFinite(p?.x) && Number.isFinite(p?.y))) throw new Error('bad place'); next.panelAt = p && { x: Math.round(p.x), y: Math.round(p.y) }; } // where you dragged the pop-up
+  if (patch.templeSize !== undefined) { const n = Number(patch.templeSize); if (!(n > 0)) throw new Error('bad size'); next.templeSize = Math.max(0.5, Math.min(3, n)); } // how big you made the Temple planner over the game
+  for (const k of ['panelAt', 'templeAt', 'markAt']) if (patch[k] !== undefined) { const p = patch[k]; if (p !== null && !(Number.isFinite(p?.x) && Number.isFinite(p?.y))) throw new Error('bad place'); next[k] = p && { x: Math.round(p.x), y: Math.round(p.y) }; } // where you dragged the pop-up and the symbol
+  for (const k of ['mark', 'markPin']) if (patch[k] !== undefined) next[k] = !!patch[k];
   if (patch.gameLog !== undefined) next.gameLog = patch.gameLog === null ? null : gameLogIn(patch.gameLog);
   if (patch.afkScreen !== undefined) next.afkScreen = !!patch.afkScreen;
   if (patch.keySound !== undefined) next.keySound = !!patch.keySound;
-  if (patch.similar !== undefined) next.similar = !!patch.similar;
   if (patch.autoUpdate !== undefined) next.autoUpdate = !!patch.autoUpdate;
   if (patch.league !== undefined) { if (patch.league !== null && (typeof patch.league !== 'string' || patch.league.length > 80)) throw new Error('bad league'); next.league = patch.league || null; }
   const leagueChanged = next.league !== settings.league;
@@ -187,7 +192,7 @@ function readPlayer() {
 
 // ---------- character summary (whole game log, then only the new lines) ----------
 // Pictures of areas on the Path of Exile 2 Wiki, by the game's own area id
-const AREA_PICS = require('./area-pics.json'), withPics = r => { for (const a of [...r.areas, ...r.maps.recent, ...r.recentDeaths]) if (AREA_PICS[a.id]) a.pic = 'https://www.poe2wiki.net/images/' + AREA_PICS[a.id]; return r; };
+const { REWARDS } = require('./rewards.js'), AREA_PICS = require('./area-pics.json'), withPics = r => { for (const a of [...r.areas, ...r.maps.recent, ...r.recentDeaths]) if (AREA_PICS[a.id]) a.pic = 'https://www.poe2wiki.net/images/' + AREA_PICS[a.id]; r.rewards.pics = Object.fromEntries(REWARDS.filter(x => AREA_PICS[x.at]).map(x => [x.id, 'https://www.poe2wiki.net/images/' + AREA_PICS[x.at]])); return r; };
 let journal = null, jFile = null, jOffset = 0, jBusy = null;
 function updateJournal() {
   if (jBusy) return jBusy;
@@ -298,7 +303,7 @@ async function priceCheck(b) {
   if (str(b.travel, 100)) return pc.travel(b.travel);
   if (Number.isInteger(b.more)) return pc.nextPage(b.more, Math.max(1, Math.min(5, b.page | 0)));
   const d = readOld() || {}, opts = { league: d.league, rates: d.rates || {}, sameBase: !!b.sameBase,
-    picked: Array.isArray(b.picked) ? b.picked.filter(Number.isInteger).slice(0, 40) : undefined, broad: !!b.broad, near: b.near === true, auto: settings.similar !== false, exact: b.exact === true, best: b.best === true, quick: b.quick === true,
+    picked: Array.isArray(b.picked) ? b.picked.filter(Number.isInteger).slice(0, 40) : undefined, broad: !!b.broad, near: b.near === true, exact: b.exact === true, best: b.best === true, quick: b.quick === true,
     mins: numbers(b.mins), maxes: numbers(b.maxes), swaps: Object.fromEntries(Object.entries(b.swaps && typeof b.swaps === 'object' ? b.swaps : {}).filter(([k, v]) => /^\d{1,2}$/.test(k) && str(v, 100)).slice(0, 20)), trade: { status: str(b.status, 20) || undefined, listed: str(b.listed, 20) || undefined, rarity: str(b.rarity, 20) || undefined } };
   if (str(b.name, 100) && str(b.type, 100)) return pc.check({ ...opts, item: { cls: '', rarity: 'Unique', name: b.name, base: b.type, mods: [] } });
   if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
@@ -306,7 +311,7 @@ async function priceCheck(b) {
   try {
     const item = pc.parseItem(b.text); name = item.name || item.base;
     const r = marketPrice(item, d) || await pc.check({ ...opts, item });
-    r.icon = artOf(item) || r.icon;
+    r.icon = artOf(item) || r.icon; r.white = whiteUse(item); r.white?.chance?.forEach(u => { u.card = cardOf(u.name, item.base); });
     if (!r.pending) pcLog(`priced ${name}: ${r.market ? 'exchange price' : r.total + ' listed'}${r.estimate ? ', about ' + r.estimate.typical + ' ex' : ', no matches'}, in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     return r;
   } catch (e) { pcLog(`pricing ${name || 'item'} failed: ${e.message}`); throw e; }
@@ -333,11 +338,27 @@ function changeSaved(b) {
   }
   exchange.writeSafe(SAVED_FILE, JSON.stringify(list)); return list;
 }
+// Picture, price and the game's own text of each currency, from the data already here: { name: { icon, ex, stack, desc, use } }
+const buyOf = (names, info) => { const want = new Set(names); if (!info) try { info = JSON.parse(fs.readFileSync(INFO_FILE, 'utf8')); } catch { info = {}; } const market = Object.values((readOld() || {}).categories || {}).flatMap(c => c.items || c), known = names.filter(n => info[n]).map(name => ({ name })); /* one nobody trades still has its card and Copy */ return Object.fromEntries([...known, ...market].filter(i => want.has(i?.name)).map(i => [i.name, { icon: i.icon || '', ex: i.ex ?? null, ...(({ stack, desc, use } = {}) => ({ stack, desc, use }))(info[i.name]) }])); };
 // The uniques an Orb of Chance can turn this white base into, dearest first (the same rule as the Orb of Chance guide)
 function chanceOf(base, ilvl) {
   let u = {}; try { u = JSON.parse(fs.readFileSync(INFO_FILE, 'utf8')).__uniques || {}; } catch {}
   const ex = n => Math.max(...((readOld() || {}).uniques || []).filter(x => x.name === n && x.base === base && !x.corrupted && x.ex != null).map(x => x.ex), 0) || null;
   return Object.entries(u).filter(([, x]) => x.ch && x.b === base && !(x.dl > ilvl)).map(([name]) => ({ name, ex: ex(name) })).sort((a, b) => (b.ex ?? -1) - (a.ex ?? -1));
+}
+// A unique as a card, in the shape of a listed item's (pricecheck.js, card). A Runemastered one of the same name has other lines, so the market's copy must have this very base.
+function cardOf(name, base, info, market = (readOld() || {}).uniques || []) {
+  if (!info) try { info = JSON.parse(fs.readFileSync(INFO_FILE, 'utf8')).__uniques; } catch {}
+  const u = Core.uniqueCard(market.find(x => x.name === name && x.base === base && !x.corrupted && x.mods), info?.[name]); if (!u) return;
+  const lines = (a, kind) => (a || []).map(text => ({ text, kind })), pick = u.pick || [];
+  return { name, base, rarity: 'Unique', props: [], inside: [], flags: [], flavour: u.flavour || '', req: (u.req || []).map(t => t.split(/:\s*/)).map(([k, v]) => k === 'Level' ? `Level ${v}` : `${v} ${k}`).join(', '),
+    groups: [lines(u.imp, 'implicit'), lines(u.mods, 'explicit'), pick.length ? [{ text: 'Possible modifiers', kind: 'free' }, ...lines(pick.slice(0, 8), 'explicit'), ...(pick.length > 8 ? [{ text: `and ${pick.length - 8} more`, kind: 'free' }] : [])] : []].filter(g => g.length) };
+}
+// What a white item is worth keeping for: crafting (the White bases guide wants it) or chancing (a unique worth a divine or more: the orb itself costs over 10 exalted, so a lower line would mark nearly every base). Nothing for any other item.
+function whiteUse(item, chance = chanceOf(item.base, item.ilvl), divine = readOld()?.rates?.divine) {
+  if (item.rarity !== 'Normal' || ['corrupted', 'mirrored', 'sanctified', 'unmodifiable'].some(k => item[k])) return;
+  const low = WHITE_BASES.flatMap(g => g.bases).find(b => b[0] === item.base)?.[2], dear = chance[0]?.ex >= divine;
+  if (low || dear) return { ...(low ? { craft: { low, ok: !(item.ilvl < low) } } : {}), ...(dear ? { chance } : {}) };
 }
 // The item's picture: its unique art, else its base type's
 function artOf(item) {
@@ -417,12 +438,12 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/gear' && req.method === 'POST') { // the gear check: reads the item only, never asks the trade site
       const b = JSON.parse(await readBody(req, 200000)); if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
       let worn = []; try { worn = mygear.compare(mygear.current((await whoAmI()).who), b.text); } catch {} // not something you wear
-      let r; try { r = pc.gearInfo(b.text); } catch (e) { if (!worn.length) throw e; const i = pc.parseItem(b.text); r = { item: { name: i.name || i.base, base: i.base, cls: i.cls, rarity: i.rarity, ilvl: i.ilvl, corrupted: !!i.corrupted }, note: 'This item gets no verdict, but you can compare it with yours.' }; } // a unique can still be compared
+      let r; try { r = pc.gearInfo(b.text); } catch (e) { const i = pc.parseItem(b.text), more = i.rarity === 'Unique' && pc.craftGuide(b.text).finish?.length; if (!worn.length && !more) throw e; r = { item: { name: i.name || i.base, base: i.base, cls: i.cls, rarity: i.rarity, ilvl: i.ilvl, corrupted: !!i.corrupted }, note: worn.length ? 'This item gets no verdict, but you can compare it with yours.' : 'A unique’s modifiers can’t be crafted, but these can still improve it.' }; } // a unique can still be compared
       return send(res, 200, { ...r, worn, mineKey: keyText(mineKey(settings)), wearable: mygear.slotsFor(r.item.cls).length > 0, icon: artOf(r.item) }); }
     if (url.pathname === '/api/guide' && req.method === 'POST') { // the gear check's craft guide
       const b = JSON.parse(await readBody(req, 200000)); if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
       const wants = Object.fromEntries(Object.entries(b.wants && typeof b.wants === 'object' ? b.wants : {}).filter(([k, w]) => k.length <= 300 && Array.isArray(w)).slice(0, 200).map(([k, w]) => [k, [Number.isInteger(w[0]) ? w[0] : 0]]));
-      const g = pc.craftGuide(b.text, wants); return send(res, 200, { ...g, ...(g.rarity === 'Normal' ? { chance: chanceOf(g.base, g.ilvl) } : {}) }); }
+      const g = pc.craftGuide(b.text, wants), chance = g.rarity === 'Normal' ? chanceOf(g.base, g.ilvl) : null; return send(res, 200, { ...g, ...(chance ? { chance } : {}), buy: buyOf([...g.steps, ...(g.finish || [])].flatMap(s => [...(s.names || [s.name]), ...[...(s.choices || []), ...(s.ways || [])].flatMap(c => [c.name, ...(c.omens || [])]), ...(s.omens || []), ...(s.bless ? ['Omen of the Blessed'] : []), ...(s.other || [])]).concat((g.later || []).map(x => x.name), g.rarity === 'Normal' ? ['Orb of Chance', 'Omen of Chance', 'Omen of the Ancients'] : [])) }); }
     // the crafting simulator: the modifier list, and a copied item to start from
     if (url.pathname === '/api/mods' && req.method === 'GET') return send(res, 200, pc.modPools());
     if (url.pathname === '/api/craft' && req.method === 'POST') { const b = JSON.parse(await readBody(req, 200000)); if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.'); return send(res, 200, { built: pc.modPools().built, item: pc.craftItem(b.text) }); }
@@ -505,7 +526,7 @@ async function start({ embedded: inApp = false } = {}) {
 }
 // When you went AFK (seconds), or null: read from the game log, for the AFK screen.
 const afkSince = async () => { const j = await updateJournal(); return j ? j.summary(null, Date.now() / 1000).afkSince : null; };
-module.exports = { server, playerReader, newestLog, gameLogIn, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
+module.exports = { server, buyOf, whiteUse, cardOf, playerReader, newestLog, gameLogIn, checkHotkey, expandEnv, save, addSound, removeSound, afkSince, marketPrice, start, APP_URL, gearKey, mineKey, stashKey, settings: shownSettings, setSettings, say, onSettings: f => settingsListeners.push(f) };
 if (require.main === module) start().catch(e => {
   if (e.code === 'EADDRINUSE') { log('Lootsmith is already running; opening it.'); openApp(); setTimeout(() => process.exit(0), 500); }
   else { log('Could not start:', e.message); process.exit(1); }

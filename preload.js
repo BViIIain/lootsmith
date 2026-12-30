@@ -5,7 +5,11 @@ contextBridge.exposeInMainWorld('lootsmith', {
   pinOverlay: on => ipcRenderer.send('overlay:pin', !!on),
   onCards: cb => ipcRenderer.on('cards', (e, ids) => cb(ids)), // which item cards are open on their own
   fitOverlay: height => ipcRenderer.send('overlay:size', Number(height)),
+  wideOverlay: on => ipcRenderer.send('overlay:wide', !!on), // the Temple planner
+  cornerOverlay: (what, corner) => ipcRenderer.send('overlay:corner', what, corner), // 'grab', 'drag' or 'drop' a corner of the Temple planner
+  sideOverlay: on => ipcRenderer.invoke('overlay:side', !!on), // room for My gear beside the gear check; answers -1 (left) or 1 (right)
   typing: on => ipcRenderer.invoke('overlay:typing', !!on),
+  mark: (what, w, h) => ipcRenderer.invoke('mark', String(what), Number(w), Number(h)), // the symbol over the game
   showMain: () => ipcRenderer.send('main:show'),
   open: url => ipcRenderer.send('open', String(url)),
   checkUpdates: () => ipcRenderer.invoke('update:check'),
