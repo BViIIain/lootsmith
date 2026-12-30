@@ -4499,4 +4499,9 @@
   "Mark the modifiers you want and paste the search into the game.": "Marca los modificadores que quieres y pega la búsqueda en el juego.",
   "When the slots are full, finishing touches shows what can still improve it.": "Cuando los espacios están llenos, los toques finales muestran qué puede mejorarlo todavía.",
   "Tick off the permanent campaign rewards, and see which piece of gear to upgrade first.": "Marca las recompensas permanentes de la campaña y mira qué pieza de equipo conviene mejorar primero.",
+  "The trade site says this search has too many lines. Untick one or two, then press Search.": "El sitio de comercio dice que esta búsqueda tiene demasiadas líneas. Desmarca una o dos y pulsa “Buscar”.",
+  "This item has too many modifiers for one search.": "Este objeto tiene demasiados modificadores para una sola búsqueda.",
+  "Too many lines for one search. Untick {0}, then press Search.": "Demasiadas líneas para una sola búsqueda. Desmarca {0} y pulsa “Buscar”.",
+  "Too many lines for one search. Untick {0} or choose Close, then press Search.": "Demasiadas líneas para una sola búsqueda. Desmarca {0} o elige “Coincidencia cercana” y pulsa “Buscar”.",
+  "Too many lines for one search, so these are off:": "Demasiadas líneas para una sola búsqueda, así que estas están desactivadas:",
 };

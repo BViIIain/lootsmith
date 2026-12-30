@@ -183,6 +183,7 @@
     .pc-r + .pc-r { border-top:1px solid var(--line); }
     .pc-r:hover { background:#ffffff09; }
     .pc-r.on { color:#f6ece0; border-left-color:#e0843f; background:linear-gradient(90deg, #c4532c4d, #c4532c0d); }
+    .pc-r.cnt { color:#f6ece0; border-left-color:#e0843f80; background:linear-gradient(90deg, #c4532c24, #c4532c08); } .pc-r.cnt .tx small:not(.wi)::before { content:'✓ '; color:#e0a06a; }
     .pc-r.na { cursor:default; opacity:.5; }
     .pc-r .tx { flex:1; min-width:0; line-height:1.25; }
     .pc-r .tg { flex:none; min-width:24px; padding:0 4px; text-align:center; font:700 10.5px/16px var(--text); border-radius:4px; color:#0f0d10; background:#5d5866; }
@@ -229,7 +230,7 @@
     .pc-r .pv.aug { color:var(--mod); }
     .pc-r.on .pv { color:#fff; } .pc-r.on .pv.aug { color:#fff; }
     /* selected text by modifier type: prefix yellow, suffix green, rune blue (the ember fill shows it is on) */
-    .pc-r.on.af-P { color:#f0d270; } .pc-r.on.af-S { color:#8fd68c; } .pc-r.on.af-R { color:#93bdf2; }
+    .pc-r:is(.on, .cnt).af-P { color:#f0d270; } .pc-r:is(.on, .cnt).af-S { color:#8fd68c; } .pc-r:is(.on, .cnt).af-R { color:#93bdf2; }
     .pc-lf { display:flex; flex-wrap:wrap; align-items:center; gap:4px 7px; color:var(--ash); font-size:11px; }
     .pc-lf .pc-seg button { padding:1px 6px; }
     /* waystone: its bonuses, and its modifiers with the ones you avoid marked */
@@ -885,7 +886,8 @@
     const along = t => t ? `<small class="wi"><i>Comes with</i> <i>${esc(t)}</i></small>` : ''; // the other line of the same modifier
     // two lines of one modifier: one tag, with a bracket down to its second line
     const same = (a, b) => a?.m.part != null && a.m.part === b?.m.part, joined = new Set(mainRows.filter((x, k) => same(mainRows[k - 1], x))), several = new Set(mainRows.filter((x, k) => joined.has(x) || same(x, mainRows[k + 1])).map(x => x.m));
-    const row = x => { const m = x.m; return `<div class="pc-r${joined.has(x) ? ' joined' : ''}${on.has(x.i) ? ' on' : ''}${m.affix ? ' af-' + m.affix : slot(m) ? ' af-' + SLOT[slot(m)] : m.type === 'rune' ? ' af-R' : ''}${m.id ? '' : ' na'}${m.pseudo || m.prop ? ' total' : ''}${m.swapped ? ' sw' : ''}" data-i="${x.i}"${m.id ? '' : ' title="The trade site has no search for this line"'}${m.hidden && !showHidden && !on.has(x.i) ? ' hidden' : ''}>
+    const counted = m => !on.has(it.mods.indexOf(m)) && !!m.via?.some(id => it.mods.some((t, i) => t.id === id && on.has(i))); // searched through its total
+    const row = x => { const m = x.m; return `<div class="pc-r${joined.has(x) ? ' joined' : ''}${on.has(x.i) ? ' on' : counted(m) ? ' cnt' : ''}${m.affix ? ' af-' + m.affix : slot(m) ? ' af-' + SLOT[slot(m)] : m.type === 'rune' ? ' af-R' : ''}${m.id ? '' : ' na'}${m.pseudo || m.prop ? ' total' : ''}${m.swapped ? ' sw' : ''}" data-i="${x.i}"${m.id ? '' : ' title="The trade site has no search for this line"'}${m.hidden && !showHidden && !on.has(x.i) ? ' hidden' : ''}>
         ${m.type === 'item' && !slot(m) ? '' : tag(m)}<span class="tx">${m.short ? `${esc(m.short)}<b class="pv${m.aug ? ' aug' : ''}"${m.aug ? ' title="Raised by a modifier"' : ''}>${esc(m.shown)}</b>` : esc(m.text)}${m.inProp || m.inPseudo ? ` <small title="Already counted in ${m.inProp ? 'the ' + esc(m.inProp) + ' above' : 'the total below'}, so it starts off. Click the line to ask for it too.">in ${m.inProp ? esc(m.inProp) : 'total'}</small>` : ''}${along(m.with)}</span>${boxes(x)}
         ${m.roll != null ? `<span class="roll" title="Roll: ${Math.round(m.roll * 100)}% of its range"><b style="width:${Math.max(4, Math.round(m.roll * 100))}%"></b></span>` : ''}</div>`; };
     // each listing shows the number that matters for this kind of item: DPS, its main defence, else item level
@@ -952,6 +954,7 @@
       ${r.market ? '' : `<div class="pc-mores">${hiddenCount && mainRows.length ? `<button class="pc-more" data-more>▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}</button>` : ''}</div>`}
       ${(itemRows.length || use) && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}${craft ? craft.ok ? '<button class="use" data-guide-base title="Open it in the White bases guide">Good for crafting</button>' : `<span class="use low" title="This one’s item level is too low for the modifiers they want">Crafters want item level ${craft.low}</span>` : ''}${use?.chance ? `<button class="use" data-chance aria-expanded="${chanceOpen}" title="A valuable unique has this base">Good for chancing</button>` : ''}</div>` : ''}
       ${use?.chance && !r.market ? `<div class="pc-uses" data-uses ${chanceOpen ? '' : 'hidden'}><p>Turns this white base into one of the uniques below, or destroys it. The dear ones are very rare, and the game doesn’t tell the chances. With an Omen of Chance the item isn’t destroyed.</p>${use.chance.map(u => `<div tabindex="0"><span>${esc(u.name)}</span><b>${u.ex != null ? html(u.ex) : '—'}</b>${u.card ? peek(u.card, null, null, u.ex != null ? `<b>${html(u.ex)}</b>` : '') : ''}</div>`).join('')}</div>` : ''}
+      ${r.left?.length && !dirty ? `<p class="pc-note" data-left>Too many lines for one search, so these are off: ${r.left.map(t => `<span>${esc(flat(t))}</span>`).join(', ')}</p>` : ''}
       <p class="pc-note" data-dirty ${dirty ? '' : 'hidden'}>Changed. Press Search for an updated price.</p>
       <div class="pc-act">${r.market ? '' : `<button class="pc-go" data-go${el._pcBusy ? ' disabled' : ''}>Search</button>`}${opts.save && body.text ? `<button class="pc-more" data-save title="Keep this item and your choices in your saved list">${opts.saved(body.text) ? '★ Saved' : '☆ Save'}</button>` : ''}${opts.gear && body.text && !/^\s*Rarity: /.test(body.text) /* copied on a website: no prefixes and suffixes to check */ && !way && !r.market && it.ilvl && ['Normal', 'Magic', 'Rare'].includes(it.rarity) ? '<button class="pc-more" data-gear title="How good this item is for you, and what it can still roll">Gear check ›</button>' : ''}
         <a href="${esc(r.url)}" data-ext target="_blank" rel="noopener">Trade site ↗</a></div>
@@ -967,7 +970,7 @@
     $('[data-guide-base]')?.addEventListener('click', () => opts.guide(it.base));
     cardAt(el, '[data-uses] > div'); $('[data-chance]')?.addEventListener('click', e => { const b = $('[data-uses]'), on = b.hidden; b.hidden = !on; el._pcChance = on ? body.text : null; e.target.setAttribute('aria-expanded', on); });
     if (r.market) trend($('[data-trend]'), it.name || it.base);
-    const changed = () => { dirty = el._pcDirty = true; $('[data-est]').classList.add('dim'); if (el._pcLate) return; const n = $('[data-dirty]'); n.textContent = 'Changed. Press Search for an updated price.'; n.hidden = false; };
+    const changed = () => { dirty = el._pcDirty = true; el.querySelectorAll('.pc-r[data-i]').forEach(r => r.classList.toggle('cnt', counted(it.mods[r.dataset.i]))); $('[data-left]')?.remove(); $('[data-est]').classList.add('dim'); if (el._pcLate) return; const n = $('[data-dirty]'); n.textContent = 'Changed. Press Search for an updated price.'; n.hidden = false; };
     const turnOn = (rw, i) => { if (!on.has(i)) { on.add(i); rw.classList.add('on'); } };
     el.querySelectorAll('[data-i]').forEach(rw => {
       const i = +rw.dataset.i, m = it.mods[i];

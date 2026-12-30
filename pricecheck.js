@@ -91,6 +91,7 @@ async function request(policy, url, body) {
       saveLimits(); throw pausedError(s * 1000);
     }
     const j = await res.json().catch(() => null);
+    if (/too complex/i.test(j?.error?.message)) throw new Error('The trade site says this search has too many lines. Untick one or two, then press Search.'); // its limit went down: see LIMIT
     if (!res.ok) throw new Error(j?.error?.message || `trade site answered ${res.status}`);
     if (!j) throw new Error('The trade site is not answering properly right now. Try again in a few minutes.'); // e.g. a maintenance page
     return j;
@@ -342,15 +343,16 @@ const PSEUDO = [
   ['pseudo.pseudo_total_chaos_resistance', '+#% total to Chaos Resistance', t => /^#% to (\w+ and )?chaos resistances?$/.test(t) ? 1 : 0],
   ['pseudo.pseudo_total_life', '+# total maximum Life', t => t === '# to maximum life' ? 1 : 0],
 ];
-function pseudoTotal(item, weight) {
+const via = (m, id) => { m.via = [...(m.via || []), id]; }; // the totals and numbers a line counts in: the panel shows it as counted while one of them is searched
+function pseudoTotal(item, weight, id) {
   let total = 0, parts = 0;
-  for (const m of item.mods) { const w = !m.pseudo && m.value != null && weight(norm(m.text).toLowerCase()); if (w) { total += w * m.value; parts++; m.inPseudo = true; } }
+  for (const m of item.mods) { const w = !m.pseudo && m.value != null && weight(norm(m.text).toLowerCase()); if (w) { total += w * m.value; parts++; m.inPseudo = true; via(m, id); } }
   return { total, parts };
 }
 function addPseudo(item) {
   if (item.rarity === 'Unique') return;
   for (const [id, label, weight] of PSEUDO) {
-    const { total, parts } = pseudoTotal(item, weight);
+    const { total, parts } = pseudoTotal(item, weight, id);
     if (parts) item.mods.push({ text: label.replace('#', Math.round(total)), type: 'pseudo', id, label, value: Math.round(total), pseudo: true });
   }
 }
@@ -447,9 +449,9 @@ function addProps(item) {
     // Local lines already counted in this number ("Adds 5 to 10 Physical Damage" in the DPS) start folded away, and
     // the number is searched instead, like EE2. DPS and defences start ticked; crit and block when a modifier raised them.
     const local = covers ? item.mods.filter(m => !m.prop && isLocal(m) && covers.test(m.label)) : [];
-    local.forEach(m => { m.inProp = short; });
+    local.forEach(m => { m.inProp = short; via(m, 'equipment.' + key); });
     // A fractured one stays on (the locked modifier can be what a buyer pays for), and a unique's rolls stay in sight.
-    if (covers && !unique) item.mods.filter(m => !m.prop && m.type !== 'fractured' && OWN_TYPE.includes(m.type) && IN_TOTAL.test(m.label || '') && covers.test(m.label)).forEach(m => { m.inProp = short; m.inTotal = true; });
+    if (covers && !unique) item.mods.filter(m => !m.prop && m.type !== 'fractured' && OWN_TYPE.includes(m.type) && IN_TOTAL.test(m.label || '') && covers.test(m.label)).forEach(m => { m.inProp = short; m.inTotal = true; via(m, 'equipment.' + key); });
     const val = Math.round(v * 100) / 100;
     item.mods.push({ text: `${short}: ${shown(val)}`, short, shown: shown(val), aug: aug(augBy), type: 'item', id: 'equipment.' + key, filter: ['equipment_filters', key],
       value: val, prop: true, tile: true, ...(unique || !(main || phys || local.length) ? { optional: true } : {}) });
@@ -554,10 +556,21 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   }
   // Broad: items may miss `spare` of your own modifiers (a trade "count" group); totals, item filters and lines you asked for still apply.
   if (own.length) q.query.stats.push({ type: 'count', value: { min: Math.max(1, ownLines - spare) }, filters: own });
+  if (q.query.stats.length > 1 && !q.query.stats[0].filters.length) q.query.stats.shift(); // an empty group counts towards the limit too
   const searched = mods.filter(m => !m.flag && !m.level); // levels alone don't make it a search by modifiers: then it's the base type
   if (!searched.length && !q.query.type && !f.map_filters?.filters.map_tier) q.query.type = item.base, delete f.type_filters.filters.category;
   if (!searched.length && !on.some(i => item.mods[i]?.id === 'type.ilvl') && item.ilvl && item.rarity !== 'Unique' && !item.area && !item.areaLevel && /Rare|Magic|Normal/.test(item.rarity)) set('type_filters', 'ilvl', { min: item.ilvl });
   return q;
+}
+// Without a login the trade site refuses a search that is too big ("Query is too complex"). Measured with 18 searches, Dec 2026:
+// 12 at most, where every line and item filter is 1 (its name, base type and numbers are free), a group of lines 1, and a "count" group 2.
+const LIMIT = 12;
+const weight = ({ query: q }) => q.stats.reduce((a, s) => a + s.filters.length + (s.type === 'count' ? 2 : 1), 0) + Object.values(q.filters).reduce((a, g) => a + Object.keys(g.filters).length, 0);
+// The lines that still fit: required level goes first, then item level, then your weakest modifiers (by tier). Never one you set a number for, swapped in or that is fractured.
+function fit(item, used, build, mins = {}, maxes = {}) {
+  const rank = i => { const m = item.mods[i]; return m.swapped || Number.isFinite(mins[i]) || Number.isFinite(maxes[i]) ? 0 : m.id === 'req.lvl' ? 1e6 : m.id === 'type.ilvl' ? 1e5 : OWN(m) && m.type !== 'fractured' && !m.key ? 1 + (m.tier || 0) + (1 - (m.roll ?? 1)) / 2 : 0; };
+  for (const i of used.filter(rank).sort((a, b) => rank(b) - rank(a) || b - a)) { if (weight(build(used)) <= LIMIT) break; used = used.filter(x => x !== i); }
+  return used;
 }
 // The minimum searched for a line: yours if you set one, the exact value for counts (item level, empty slots),
 // otherwise rolls at least ~90% as good as yours (Close) or ~80% (Broad), like EE2's stat range.
@@ -654,6 +667,7 @@ async function search(league, query, rates, quick) {
 // One search and one fetch per check, like EE2. near: the "Find similar items" button, also one search: with lower rolls and one line allowed to be missing.
 // quick: the item and its lines at once, without asking the trade site ("pending"), so the panel needn't stay empty until it answers.
 async function check({ text, item, picked, near, sameBase, broad, mins = {}, maxes = {}, trade = {}, league: wanted, rates = {}, swaps = {}, exact, best, quick }) {
+  const auto = !picked && !exact; // your own ticks are never changed: too many of them gives a message instead
   item = item || parseItem(text);
   await matchMods(item); await resolveBase(item);
   await swapMods(item, swaps); addLimits(item);
@@ -663,25 +677,30 @@ async function check({ text, item, picked, near, sameBase, broad, mins = {}, max
     picked.push(i); if (m.value == null) continue; const nums = rolls(m.text, m.label).nums.map(Math.abs);
     const v = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : Math.abs(m.value); if (m.value < 0) { mins[i] = -9999; maxes[i] = -v; } else mins[i] = v; } }
   const league = await leagueFor(wanted);
-  const used = (picked || startPick(item, best)).filter(i => item.mods[i]) /* a saved check can know more lines than there are now */, own = item.mods.filter((m, i) => m.id && (OWN_TYPE.includes(m.type) || m.key) && (m.inTotal || (used.includes(i) && OWN(m)))).length; // lines inside a total still count as yours
+  let used = (picked || startPick(item, best)).filter(i => item.mods[i]) /* a saved check can know more lines than there are now */, own; const all = used;
+  const count = u => { own = item.mods.filter((m, i) => m.id && (OWN_TYPE.includes(m.type) || m.key) && (m.inTotal || (u.includes(i) && OWN(m)))).length; }; // lines inside a total still count as yours
   // Two unique jewels are seldom the same: Broad takes one with half of the lines or so, down to a single one.
   const mode = b => [b ? 0.8 : 0.9, !b ? 0 : randomOf(item) ? Math.max(0, Math.min(2, own - 1)) : own >= 3 ? 1 : 0];
-  near = near && !broad && !!own;
+  const ask = u => { count(u); return buildQuery(item, u, sameBase, mode(broad)[0], mins, mode(broad)[1], maxes, trade); };
+  if (auto) used = fit(item, used, ask, mins, maxes);
+  const query = ask(used), left = (a, b) => a.filter(i => !b.includes(i)).map(i => item.mods[i].text);
+  const small = q => { const n = weight(q) - LIMIT; if (n > 0) throw new Error(exact ? 'This item has too many modifiers for one search.' : broad ? `Too many lines for one search. Untick ${n} or choose Close, then press Search.` : `Too many lines for one search. Untick ${n}, then press Search.`); return q; };
+  near = near && !broad && !!own; if (!quick && !near) small(query);
   // near only uses the exact answer it still has: asking for that again would be a second search
-  let value = await search(league, buildQuery(item, used, sameBase, mode(broad)[0], mins, mode(broad)[1], maxes, trade), rates, quick || near), similar = null, autoBroad = false;
+  let value = await search(league, query, rates, quick || near), similar = null, autoBroad = false;
   // One of your own lines may be missing. With just one left outside the totals, that means not asking for it.
-  const spare = mode(true)[1], lone = spare && used.filter(i => OWN(item.mods[i])).length <= spare, want = scored(item, used), few = !value.pending && !broad && !!own && value.total < 10 && new Set(value.listings.map(l => l.seller)).size < 5;
+  const spare = mode(true)[1], lone = spare && used.filter(i => OWN(item.mods[i])).length <= spare, few = !value.pending && !broad && !!own && value.total < 10 && new Set(value.listings.map(l => l.seller)).size < 5;
   if (near && !quick) {
-    const got = await search(league, buildQuery(item, lone ? used.filter(i => !OWN(item.mods[i])) : used, sameBase, spare ? 0.9 : 0.8, mins, spare, maxes, trade), rates);
-    if (!value.total) { value = got; broad = autoBroad = true; } // nothing exact to show it beside
+    const wide = u => buildQuery(item, lone ? u.filter(i => !OWN(item.mods[i])) : u, sameBase, spare ? 0.9 : 0.8, mins, spare, maxes, trade), some = fit(item, used, wide, mins, maxes), got = await search(league, small(wide(some)), rates);
+    if (!value.total) { value = got; used = some; broad = autoBroad = true; } // nothing exact to show it beside
     // A few sellers can ask anything, so similar items go beside their price. When the cheap ones mostly lack the same line, that line makes the price.
-    else if (got.total > value.total) { const lack = lacking(got.listings, want); similar = { ...got, spare: !!spare, lacks: lack && lack.at.map(i => item.mods[i].text).join(' + ') }; }
+    else if (got.total > value.total) { const lack = lacking(got.listings, scored(item, some)); similar = { ...got, left: left(all, some), spare: !!spare, lacks: lack && lack.at.map(i => item.mods[i].text).join(' + ') }; }
   }
-  const factor = mode(broad)[0];
+  const factor = mode(broad)[0], want = scored(item, used), off = left(all, used);
   // For the panel: the minimum each line would search for (mine: worked out from your own roll, which its box shows), and which lines start folded away: only text the trade site has no search for, never one of the item's modifiers.
   for (const [i, m] of item.mods.entries()) { m.min = m.id && !m.option ? minFor(item, m, factor, mins, maxes) : null; m.max = maxFor(item, m, factor, maxes, mins); m.mine = !m.span && !m.exact && m.value != null && (m.low ? !Number.isFinite(maxes[i]) : !Number.isFinite(mins[i]) && m.min === rollMin(m.value, factor)); m.hidden = !m.id && !m.affix; }
   for (const v of [value, similar]) if (v?.listings) { const pool = lists.get(v.more); if (pool) pool.want = want; v.listings = v.listings.map(l => ({ ...l, like: like(l, want) })); }
-  return { ...value, item, picked: used, broad: !!broad, autoBroad, ...(similar ? { similar } : few && !autoBroad ? near ? { none: true } : { near: true } : {}) };
+  return { ...value, item, picked: used, broad: !!broad, autoBroad, ...(off.length ? { left: off } : {}), ...(similar ? { similar } : few && !autoBroad ? near ? { none: true } : { near: true } : {}) };
 }
 // A listed item's own numbers, as the game shows them now. The trade site's ("extended") are as if it had 20% quality: kept as "full".
 const DEFENCES = { ar: 'Armour', ev: 'Evasion Rating', es: 'Energy Shield', ward: 'Runic Ward' };
@@ -1038,9 +1057,9 @@ async function swapMods(item, swaps) {
   // Totals no longer count a line that was swapped away. A total with nothing left keeps its place in the list, without
   // an id (never searched) and not shown: the panel's choices go by position.
   for (const p of item.mods) if (p.pseudo) {
-    const t = pseudoTotal(item, PSEUDO.find(([id]) => id === p.id)[2]);
+    const t = pseudoTotal(item, PSEUDO.find(([id]) => id === p.id)[2], p.id);
     if (t.parts) { p.value = Math.round(t.total); p.text = p.label.replace('#', p.value); } else { p.id = null; p.gone = true; }
   }
 }
 
-module.exports = { limits, addLimits, scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftGuide, craftItem, modPools, norm, loose, statList, swapMods, _addProps: addProps, autoPick, startPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor };
+module.exports = { LIMIT, weight, fit, limits, addLimits, scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftGuide, craftItem, modPools, norm, loose, statList, swapMods, _addProps: addProps, autoPick, startPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor };

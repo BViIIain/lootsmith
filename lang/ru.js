@@ -4499,4 +4499,9 @@
   "Mark the modifiers you want and paste the search into the game.": "Отметьте нужные свойства и вставьте поиск в игру.",
   "When the slots are full, finishing touches shows what can still improve it.": "Когда все места заняты, последние штрихи покажут, что ещё может улучшить предмет.",
   "Tick off the permanent campaign rewards, and see which piece of gear to upgrade first.": "Отмечайте постоянные награды кампании и смотрите, какую вещь улучшить первой.",
+  "The trade site says this search has too many lines. Untick one or two, then press Search.": "Торговый сайт сообщает, что в этом поиске слишком много строк. Снимите отметку с одной-двух и нажмите «Искать».",
+  "This item has too many modifiers for one search.": "У этого предмета слишком много свойств для одного поиска.",
+  "Too many lines for one search. Untick {0}, then press Search.": "Слишком много строк для одного поиска. Снимите отметки ({0}) и нажмите «Искать».",
+  "Too many lines for one search. Untick {0} or choose Close, then press Search.": "Слишком много строк для одного поиска. Снимите отметки ({0}) или выберите «Близкий», затем нажмите «Искать».",
+  "Too many lines for one search, so these are off:": "Слишком много строк для одного поиска, поэтому эти отключены:",
 };
