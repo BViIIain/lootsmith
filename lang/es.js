@@ -391,7 +391,7 @@
   "Guide me: a ring in the middle, the currency around it and the next step on the right": "Guíame: un anillo en el centro, los objetos monetarios alrededor y el siguiente paso a la derecha",
   "Craft it yourself: currency on the left, a rare ring in the middle and the chances on the right": "Fabrícalo tú: objetos monetarios a la izquierda, un anillo raro en el centro y las probabilidades a la derecha",
   "What are my chances: ways to craft a ring, with how often each works and what it costs": "Cuáles son mis probabilidades: formas de fabricar un anillo, con la frecuencia con la que funciona cada una y lo que cuesta",
-  "Lootsmith in two minutes": "Lootsmith en dos minutos",
+  "Lootsmith: the full tour": "Lootsmith: el recorrido completo",
   "The price check panel open over Path of Exile 2, with a sword’s price, modifiers and the cheapest listings": "El panel de comprobación de precio abierto sobre Path of Exile 2, con el precio de una espada, sus modificadores y las ofertas más baratas",
   "Three panels: the gear check of a ring, My gear laid out like the inventory, and a waystone with two modifiers to avoid": "Tres paneles: la revisión de equipo de un anillo, Mi equipo dispuesto como el inventario y una piedra guía con dos modificadores que evitar",
   "The character page for a level 87 Ranger: play time, deaths, maps per hour and saved gear": "La página del personaje de una Exploradora de nivel 87: tiempo de juego, muertes, mapas por hora y equipo guardado",

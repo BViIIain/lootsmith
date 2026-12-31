@@ -391,7 +391,7 @@
   "Guide me: a ring in the middle, the currency around it and the next step on the right": "«Помощник»: кольцо в центре, валюта вокруг него и следующий шаг справа",
   "Craft it yourself: currency on the left, a rare ring in the middle and the chances on the right": "«Создать самому»: валюта слева, редкое кольцо в центре и шансы справа",
   "What are my chances: ways to craft a ring, with how often each works and what it costs": "«Каковы мои шансы»: способы создать кольцо, с частотой успеха и стоимостью каждого",
-  "Lootsmith in two minutes": "Lootsmith за две минуты",
+  "Lootsmith: the full tour": "Lootsmith: полный обзор",
   "The price check panel open over Path of Exile 2, with a sword’s price, modifiers and the cheapest listings": "Панель проверки цены поверх Path of Exile 2: цена меча, свойства и самые дешёвые предложения",
   "Three panels: the gear check of a ring, My gear laid out like the inventory, and a waystone with two modifiers to avoid": "Три панели: проверка снаряжения для кольца, «Моё снаряжение», разложенное как инвентарь, и путевой камень с двумя свойствами, которых стоит избегать",
   "The character page for a level 87 Ranger: play time, deaths, maps per hour and saved gear": "Страница персонажа — Охотницы 87-го уровня: время в игре, смерти, карты в час и сохранённое снаряжение",
