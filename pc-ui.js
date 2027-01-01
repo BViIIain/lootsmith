@@ -32,6 +32,7 @@
   // which listings: all sellers / instant buyout only / online in person; how recent (saved, shared like the currency)
   const SELLERS = { available: 'All', securable: 'Instant', online: 'Online' }, LISTED = { '': 'Any time', '1day': '1 day', '3days': '3 days', '1week': '1 week' };
   const pref = k => localStorage.getItem('lootsmith.' + k) || '';
+  const CORRUPT = { any: ['Any', 'Corrupted or not'], no: ['No', 'Only items that are not corrupted'], yes: ['Yes', 'Only corrupted items, once or twice'], twice: ['Twice', 'Only items corrupted twice'] };
   const RARITIES = { normal: 'Normal', magic: 'Magic', rare: 'Rare', nonunique: 'Any rarity' };
   const RARITY = { Normal: 'n', Magic: 'm', Rare: 'r', Unique: 'u', Gem: 'g', Currency: 'c' };
   // a listing's own price ("5 ex") with its currency picture when known
@@ -200,11 +201,11 @@
     .pc-bx.set { color:#ffd9b8; }
     .pc-rar { flex:none; padding:2px 24px 2px 10px; border:0; border-radius:9px; font:600 12px/18px var(--text); cursor:pointer; color:#e9e2d8; background:var(--well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6'%3E%3Cpath d='M1 1l3.5 3.5L8 1' fill='none' stroke='%23c9b592' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center; }
     .pc-rar:hover { background-color:#2b2622; }
-    .pc-menu { position:fixed; inset:auto; position-area:bottom span-right; position-try-fallbacks:flip-block; margin:4px 0; padding:4px; min-width:112px; border:1px solid var(--line); border-radius:10px; background:#1b1815; box-shadow:0 8px 24px #000a; }
+    .pc-menu { position:fixed; inset:auto; position-area:bottom span-right; position-try-fallbacks:flip-block; margin:4px 0; padding:4px; min-width:112px; border:1px solid var(--line); border-radius:10px; background:#1b1815; box-shadow:0 8px 24px #000a; } .pc-menu:last-child { position-area:bottom span-left; } /* nothing right of the button: open inwards */
     .pc-menu button { display:block; width:100%; padding:5px 10px; border:0; border-radius:7px; text-align:left; font:500 12.5px var(--text); color:#e9e2d8; background:none; cursor:pointer; }
     .pc-menu button:hover { background:#ffffff14; } .pc-menu button.on { background:#c4532c66; }
     .pc-rar.magic, .pc-menu .magic { color:#a3a3ff; } .pc-rar.rare, .pc-menu .rare { color:#f4ee6b; }
-    .pc-flags { display:flex; flex-wrap:wrap; gap:4px; }
+    .pc-flags { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; } .pc-cor { display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:#c9beae; }
     .pc-flags .use { padding:3px 10px; border:0; border-radius:9px; background:#e6c98d26; color:var(--gold-hi); font:inherit; font-weight:600; } .pc-flags button.use { cursor:pointer; } .pc-flags button.use:is(:hover, [aria-expanded=true]) { background:#e6c98d42; }
     .pc-flags [data-guide-base]::after { content:' ›'; } .pc-flags [data-chance]::after { content:' ▾'; } .pc-flags [data-chance][aria-expanded=true]::after { content:' ▴'; }
     .pc-flags .use.low { background:#ffffff12; color:#a9a29a; font-weight:400; }
@@ -863,8 +864,11 @@
     if (r.estimate) opts.seen?.(r.estimate.typical, r, body);
     const est = r.estimate, REL = { high: 'High', medium: 'Medium', low: 'Low' };
     const way = !!it.area, rows = it.mods.map((m, i) => ({ m, i })), slot = m => way ? undefined : /empty_(prefix|suffix|affix)_mods$/.exec(m.id)?.[1], // free slots sit among the modifiers; a waystone has no such list
-      mainRows = rows.filter(x => (x.m.type !== 'item' || slot(x.m)) && !x.m.gone && !way).sort((a, b) => grp(a) - grp(b)), tileRows = rows.filter(x => x.m.tile), itemRows = rows.filter(x => x.m.type === 'item' && !x.m.tile && !slot(x.m));
-    let status = body.status || 'available', listed = body.listed || '', rarity = Object.hasOwn(RARITIES, body.rarity || '') ? body.rarity : it.rarity.toLowerCase(), sameBase = !!body.sameBase;
+      mainRows = rows.filter(x => (x.m.type !== 'item' || slot(x.m)) && !x.m.gone && !way).sort((a, b) => grp(a) - grp(b)), tileRows = rows.filter(x => x.m.tile), cor = id => rows.find(x => x.m.id === 'misc.' + id), itemRows = rows.filter(x => x.m.type === 'item' && !x.m.tile && !slot(x.m) && !/^misc\.(twice_)?corrupted$/.test(x.m.id));
+    // Any, No, Yes or Twice: with a single button, off meant "either", and a corrupted item had no way to ask for clean ones (Jan 2027)
+    const canCor = !!cor('corrupted') || (way || it.rarity === 'Magic' && it.ilvl && !it.unid && !/Relics$/.test(it.cls)) && !it.unmodifiable && !it.sanctified;
+    let corrupted = !canCor ? undefined : Object.hasOwn(CORRUPT, body.corrupted || '') ? body.corrupted : on.has(cor('twice_corrupted')?.i) ? 'twice' : on.has(cor('corrupted')?.i) ? cor('corrupted').m.option === 'true' ? 'yes' : 'no' : 'any';
+    let status = body.status || 'available', listed = body.listed || '', rarity = Object.hasOwn(RARITIES, body.rarity || '') ? body.rarity : way ? 'nonunique' : it.rarity.toLowerCase(), sameBase = !!(body.sameBase ?? /^Tablet/.test(it.cls));
     const levels = tileRows.filter(x => /^(type\.ilvl|req\.lvl|type\.quality|misc\.gem_level|misc\.area_level|map\.map_tier)$/.test(x.m.id)).sort((a, b) => !!b.m.wayTier - !!a.m.wayTier), stats = tileRows.filter(x => !levels.includes(x));
     const hiddenCount = mainRows.filter(x => x.m.hidden && !on.has(x.i)).length;
     const val = (o, i, d) => Number.isFinite(o[i]) ? o[i] : d;
@@ -942,9 +946,9 @@
         : r.pending ? '<div class="pc-msg" data-pending role="status">Searching the trade site…</div>' : `<div class="pc-msg">${r.total ? 'Listings found, but their prices could not be converted.' : r.more && !r.end ? `No price yet: none of the ${r.looked} cheapest really has your numbers.` : 'No price: nobody is selling a match right now.'}</div>`}
       </div>
       ${way ? wayBlock(it) : ''}
-      ${(tileRows.length || rareish) && !r.market ? `<div class="pc-sec"><span>Item</span>${/^(Normal|Magic|Rare)$/.test(it.rarity) && !way ? `<button class="pc-rar ${rarity}" data-rar title="Which rarity to compare with">${RARITIES[rarity]}</button>
+      ${(tileRows.length || rareish) && !r.market ? `<div class="pc-sec"><span>Item</span>${/^(Normal|Magic|Rare)$/.test(it.rarity) ? `<button class="pc-rar ${rarity}" data-rar title="Which rarity to compare with">${RARITIES[rarity]}</button>
           <div class="pc-menu" popover>${Object.entries(RARITIES).map(([k, t]) => `<button class="${k}${k === rarity ? ' on' : ''}" data-rarity="${k}">${t}</button>`).join('')}</div>` : ''}${rareish ? `<span class="pc-seg" title="Compare with every item of this kind, or only with this base type">
-          <button data-base="0" class="${sameBase ? '' : 'on'}">All ${esc(it.cls)}</button><button data-base="1" class="${sameBase ? 'on' : ''}">${esc(it.base)} only</button></span>` : ''}</div>
+          <button data-base="0" class="${sameBase ? '' : 'on'}">All ${esc(it.cls.replace(/^Tablet$/, 'Tablets'))}</button><button data-base="1" class="${sameBase ? 'on' : ''}">${esc(it.base)} only</button></span>` : ''}</div>
         ${tileRows.length ? `<div class="pc-rows pc-base">${levels.length ? `<div class="pc-pair">${levels.map(row).join('')}</div>` : ''}${stats.length ? `<div class="pc-grid${way ? ' way' : ''}">${stats.map(row).join('')}</div>` : ''}</div>` : ''}` : ''}
       ${it.trialGuide ? (() => { const x = rows.find(x => x.m.id === 'misc.area_level'); return trialBlock(it, x && val(mins, x.i, x.m.min), x && val(maxes, x.i, x.m.max)); })() : ''}
       ${mainRows.length && !r.market ? `
@@ -952,7 +956,7 @@
         <div class="pc-rows">${mainRows.map((x, k) => (k && grp(mainRows[k - 1]) !== grp(x) ? '<i class="pc-split"></i>' : '') + row(x)).join('')}</div>
         ` : ''}
       ${r.market ? '' : `<div class="pc-mores">${hiddenCount && mainRows.length ? `<button class="pc-more" data-more>▾ Show ${hiddenCount} hidden line${hiddenCount > 1 ? 's' : ''}</button>` : ''}</div>`}
-      ${(itemRows.length || use) && !r.market ? `<div class="pc-flags">${itemRows.map(row).join('')}${craft ? craft.ok ? '<button class="use" data-guide-base title="Open it in the White bases guide">Good for crafting</button>' : `<span class="use low" title="This one’s item level is too low for the modifiers they want">Crafters want item level ${craft.low}</span>` : ''}${use?.chance ? `<button class="use" data-chance aria-expanded="${chanceOpen}" title="A valuable unique has this base">Good for chancing</button>` : ''}</div>` : ''}
+      ${(itemRows.length || use || canCor) && !r.market ? `<div class="pc-flags">${canCor ? `<span class="pc-cor"><span>Corrupted</span><span class="pc-seg">${Object.entries(CORRUPT).map(([k, [t, tip]]) => `<button data-cor="${k}" class="${corrupted === k ? 'on' : ''}" title="${tip}">${t}</button>`).join('')}</span></span>` : ''}${itemRows.map(row).join('')}${craft ? craft.ok ? '<button class="use" data-guide-base title="Open it in the White bases guide">Good for crafting</button>' : `<span class="use low" title="This one’s item level is too low for the modifiers they want">Crafters want item level ${craft.low}</span>` : ''}${use?.chance ? `<button class="use" data-chance aria-expanded="${chanceOpen}" title="A valuable unique has this base">Good for chancing</button>` : ''}</div>` : ''}
       ${use?.chance && !r.market ? `<div class="pc-uses" data-uses ${chanceOpen ? '' : 'hidden'}><p>Turns this white base into one of the uniques below, or destroys it. The dear ones are very rare, and the game doesn’t tell the chances. With an Omen of Chance the item isn’t destroyed.</p>${use.chance.map(u => `<div tabindex="0"><span>${esc(u.name)}</span><b>${u.ex != null ? html(u.ex) : '—'}</b>${u.card ? peek(u.card, null, null, u.ex != null ? `<b>${html(u.ex)}</b>` : '') : ''}</div>`).join('')}</div>` : ''}
       ${r.left?.length && !dirty ? `<p class="pc-note" data-left>Too many lines for one search, so these are off: ${r.left.map(t => `<span>${esc(flat(t))}</span>`).join(', ')}</p>` : ''}
       <p class="pc-note" data-dirty ${dirty ? '' : 'hidden'}>Changed. Press Search for an updated price.</p>
@@ -1038,7 +1042,7 @@
       show();
     }
     el.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { broad = b.dataset.mode === 'broad'; el.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); changed(); }));
-    const mine = () => ({ ...body, picked: [...on], mins, maxes, broad, status, listed, rarity, sameBase, swaps, wasOff, near: undefined }), list = $('[data-list]');
+    const mine = () => ({ ...body, picked: [...on], mins, maxes, broad, status, listed, rarity, corrupted, sameBase, swaps, wasOff, near: undefined }), list = $('[data-list]');
     const again = () => draw(el, { ...r, broad }, mine(), { ...opts, showListings: list && !list.hidden, dirty }); // the same check, with what you changed since
     el._pcLast = { key: body.text || body.name + '|' + body.type, again, mine, opts, item: it, redo: !!r.pending }; // redo: no answer yet, so coming back to it asks again
     el.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => { setPriceIn(b.dataset.unit); again(); }));
@@ -1066,6 +1070,7 @@
     $('[data-gear]')?.addEventListener('click', () => opts.gear(body.text));
     $('[data-more]')?.addEventListener('click', e => { showHidden = !showHidden; el.querySelectorAll('.pc-r').forEach(rw => { if (it.mods[+rw.dataset.i]?.hidden) rw.hidden = !showHidden && !on.has(+rw.dataset.i); }); const n = el.querySelectorAll('.pc-r[hidden]').length; e.target.textContent = showHidden || !n ? '▴ Hide them again' : `▾ Show ${n} hidden line${n > 1 ? 's' : ''}`; });
     el.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click', () => { sameBase = b.dataset.base === '1'; el.querySelectorAll('[data-base]').forEach(x => x.classList.toggle('on', x === b)); changed(); }));
+    el.querySelectorAll('[data-cor]').forEach(b => b.addEventListener('click', () => { if (b.dataset.cor === corrupted) return; corrupted = b.dataset.cor; el.querySelectorAll('[data-cor]').forEach(x => x.classList.toggle('on', x === b)); changed(); }));
     const seg = (attr, set) => el.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
       set(b.dataset[attr]); localStorage.setItem('lootsmith.' + attr, b.dataset[attr]);
       el.querySelectorAll(`[data-${attr}]`).forEach(x => x.classList.toggle('on', x === b)); changed();

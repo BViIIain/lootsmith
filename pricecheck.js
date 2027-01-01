@@ -45,15 +45,16 @@ function waitTime(l, now = Date.now()) {
   return w;
 }
 function noteLimits(l, h) {
-  const rules = (h.get('x-rate-limit-ip') || '').split(',').filter(Boolean).map(r => r.split(':').map(Number));
-  const state = (h.get('x-rate-limit-ip-state') || '').split(',').filter(Boolean).map(r => r.split(':').map(Number));
+  // by connection, and with a login by account too: both are followed
+  const all = s => ['ip', 'account'].flatMap(by => (h.get(`x-rate-limit-${by}${s}`) || '').split(',').filter(Boolean).map(r => Object.assign(r.split(':').map(Number), { by })));
+  const rules = all(''), state = all('-state');
   const now = Date.now();
-  if (rules.length) l.rules = rules.map(([max, per], i) => {
-    const old = l.rules.find(r => r.per === per), hits = (old ? old.hits : []).filter(t => t > now - per * 1000);
-    const [count = 0, , timeout = 0] = state[i] || [];
+  if (rules.length) l.rules = rules.map((rule, i) => {
+    const [max, per] = rule, { by } = rule, old = l.rules.find(r => r.per === per && (r.by || 'ip') === by), hits = (old ? old.hits : []).filter(t => t > now - per * 1000);
+    const [count = 0, , timeout = 0] = state.find(s => s.by === by && s[1] === per) || state[i] || [];
     for (let k = hits.length; k < count; k++) hits.push(now - k); // a time each: saveLimits keeps equal ones once. // hits from before a restart or from the browser
     if (timeout > 0) setTimeout_(l, timeout);
-    return { max, per, hits };
+    return { max, per, hits, by };
   });
 }
 function setTimeout_(l, seconds) {
@@ -81,7 +82,8 @@ async function request(policy, url, body) {
       if (!w) break; await new Promise(r => setTimeout(r, w));
     }
     { const t = Date.now(); for (const r of l.rules) r.hits.push(t); saveLimits(); }
-    const res = await fetch(url, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(15000),
+    const mine = policy !== 'data' && login, size = policy === 'search' && body ? weight(body) : 0; if (size) lastSent = { size, login: !!mine };
+    const res = await (mine ? mine.fetch : fetch)(url, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(15000),
       headers: { 'user-agent': UA, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) })
       .catch(e => { throw new Error(e.name === 'TimeoutError' ? 'The trade site took too long to answer. Try again in a moment.' : 'Could not reach the trade site. Check your internet connection.'); });
     noteLimits(l, res.headers);
@@ -91,7 +93,9 @@ async function request(policy, url, body) {
       saveLimits(); throw pausedError(s * 1000);
     }
     const j = await res.json().catch(() => null);
-    if (/too complex/i.test(j?.error?.message)) throw new Error('The trade site says this search has too many lines. Untick one or two, then press Search.'); // its limit went down: see LIMIT
+    if (mine && j?.error && (res.status === 401 || res.status === 403)) { mine.ended(); throw new Error('The trade site no longer accepts your login, so Lootsmith searches without it again. Press Search again, or log in again in Settings.'); }
+    if (size && mine && res.ok) took = Math.max(took, size);
+    if (/too complex/i.test(j?.error?.message)) { if (mine) room = took; throw new Error('The trade site says this search has too many lines. Untick one or two, then press Search.'); } // its limit went down: see LIMIT
     if (!res.ok) throw new Error(j?.error?.message || `trade site answered ${res.status}`);
     if (!j) throw new Error('The trade site is not answering properly right now. Try again in a few minutes.'); // e.g. a maintenance page
     return j;
@@ -518,11 +522,12 @@ const CATEGORY = [[/^Claws/, "weapon.claw"], [/^Daggers/, "weapon.dagger"], [/^O
   [/^Bows/, "weapon.bow"], [/^Crossbows/, "weapon.crossbow"], [/^Wands/, "weapon.wand"], [/^Sceptres/, "weapon.sceptre"], [/^Staves/, "weapon.staff"],
   [/^Helmets/, "armour.helmet"], [/^Body Armours/, "armour.chest"], [/^Gloves/, "armour.gloves"], [/^Boots/, "armour.boots"], [/^Quivers/, "armour.quiver"],
   [/^Shields/, "armour.shield"], [/^Tower Shields/, "armour.towershield"], [/^Targes/, "armour.targe"], [/^Crest Shields/, "armour.crestshield"], [/^Traps/, "weapon.trap"], [/^Foci/, "armour.focus"], [/^Bucklers/, "armour.buckler"], [/^Amulets/, "accessory.amulet"], [/^Belts/, "accessory.belt"],
-  [/^Rings/, "accessory.ring"], [/Jewels?$/, "jewel"], [/^Life Flasks/, "flask.life"], [/^Mana Flasks/, "flask.mana"], [/^Charms/, "flask.charm"], [/Relics$/, "sanctum.relic"]];
+  [/^Rings/, "accessory.ring"], [/Jewels?$/, "jewel"], [/^Life Flasks/, "flask.life"], [/^Mana Flasks/, "flask.mana"], [/^Charms/, "flask.charm"], [/Relics$/, "sanctum.relic"], [/^Tablet/, "map.tablet"]];
 const categoryOf = cls => (CATEGORY.find(([re]) => re.test(cls)) || [])[1];
 const STATUS = ['available', 'securable', 'online'], LISTED = ['1day', '3days', '1week', '2weeks'];
 const RARITIES = ['normal', 'magic', 'rare', 'nonunique'];
-function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spare = 0, maxes = {}, trade = {}) {
+const CORRUPT = { any: {}, no: { corrupted: 'false' }, yes: { corrupted: 'true' }, twice: { corrupted: 'true', twice_corrupted: 'true' } }; // the Corrupted buttons; not chosen: the item's own lines decide
+function buildQuery(item, picked, sameBase = /^Tablet/.test(item.cls) /* each kind of tablet has its own use and price */, factor = 0.9, mins = {}, spare = 0, maxes = {}, trade = {}) {
   const q = { query: { status: { option: STATUS.includes(trade.status) ? trade.status : 'available' }, stats: [{ type: 'and', filters: [] }], filters: {} }, sort: { price: 'asc' } };
   const f = q.query.filters, set = (group, k, v) => { f[group] = f[group] || { filters: {} }; f[group].filters[k] = v; };
   // Only listings priced in exalted or divine orbs: the trade site sorts other currencies by its own fixed values
@@ -539,8 +544,10 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   else if (/^Uncut /.test(item.base) && item.gemLevel) q.query.type = `${item.base.replace(/ \(Level \d+\)$/, '')} (Level ${item.gemLevel})`;
   else if (!(["Rare", "Magic"].includes(item.rarity) && categoryOf(item.cls) && !sameBase)) q.query.type = item.base;
   else set("type_filters", "category", { option: categoryOf(item.cls) });
-  if (['Rare', 'Magic', 'Normal'].includes(item.rarity) && !/Waystone/.test(item.base)) set('type_filters', 'rarity', { option: RARITIES.includes(trade.rarity) ? trade.rarity : item.rarity.toLowerCase() }); // magic items are compared with magic ones, unless you choose another
-  const on = picked || autoPick(item), mods = item.mods.filter((m, i) => m.id && on.includes(i) && !m.wayTier), own = [];
+  const rar = RARITIES.includes(trade.rarity) && trade.rarity, way = /Waystone/.test(item.base); // magic items are compared with magic ones, unless you choose another; waystones with any
+  if (['Rare', 'Magic', 'Normal'].includes(item.rarity) && !(way && (!rar || rar === 'nonunique'))) set('type_filters', 'rarity', { option: rar || item.rarity.toLowerCase() });
+  const on = picked || autoPick(item), cor = Object.hasOwn(CORRUPT, trade.corrupted || '') && CORRUPT[trade.corrupted], mods = item.mods.filter((m, i) => m.id && on.includes(i) && !m.wayTier && !(cor && /^misc\.(twice_)?corrupted$/.test(m.id))), own = [];
+  for (const [k, option] of Object.entries(cor || {})) set('misc_filters', k, { option });
   const asked = m => { const i = item.mods.indexOf(m); return m.swapped || Number.isFinite(mins[i]) || Number.isFinite(maxes[i]); }; // swapped in, or a number set by hand: always required
   // One stat from two modifiers (124% and 28% increased Physical Damage): the trade site has a single number for it, 152%, fractured and desecrated ones included (checked Dec 2026; runes aren't). So lines with the same stat are asked for as their sum, once.
   const code = m => OWN_TYPE.includes(m.type) && !m.filter && m.id.replace(/^\w+\./, ''), alike = m => m.id.startsWith('explicit.') && code(m) ? mods.filter(x => code(x) === code(m)) : code(m) ? mods.filter(x => x.id === m.id) : [m];
@@ -558,18 +565,21 @@ function buildQuery(item, picked, sameBase = false, factor = 0.9, mins = {}, spa
   if (own.length) q.query.stats.push({ type: 'count', value: { min: Math.max(1, ownLines - spare) }, filters: own });
   if (q.query.stats.length > 1 && !q.query.stats[0].filters.length) q.query.stats.shift(); // an empty group counts towards the limit too
   const searched = mods.filter(m => !m.flag && !m.level); // levels alone don't make it a search by modifiers: then it's the base type
-  if (!searched.length && !q.query.type && !f.map_filters?.filters.map_tier) q.query.type = item.base, delete f.type_filters.filters.category;
+  if (!searched.length && !q.query.type && !f.map_filters?.filters.map_tier && !/^Tablet/.test(item.cls) /* there, all is only ever your choice */) q.query.type = item.base, delete f.type_filters.filters.category;
   if (!searched.length && !on.some(i => item.mods[i]?.id === 'type.ilvl') && item.ilvl && item.rarity !== 'Unique' && !item.area && !item.areaLevel && /Rare|Magic|Normal/.test(item.rarity)) set('type_filters', 'ilvl', { min: item.ilvl });
   return q;
 }
 // Without a login the trade site refuses a search that is too big ("Query is too complex"). Measured with 18 searches, Dec 2026:
 // 12 at most, where every line and item filter is 1 (its name, base type and numbers are free), a group of lines 1, and a "count" group 2.
 const LIMIT = 12;
+// With the optional login (login.js, desktop app only) the limit isn't known: everything is sent until the trade site refuses one, then no more than it took before.
+let login = null, room = LIMIT, took = LIMIT, lastSent = null;
+const useLogin = l => { login = l; room = l ? Infinity : LIMIT; took = LIMIT; };
 const weight = ({ query: q }) => q.stats.reduce((a, s) => a + s.filters.length + (s.type === 'count' ? 2 : 1), 0) + Object.values(q.filters).reduce((a, g) => a + Object.keys(g.filters).length, 0);
 // The lines that still fit: required level goes first, then item level, then your weakest modifiers (by tier). Never one you set a number for, swapped in or that is fractured.
 function fit(item, used, build, mins = {}, maxes = {}) {
   const rank = i => { const m = item.mods[i]; return m.swapped || Number.isFinite(mins[i]) || Number.isFinite(maxes[i]) ? 0 : m.id === 'req.lvl' ? 1e6 : m.id === 'type.ilvl' ? 1e5 : OWN(m) && m.type !== 'fractured' && !m.key ? 1 + (m.tier || 0) + (1 - (m.roll ?? 1)) / 2 : 0; };
-  for (const i of used.filter(rank).sort((a, b) => rank(b) - rank(a) || b - a)) { if (weight(build(used)) <= LIMIT) break; used = used.filter(x => x !== i); }
+  for (const i of used.filter(rank).sort((a, b) => rank(b) - rank(a) || b - a)) { if (weight(build(used)) <= room) break; used = used.filter(x => x !== i); }
   return used;
 }
 // The minimum searched for a line: yours if you set one, the exact value for counts (item level, empty slots),
@@ -684,7 +694,7 @@ async function check({ text, item, picked, near, sameBase, broad, mins = {}, max
   const ask = u => { count(u); return buildQuery(item, u, sameBase, mode(broad)[0], mins, mode(broad)[1], maxes, trade); };
   if (auto) used = fit(item, used, ask, mins, maxes);
   const query = ask(used), left = (a, b) => a.filter(i => !b.includes(i)).map(i => item.mods[i].text);
-  const small = q => { const n = weight(q) - LIMIT; if (n > 0) throw new Error(exact ? 'This item has too many modifiers for one search.' : broad ? `Too many lines for one search. Untick ${n} or choose Close, then press Search.` : `Too many lines for one search. Untick ${n}, then press Search.`); return q; };
+  const small = q => { const n = weight(q) - room; if (n > 0) throw new Error(exact ? 'This item has too many modifiers for one search.' : broad ? `Too many lines for one search. Untick ${n} or choose Close, then press Search.` : `Too many lines for one search. Untick ${n}, then press Search.`); return q; };
   near = near && !broad && !!own; if (!quick && !near) small(query);
   // near only uses the exact answer it still has: asking for that again would be a second search
   let value = await search(league, query, rates, quick || near), similar = null, autoBroad = false;
@@ -1062,4 +1072,4 @@ async function swapMods(item, swaps) {
   }
 }
 
-module.exports = { LIMIT, weight, fit, limits, addLimits, scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftGuide, craftItem, modPools, norm, loose, statList, swapMods, _addProps: addProps, autoPick, startPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor };
+module.exports = { LIMIT, useLogin, sent: () => lastSent, weight, fit, limits, addLimits, scored, parts, like, lacking, card, nextPage, travel, lockedBy, LOCAL_CLASSES, MODS_FILE, goodPools, canRoll, gearInfo, craftGuide, craftItem, modPools, norm, loose, statList, swapMods, _addProps: addProps, autoPick, startPick, waitTime, resolveBase, parseItem, matchMods, buildQuery, check, estimate, tradeData, leagueFor };

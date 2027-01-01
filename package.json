@@ -1,6 +1,6 @@
 {
   "name": "lootsmith",
-  "version": "1.9.161",
+  "version": "1.9.166",
   "private": true,
   "description": "Path of Exile 2 loot filter maker, market and price-check overlay",
   "main": "app.js",
@@ -31,6 +31,7 @@
     "files": [
       "app.js",
       "preload.js",
+      "login.js",
       "server.js",
       "pricecheck.js",
       "mygear.js",
@@ -85,7 +86,11 @@
       "icon": "build/icon.ico",
       "signAndEditExecutable": true
     },
+    "electronFuses": {
+      "enableCookieEncryption": true
+    },
     "nsis": {
+      "include": "build/installer.nsh",
       "oneClick": true,
       "perMachine": false,
       "artifactName": "Lootsmith-Setup-${version}.exe",

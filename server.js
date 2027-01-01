@@ -302,19 +302,19 @@ const numbers = o => Object.fromEntries(Object.entries(o && typeof o === 'object
 async function priceCheck(b) {
   if (str(b.travel, 100)) return pc.travel(b.travel);
   if (Number.isInteger(b.more)) return pc.nextPage(b.more, Math.max(1, Math.min(5, b.page | 0)));
-  const d = readOld() || {}, opts = { league: d.league, rates: d.rates || {}, sameBase: !!b.sameBase,
+  const d = readOld() || {}, opts = { league: d.league, rates: d.rates || {}, sameBase: b.sameBase == null ? undefined : !!b.sameBase,
     picked: Array.isArray(b.picked) ? b.picked.filter(Number.isInteger).slice(0, 40) : undefined, broad: !!b.broad, near: b.near === true, exact: b.exact === true, best: b.best === true, quick: b.quick === true,
-    mins: numbers(b.mins), maxes: numbers(b.maxes), swaps: Object.fromEntries(Object.entries(b.swaps && typeof b.swaps === 'object' ? b.swaps : {}).filter(([k, v]) => /^\d{1,2}$/.test(k) && str(v, 100)).slice(0, 20)), trade: { status: str(b.status, 20) || undefined, listed: str(b.listed, 20) || undefined, rarity: str(b.rarity, 20) || undefined } };
+    mins: numbers(b.mins), maxes: numbers(b.maxes), swaps: Object.fromEntries(Object.entries(b.swaps && typeof b.swaps === 'object' ? b.swaps : {}).filter(([k, v]) => /^\d{1,2}$/.test(k) && str(v, 100)).slice(0, 20)), trade: { status: str(b.status, 20) || undefined, listed: str(b.listed, 20) || undefined, rarity: str(b.rarity, 20) || undefined, corrupted: str(b.corrupted, 20) || undefined } };
   if (str(b.name, 100) && str(b.type, 100)) return pc.check({ ...opts, item: { cls: '', rarity: 'Unique', name: b.name, base: b.type, mods: [] } });
   if (!str(b.text, 20000)) throw new Error('No item text. In game, hover an item and press Ctrl+C.');
-  let name = ''; const t0 = Date.now();
+  let name = ''; const t0 = Date.now(), was = pc.sent(), how = () => { const s = pc.sent(); return s && s !== was ? ` (size ${s.size}${s.login ? ', logged in' : ''})` : ''; }; // how big the search was: shows what the trade site takes
   try {
     const item = pc.parseItem(b.text); name = item.name || item.base;
     const r = marketPrice(item, d) || await pc.check({ ...opts, item });
     r.icon = artOf(item) || r.icon; r.white = whiteUse(item); r.white?.chance?.forEach(u => { u.card = cardOf(u.name, item.base); });
-    if (!r.pending) pcLog(`priced ${name}: ${r.market ? 'exchange price' : r.total + ' listed'}${r.estimate ? ', about ' + r.estimate.typical + ' ex' : ', no matches'}, in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    if (!r.pending) pcLog(`priced ${name}: ${r.market ? 'exchange price' : r.total + ' listed'}${r.estimate ? ', about ' + r.estimate.typical + ' ex' : ', no matches'}, in ${((Date.now() - t0) / 1000).toFixed(1)} s${how()}`);
     return r;
-  } catch (e) { pcLog(`pricing ${name || 'item'} failed: ${e.message}`); throw e; }
+  } catch (e) { pcLog(`pricing ${name || 'item'} failed: ${e.message}${how()}`); throw e; }
 }
 // Items saved from the price check, newest first, with the choices they were searched with. A file of their own: the
 // page's own settings can't hold this much (64 KB limit).
@@ -330,7 +330,7 @@ function changeSaved(b) {
   if (b.remove !== undefined) list = list.filter(x => x.id !== b.remove);
   else {
     const text = str(b.body?.text, 20000); if (!text) throw new Error('No item to save.');
-    const { picked, mins, maxes, broad, status, listed, rarity, sameBase, swaps, wasOff } = b.body, choice = { picked, mins, maxes, broad, status, listed, rarity, sameBase, swaps, wasOff };
+    const { picked, mins, maxes, broad, status, listed, rarity, corrupted, sameBase, swaps, wasOff } = b.body, choice = { picked, mins, maxes, broad, status, listed, rarity, corrupted, sameBase, swaps, wasOff };
     if (JSON.stringify(choice).length > 10000) throw new Error('bad choices');
     const item = pc.parseItem(text), rest = list.filter(x => x.body.text !== text); // saved again: your new choices replace the old ones
     if (rest.length >= SAVED_MAX) throw new Error(`Your saved list is full (${SAVED_MAX}). Remove one first.`);

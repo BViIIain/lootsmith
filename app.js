@@ -487,6 +487,19 @@ ipcMain.handle('update:check', async e => {
   return { ...updateState, current: app.getVersion() };
 });
 ipcMain.handle('update:state', e => sentBy(e, main) ? { ...updateState, current: app.getVersion() } : null);
+// ---------- the optional trade site login ----------
+let trade = null;
+ipcMain.handle('login', async (e, what) => {
+  if (!sentBy(e, main) || !trade) return null;
+  if (what === 'open') trade.open(); else if (what === 'out') await trade.out();
+  return trade.state();
+});
+async function startLogin() {
+  const pc = require('./pricecheck.js');
+  trade = require('./login.js')({ dir: process.env.LOOTSMITH_DATA, parent: () => main, title: server.say('Log in to the trade site'), icon: path.join(__dirname, 'build', 'icon.ico'),
+    changed: s => { pc.useLogin(s === 'in' ? trade : null); plog('trade site login: ' + { in: 'on', out: 'off', ended: 'ended' }[s]); if (main && !main.isDestroyed()) main.webContents.send('login:changed', s); } });
+  await trade.start();
+}
 ipcMain.on('update:install', e => { if (sentBy(e, main)) installUpdate(); });
 
 function showMain() { if (!main) return; if (main.isMinimized()) main.restore(); main.show(); main.focus(); }
@@ -507,6 +520,7 @@ app.whenReady().then(async () => {
   // test builds 1.9.77-1.9.79 kept a pathofexile.com sign-in here; that feature is gone, so forget it
   try { require('fs').rmSync(path.join(app.getPath('userData'), 'Partitions', 'poe'), { recursive: true, force: true }); } catch {}
   createWindows();
+  startLogin().catch(e => plog('login: ' + e.message));
   startUpdates(); server.onSettings(updateMode);
   if (startHook()) { fg = startFg(); watchTimer = setInterval(watchGame, 500); server.onSettings(() => { syncHotkey(); syncMark(); }); }
   if (process.env.LOOTSMITH_SELFTEST) selfTest(); // shortcut: developer check only, needs LOOTSMITH_TEST_PROFILE too

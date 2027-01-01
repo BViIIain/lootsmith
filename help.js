@@ -293,7 +293,8 @@
         ['Tablets and trial keys', 'A tablet shows <b>Uses left</b>, and a trial key its <b>Area level</b>. Switch them on like any other line.'],
         ['Currency and runes', 'They show their market price straight away, with the last week.'],
         ['One search at a time', 'Pressing the key is one search. Change as much as you like: Lootsmith only searches again when you press <b>Search</b>.'],
-        ['Paused by the trade site', 'It can refuse all searches from your connection for a while, often 10 minutes. Searches in your browser and other apps count too. Lootsmith sends nothing until the time is up.']])}
+        ['Paused by the trade site', 'It can refuse all searches from your connection for a while, often 10 minutes. Searches in your browser and other apps count too. Lootsmith sends nothing until the time is up.'],
+        ['Logging in (optional)', 'In Settings, under General. It allows bigger searches and should mean fewer pauses. Read the short note there first: it’s not an official login for apps.']])}
       ${more('The list of sellers', [['Hover a seller', 'See their whole item, with its empty slots. A tag marks a modifier that is <b>Fractured</b>, <b>Desecrated</b> or <b>Crafted</b>.'],
         ['Match', 'How close their item is to yours, by the lines you search with. A much better item scores lower, just like a much worse one.'],
         ['Sort', 'Click <b>Price</b>, the number beside it, <b>Match</b> or <b>Listed</b>. Click again to turn the order round.'],

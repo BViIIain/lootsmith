@@ -1192,6 +1192,8 @@
           <select id="setLeague" aria-label="League"></select></div>
         <div class="srow"><div><span class="sl">Personal tier name</span><p>Renames the P tier, e.g. "Hunting". Only the label changes.</p></div>
           <input type="text" id="setPName" maxlength="24" placeholder="Personal" aria-label="Personal tier name"></div>
+        <div class="srow" id="loginRow" data-desk hidden><div><span class="sl">Trade site login (optional)</span><p id="loginMsg" role="status"></p></div>
+          <button id="loginOpen">Log in…</button><button id="loginOut" class="quiet" hidden>Log out</button></div>
         <div class="srow col" data-desk><div><span class="sl">Display size</span><p>Text, pictures and the in-game price check. Go bigger on 4K screens.</p></div>
           <div class="seg" id="setZoom" role="group" aria-label="Display size"></div></div>
       </section>
@@ -1223,6 +1225,18 @@
   <p class="hint"><b>First time?</b> The PlayStation or Xbox account you play with has to be connected to that Path of Exile account.</p>
   <p class="hint"><b>New prices?</b> Come back, copy it again and paste it over the old one: on pathofexile.com, open My Account, then Item Filters, then Edit.</p>
   <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="dlgLogin" aria-labelledby="loginTitle" style="max-width:600px">
+  <h2 id="loginTitle">Log in to the trade site (optional)</h2>
+  <p>Without a login, the trade site only takes smaller searches, and can pause you after several quick ones. Logging in allows bigger searches and should mean fewer pauses. Everything keeps working without it.</p>
+  <ul>
+    <li>You sign in on the real Path of Exile website. Lootsmith never sees your password.</li>
+    <li>Your login is saved on this PC only, and sent only to pathofexile.com.</li>
+    <li>Log out deletes it from this PC.</li>
+    <li>Lootsmith’s code is public, so anyone can check this.</li>
+  </ul>
+  <p><b>Good to know:</b> this is not an official login for apps. Path of Exile’s terms say other programs need written permission to use an account, and Lootsmith doesn’t have it. So it’s your choice, at your own risk. While you’re logged in, Lootsmith’s trade searches are linked to your account. Lootsmith isn’t affiliated with or endorsed by Grinding Gear Games.</p>
+  <form method="dialog"><button id="loginGo" class="primary">Open the sign-in page</button> <button>Not now</button></form>
 </dialog>
 <dialog id="dlgMenu">
   <h3 style="margin-top:0;color:var(--gold)" data-say="More…">More</h3>
@@ -3080,6 +3094,12 @@ if (window.lootsmith?.checkUpdates) {
   $('#openSettings').addEventListener('click', () => window.lootsmith.updateState().then(showUpdate));
   $('#updCheck').onclick = async () => { $('#updMsg').textContent = UPD.checking; showUpdate(await window.lootsmith.checkUpdates()); };
   $('#updInstall').onclick = () => { dlgSettings.close(); $('#updLight').click(); };
+}
+const LOGIN = { out: 'For bigger price checks and fewer pauses. Everything works without it.', in: 'You’re logged in. Price checks use your login.', ended: 'Your login has ended, so price checks work without it again.' };
+const showLogin = s => { $('#loginRow').hidden = !s; if (!s) return; $('#loginMsg').textContent = LOGIN[s]; $('#loginOpen').hidden = s === 'in'; $('#loginOut').hidden = s !== 'in'; };
+if (window.lootsmith?.login) {
+  $('#openSettings').addEventListener('click', () => window.lootsmith.login('state').then(showLogin)); window.lootsmith.onLogin(showLogin);
+  $('#loginOpen').onclick = () => dlgLogin.showModal(); $('#loginGo').onclick = () => window.lootsmith.login('open'); $('#loginOut').onclick = () => window.lootsmith.login('out').then(showLogin);
 }
 async function loadSettings() { if (!TOKEN) return; try { settings = await api('settings'); applyZoom(); } catch {} }
 // In the desktop app the window itself zooms (overlay included); in a browser, the page does.
